@@ -69,6 +69,7 @@ import dev.v1zir.visuals.module.impl.visuals.GlintColorModule;
 import dev.v1zir.visuals.module.impl.visuals.HandChamsModule;
 import dev.v1zir.visuals.module.impl.visuals.MotionBlurModule;
 import dev.v1zir.visuals.module.impl.visuals.NametagsModule;
+import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.visuals.NoRenderModule;
 import dev.v1zir.visuals.module.impl.visuals.RainEffectsModule;
 import dev.v1zir.visuals.module.impl.visuals.ShaderSkyModule;
@@ -137,6 +138,7 @@ public final class ModuleManager {
 		register(new WetWorldModule());
 		register(new EntityGlowModule());
 		register(new NametagsModule());
+		register(new PetsModule());
 		// impl.effects
 		register(new ChamsModule());
 		register(new EspModule());

@@ -72,6 +72,7 @@ import dev.v1zir.visuals.module.impl.visuals.HandChamsModule;
 import dev.v1zir.visuals.module.impl.visuals.MistModule;
 import dev.v1zir.visuals.module.impl.visuals.MotionBlurModule;
 import dev.v1zir.visuals.module.impl.visuals.NametagsModule;
+import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.visuals.RainEffectsModule;
 import dev.v1zir.visuals.module.impl.visuals.ShaderSkyModule;
 import dev.v1zir.visuals.module.impl.visuals.ShootingStarsModule;
@@ -79,6 +80,7 @@ import dev.v1zir.visuals.module.impl.visuals.VibeModule;
 import dev.v1zir.visuals.module.impl.visuals.WetWorldModule;
 import dev.v1zir.visuals.module.impl.visuals.WorldParticlesModule;
 import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
+import dev.v1zir.visuals.module.setting.Setting;
 import dev.v1zir.visuals.optimize.GpuOption;
 import dev.v1zir.visuals.pack.PackMixer;
 import dev.v1zir.visuals.render.knife.KnifeViewModel;
@@ -198,6 +200,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			handChams(context, singleplayer);
 			knives(context, singleplayer);
 			cosmetics(context, singleplayer);
+			pets(context, singleplayer);
 			winter(context, singleplayer);
 			cobwebs(context, singleplayer, "");
 			packs(context, singleplayer);
@@ -2125,6 +2128,53 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			cosmetics.hat.reset();
 			cosmetics.wings.reset();
 			cosmetics.cape.reset();
+		});
+	}
+
+	/** Pets beside the player, seen from the front: a calico cat, a woods dog sitting, a blue parrot circling and a baby snow fox. */
+	private static void pets(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		singleplayer.getServer().runCommand("execute as @a at @s positioned over world_surface run tp @s ~ ~ ~");
+		look(singleplayer, 30f, 10f);
+		boolean wasOn = context.computeOnClient(client -> {
+			PetsModule pets = ModuleManager.get(PetsModule.class);
+			boolean on = pets.isEnabled();
+			pets.animal.set("Cat");
+			pets.cat.set("Calico");
+			pets.setEnabled(true, false);
+			client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+			return on;
+		});
+		context.waitTicks(30);
+		context.takeScreenshot("pets-cat");
+		context.runOnClient(client -> {
+			PetsModule pets = ModuleManager.get(PetsModule.class);
+			pets.animal.set("Dog");
+			pets.dog.set("Woods");
+			pets.sitting.set(true);
+		});
+		context.waitTicks(30);
+		context.takeScreenshot("pets-dog-sitting");
+		context.runOnClient(client -> {
+			PetsModule pets = ModuleManager.get(PetsModule.class);
+			pets.sitting.reset();
+			pets.animal.set("Parrot");
+			pets.parrot.set("Blue");
+		});
+		context.waitTicks(25);
+		context.takeScreenshot("pets-parrot");
+		context.runOnClient(client -> {
+			PetsModule pets = ModuleManager.get(PetsModule.class);
+			pets.animal.set("Fox");
+			pets.fox.set("Snow");
+			pets.baby.set(true);
+		});
+		context.waitTicks(30);
+		context.takeScreenshot("pets-fox-baby");
+		context.runOnClient(client -> {
+			PetsModule pets = ModuleManager.get(PetsModule.class);
+			pets.setEnabled(wasOn, false);
+			pets.settings().forEach(Setting::reset);
+			client.options.setPerspective(Perspective.FIRST_PERSON);
 		});
 	}
 

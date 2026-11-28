@@ -1,6 +1,8 @@
 package dev.v1zir.visuals.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.world.BlockHighlightModule;
 import dev.v1zir.visuals.module.impl.world.BreakEffectsModule;
 import dev.v1zir.visuals.optimize.GpuTimer;
@@ -10,6 +12,7 @@ import dev.v1zir.visuals.render.sky.SkyRenderer;
 import dev.v1zir.visuals.render.world.WorldEffectRenderer;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.state.WorldRenderState;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -63,6 +66,14 @@ public abstract class WorldRendererMixin {
 		GpuTimer.begin(GpuTimer.WORLD);
 		WorldEffectRenderer.render(tickDelta);
 		GpuTimer.end(GpuTimer.WORLD);
+	}
+
+	/** Pets: the pet, an entity in no world's list, joins the entities this frame draws. */
+	@Inject(method = "fillEntityRenderStates", at = @At("RETURN"))
+	private void v1zir$pet(CallbackInfo ci, @Local(argsOnly = true) RenderTickCounter tickCounter,
+						   @Local(argsOnly = true) WorldRenderState state) {
+		PetsModule pets = ModuleManager.get(PetsModule.class);
+		if (pets != null && pets.isEnabled()) pets.addTo(state.entityRenderStates, tickCounter.getTickProgress(false));
 	}
 
 	@Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)

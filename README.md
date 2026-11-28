@@ -50,6 +50,9 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
 View Model, Swing Animations, Hand Chams (zabarwienie albo świecący obrys), Zoom (C), Free Look (Left Alt), Camera Tweaks
 (kamera przez bloki, dystans w trzeciej osobie, bez trzęsienia), Aspect Ratio, No Render,
 Jump Circles (tylko przy skoku), China Hat, Trails, Block Highlight, Break Effects, Item Physics,
+**Pets** (zwierzak, który chodzi obok ciebie – kot, pies, lis, papuga, królik, żaba, aksolotl, pszczoła, panda,
+nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
+fruwają niżej, a kot i pies potrafią usiąść; widzisz go tylko ty),
 **Cobwebs** (półprzezroczyste pajęczyny z obrysem od fioletu u góry do czerni u dołu; działa też z Sodium),
 **TNT Timer** (czas do wybuchu nad zapalonym TNT i wagonikiem z TNT, z paskiem lontu; biały, potem bursztynowy
 i czerwony, a w ostatniej sekundzie pulsuje na czerwono).
@@ -168,5 +171,5 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
   (Cal Henderson, MIT) i skróty w stylu Discorda z **emojibase** (Miles Johnson, MIT).
 - **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
   licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
-  Classic i Card w Target HUD, TNT Timer.
+  Classic i Card w Target HUD, TNT Timer, Pets.
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

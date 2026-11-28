@@ -1,0 +1,314 @@
+package dev.v1zir.visuals.module.impl.visuals;
+
+import dev.v1zir.visuals.module.Category;
+import dev.v1zir.visuals.module.Module;
+import dev.v1zir.visuals.module.setting.BoolSetting;
+import dev.v1zir.visuals.module.setting.ModeSetting;
+import dev.v1zir.visuals.module.setting.NumberSetting;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.passive.AxolotlEntity;
+import net.minecraft.entity.passive.BatEntity;
+import net.minecraft.entity.passive.CatEntity;
+import net.minecraft.entity.passive.FoxEntity;
+import net.minecraft.entity.passive.FrogEntity;
+import net.minecraft.entity.passive.PandaEntity;
+import net.minecraft.entity.passive.ParrotEntity;
+import net.minecraft.entity.passive.PassiveEntity;
+import net.minecraft.entity.passive.RabbitEntity;
+import net.minecraft.entity.passive.TameableEntity;
+import net.minecraft.entity.passive.WolfEntity;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * A pet that keeps you company: a cat, dog, fox, parrot, rabbit, frog, axolotl, bee, panda, bat, chicken or turtle,
+ * only on your screen (an entity of the client's own, which no server knows about). Walkers keep to your side, turn
+ * the way they go and look up at you when they stop; a sitting cat or dog stays where it sat until you are a few
+ * blocks off. The parrot circles you at head height with its wings beating; the bee and the bat circle a little lower,
+ * bobbing up and down.
+ * <p>
+ * Adapted from bkclient's Pet (Copyright (c) 2026 bkclient, used under its licence, see THIRD_PARTY_NOTICES.md): the
+ * animals and their variants, the following, the orbits and adding the pet to the entities a frame draws; rewritten
+ * for this mod, with dog breeds, frog types, rabbit coats, babies, the pet keeping to the ground while you jump and
+ * staying put while it sits.
+ */
+public final class PetsModule extends Module {
+	private static final String[] ANIMALS = {"Cat", "Dog", "Fox", "Parrot", "Rabbit", "Frog", "Axolotl", "Bee", "Panda", "Bat", "Chicken", "Turtle"};
+	private static final String[] CATS = {"Tabby", "Black", "Red", "Siamese", "British Shorthair", "Calico", "Persian", "Ragdoll", "White", "Jellie", "All Black"};
+	private static final String[] CAT_IDS = {"tabby", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "white", "jellie", "all_black"};
+	private static final String[] DOGS = {"Pale", "Woods", "Ashen", "Black", "Chestnut", "Rusty", "Spotted", "Striped", "Snowy"};
+	private static final String[] DOG_IDS = {"pale", "woods", "ashen", "black", "chestnut", "rusty", "spotted", "striped", "snowy"};
+	private static final String[] FROGS = {"Temperate", "Warm", "Cold"};
+	private static final String[] FROG_IDS = {"temperate", "warm", "cold"};
+	// In the order of the game's own lists (ParrotEntity.Variant, AxolotlEntity.Variant, RabbitEntity.Variant without
+	// the killer bunny, PandaEntity.Gene).
+	private static final String[] PARROTS = {"Red", "Blue", "Green", "Cyan", "Gray"};
+	private static final String[] AXOLOTLS = {"Pink", "Brown", "Gold", "Cyan", "Blue"};
+	private static final String[] RABBITS = {"Brown", "White", "Black", "Splotched", "Gold", "Salt"};
+	private static final String[] PANDAS = {"Normal", "Lazy", "Worried", "Playful", "Brown", "Weak", "Aggressive"};
+	/** Further than this from its place the pet is put there at once (a teleport, a respawn, a fast fall). */
+	private static final double LOST = 12.0;
+	/** A sitting pet gets up and follows once you are this far from its place. */
+	private static final double STAY = 5.0;
+
+	public final ModeSetting animal = add(new ModeSetting("Animal", "Cat", ANIMALS));
+	public final ModeSetting cat = add(new ModeSetting("Cat breed", "Tabby", CATS).visibleIf(() -> animal.is("Cat")));
+	public final ModeSetting dog = add(new ModeSetting("Dog breed", "Pale", DOGS).visibleIf(() -> animal.is("Dog")));
+	public final ModeSetting fox = add(new ModeSetting("Fox type", "Red", "Red", "Snow").visibleIf(() -> animal.is("Fox")));
+	public final ModeSetting parrot = add(new ModeSetting("Parrot color", "Red", PARROTS).visibleIf(() -> animal.is("Parrot")));
+	public final ModeSetting rabbit = add(new ModeSetting("Rabbit coat", "Brown", RABBITS).visibleIf(() -> animal.is("Rabbit")));
+	public final ModeSetting frog = add(new ModeSetting("Frog type", "Temperate", FROGS).visibleIf(() -> animal.is("Frog")));
+	public final ModeSetting axolotl = add(new ModeSetting("Axolotl color", "Pink", AXOLOTLS).visibleIf(() -> animal.is("Axolotl")));
+	public final ModeSetting panda = add(new ModeSetting("Panda gene", "Normal", PANDAS).visibleIf(() -> animal.is("Panda")));
+	public final BoolSetting baby = add(new BoolSetting("Baby", false)
+		.visibleIf(() -> !animal.is("Parrot") && !animal.is("Frog") && !animal.is("Bat")));
+	public final BoolSetting sitting = add(new BoolSetting("Sitting", false).visibleIf(() -> animal.is("Cat") || animal.is("Dog")));
+	/** Where the pet walks, from you: to the right (left below zero) and ahead (behind below zero). */
+	public final NumberSetting side = add(new NumberSetting("Side", 1.1, -3.0, 3.0, 0.1).suffix(" m"));
+	public final NumberSetting ahead = add(new NumberSetting("Ahead", 0.4, -3.0, 3.0, 0.1).suffix(" m"));
+
+	private LivingEntity pet;
+	private ClientWorld world;
+	/** The animal (and whether a baby) the pet was made as; another choice makes a new one. */
+	private String madeAs = "";
+	/** The variant settings last applied, packed. */
+	private int variantsApplied = -1;
+	private double angle;
+	private double phase;
+	/** The height walkers keep to: yours while you are on the ground, so they do not jump with you. */
+	private double groundY;
+
+	public PetsModule() {
+		super("Pets", "A pet that follows you around", Category.VISUALS);
+		setSubCategory("Render");
+	}
+
+	@Override
+	protected void onDisable() {
+		pet = null;
+		world = null;
+	}
+
+	@Override
+	public void onTick() {
+		ClientPlayerEntity player = mc.player;
+		if (player == null || mc.world == null) {
+			pet = null;
+			return;
+		}
+		String as = animal.get() + (baby.on() ? " baby" : "");
+		if (pet == null || world != mc.world || !as.equals(madeAs)) {
+			madeAs = as;
+			spawn(player);
+			if (pet == null) return;
+		}
+		// Last tick's place and turn, for drawing in between.
+		pet.resetPosition();
+		pet.lastBodyYaw = pet.bodyYaw;
+		pet.lastHeadYaw = pet.headYaw;
+		pet.age++;
+		if (animal.is("Parrot")) fly(player, true);
+		else if (animal.is("Bee") || animal.is("Bat")) fly(player, false);
+		else walk(player);
+		applyVariants();
+	}
+
+	/** Adds the pet to the entities drawn this frame (WorldRendererMixin), as vanilla adds the world's own. */
+	public void addTo(List<EntityRenderState> states, float tickDelta) {
+		if (pet == null || world == null || world != mc.world) return;
+		states.add(mc.getEntityRenderDispatcher().getAndUpdateRenderState(pet, tickDelta));
+	}
+
+	private void spawn(ClientPlayerEntity player) {
+		Entity made = type().create(mc.world, SpawnReason.COMMAND);
+		if (!(made instanceof LivingEntity living)) {
+			pet = null;
+			return;
+		}
+		pet = living;
+		world = mc.world;
+		variantsApplied = -1;
+		angle = Math.toRadians(player.getYaw() + 90.0);
+		groundY = player.getY();
+		if (pet instanceof TameableEntity tame) tame.setTamed(true, false);
+		if (pet instanceof PassiveEntity young && baby.on() && !animal.is("Frog")) young.setBaby(true);
+		if (pet instanceof BatEntity bat) bat.setRoosting(false);
+		double[] spot = spot(player);
+		place(spot[0], groundY, spot[1]);
+		float yaw = player.getYaw() + 180f;
+		pet.setBodyYaw(yaw);
+		pet.setYaw(yaw);
+		pet.setHeadYaw(yaw);
+		applyVariants();
+	}
+
+	private EntityType<?> type() {
+		return switch (animal.get()) {
+			case "Dog" -> EntityType.WOLF;
+			case "Fox" -> EntityType.FOX;
+			case "Parrot" -> EntityType.PARROT;
+			case "Rabbit" -> EntityType.RABBIT;
+			case "Frog" -> EntityType.FROG;
+			case "Axolotl" -> EntityType.AXOLOTL;
+			case "Bee" -> EntityType.BEE;
+			case "Panda" -> EntityType.PANDA;
+			case "Bat" -> EntityType.BAT;
+			case "Chicken" -> EntityType.CHICKEN;
+			case "Turtle" -> EntityType.TURTLE;
+			default -> EntityType.CAT;
+		};
+	}
+
+	/** The pet's place beside the player (x, z), turned with the player. */
+	private double[] spot(ClientPlayerEntity player) {
+		double yaw = Math.toRadians(player.getYaw());
+		double side = this.side.f();
+		double ahead = this.ahead.f();
+		// Facing yaw, ahead is (-sin, cos) and the right hand side (-cos, -sin).
+		double x = player.getX() - Math.cos(yaw) * side - Math.sin(yaw) * ahead;
+		double z = player.getZ() - Math.sin(yaw) * side + Math.cos(yaw) * ahead;
+		return new double[]{x, z};
+	}
+
+	/** Puts the pet somewhere at once, with nothing to draw in between. */
+	private void place(double x, double y, double z) {
+		pet.setPos(x, y, z);
+		pet.resetPosition();
+	}
+
+	/** Walkers: to their place beside the player, turning the way they go, and looking at the player when they stop. */
+	private void walk(ClientPlayerEntity player) {
+		// While you jump they stay on the ground; climbing, falling or flying further they come along.
+		if (player.isOnGround() || player.isTouchingWater() || Math.abs(player.getY() - groundY) > 3.0) groundY = player.getY();
+		double[] spot = spot(player);
+		double x = pet.getX();
+		double y = pet.getY();
+		double z = pet.getZ();
+		double away = Math.hypot(spot[0] - x, spot[1] - z);
+		if (away > LOST || Math.abs(groundY - y) > LOST) {
+			place(spot[0], groundY, spot[1]);
+			return;
+		}
+		boolean tame = pet instanceof TameableEntity;
+		boolean sit = tame && sitting.on() && Math.hypot(player.getX() - x, player.getZ() - z) < STAY;
+		double nx = sit ? x : MathHelper.lerp(0.18, x, spot[0]);
+		double nz = sit ? z : MathHelper.lerp(0.18, z, spot[1]);
+		double ny = MathHelper.lerp(0.35, y, groundY);
+		pet.setPos(nx, ny, nz);
+		pet.setOnGround(true);
+		pet.setPitch(0f);
+		double dx = nx - x;
+		double dz = nz - z;
+		float speed = (float) Math.min(1.0, Math.sqrt(dx * dx + dz * dz) * 6.0);
+		pet.limbAnimator.updateLimbs(speed, 0.4f, 1f);
+		float toPlayer = yawTowards(player.getX() - nx, player.getZ() - nz);
+		boolean moving = speed > 0.003f;
+		float bodyYaw = MathHelper.lerpAngleDegrees(moving ? 0.2f : 0.08f, pet.bodyYaw, moving ? yawTowards(dx, dz) : toPlayer);
+		pet.setBodyYaw(bodyYaw);
+		pet.setYaw(bodyYaw);
+		pet.setHeadYaw(MathHelper.lerpAngleDegrees(0.35f, pet.headYaw, toPlayer));
+		if (pet instanceof TameableEntity pal) {
+			pal.setSitting(sit);
+			pal.setInSittingPose(sit);
+			pet.setPose(sit ? EntityPose.SITTING : EntityPose.STANDING);
+		}
+	}
+
+	/** Flyers: round the player, the parrot at head height and wider, the bee and the bat lower, bobbing. */
+	private void fly(ClientPlayerEntity player, boolean bird) {
+		angle += bird ? 0.05 : 0.035;
+		phase += bird ? 0.08 : 0.07;
+		double radius = bird ? 1.6 + Math.sin(angle * 0.3) * 0.3 : 1.5;
+		double height = bird ? player.getStandingEyeHeight() + 0.4 + Math.sin(phase) * 0.25 : 1.3 + Math.sin(phase) * 0.2;
+		double tx = player.getX() + Math.cos(angle) * radius;
+		double ty = player.getY() + height;
+		double tz = player.getZ() + Math.sin(angle) * radius;
+		double x = pet.getX();
+		double y = pet.getY();
+		double z = pet.getZ();
+		if (Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(tz - z) > LOST) {
+			place(tx, ty, tz);
+			return;
+		}
+		double k = bird ? 0.3 : 0.25;
+		pet.setPos(MathHelper.lerp(k, x, tx), MathHelper.lerp(k, y, ty), MathHelper.lerp(k, z, tz));
+		pet.setOnGround(false);
+		pet.setPitch(0f);
+		// Going round, it faces along its circle.
+		float yaw = MathHelper.lerpAngleDegrees(0.25f, pet.bodyYaw, (float) Math.toDegrees(angle));
+		pet.setBodyYaw(yaw);
+		pet.setYaw(yaw);
+		pet.setHeadYaw(yaw);
+		pet.limbAnimator.updateLimbs(1f, 0.5f, 1f);
+		if (pet instanceof ParrotEntity flapping) {
+			flapping.lastFlapProgress = flapping.flapProgress;
+			flapping.lastMaxWingDeviation = flapping.maxWingDeviation;
+			flapping.flapProgress += 1f;
+			flapping.maxWingDeviation = 1f;
+		}
+		if (pet instanceof BatEntity bat) {
+			bat.setRoosting(false);
+			bat.roostingAnimationState.stop();
+			bat.flyingAnimationState.startIfNotRunning(bat.age);
+		}
+	}
+
+	/** The yaw (degrees) of something facing along (dx, dz). */
+	private static float yawTowards(double dx, double dz) {
+		return (float) Math.toDegrees(Math.atan2(-dx, dz));
+	}
+
+	/** The breed, colour or gene chosen, set again only when a choice changes. */
+	private void applyVariants() {
+		int chosen = cat.index() | dog.index() << 4 | fox.index() << 8 | parrot.index() << 10 | rabbit.index() << 13
+			| frog.index() << 16 | axolotl.index() << 18 | panda.index() << 21;
+		if (chosen == variantsApplied || pet == null || mc.world == null) return;
+		variantsApplied = chosen;
+		if (pet instanceof CatEntity) {
+			entry(RegistryKeys.CAT_VARIANT, CAT_IDS[Math.min(cat.index(), CAT_IDS.length - 1)])
+				.ifPresent(v -> pet.setComponent(DataComponentTypes.CAT_VARIANT, v));
+		} else if (pet instanceof WolfEntity) {
+			entry(RegistryKeys.WOLF_VARIANT, DOG_IDS[Math.min(dog.index(), DOG_IDS.length - 1)])
+				.ifPresent(v -> pet.setComponent(DataComponentTypes.WOLF_VARIANT, v));
+		} else if (pet instanceof FrogEntity) {
+			entry(RegistryKeys.FROG_VARIANT, FROG_IDS[Math.min(frog.index(), FROG_IDS.length - 1)])
+				.ifPresent(v -> pet.setComponent(DataComponentTypes.FROG_VARIANT, v));
+		} else if (pet instanceof FoxEntity) {
+			pet.setComponent(DataComponentTypes.FOX_VARIANT, pick(FoxEntity.Variant.values(), fox.index()));
+		} else if (pet instanceof ParrotEntity) {
+			pet.setComponent(DataComponentTypes.PARROT_VARIANT, pick(ParrotEntity.Variant.values(), parrot.index()));
+		} else if (pet instanceof AxolotlEntity) {
+			pet.setComponent(DataComponentTypes.AXOLOTL_VARIANT, pick(AxolotlEntity.Variant.values(), axolotl.index()));
+		} else if (pet instanceof RabbitEntity) {
+			pet.setComponent(DataComponentTypes.RABBIT_VARIANT, pick(RabbitEntity.Variant.values(), rabbit.index()));
+		} else if (pet instanceof PandaEntity bear) {
+			PandaEntity.Gene gene = pick(PandaEntity.Gene.values(), panda.index());
+			bear.setMainGene(gene);
+			bear.setHiddenGene(gene);
+		}
+	}
+
+	private static <T> T pick(T[] values, int index) {
+		return values[Math.max(0, Math.min(index, values.length - 1))];
+	}
+
+	/** A vanilla variant from the world's registries (cat breeds, dog breeds and frog types are data-driven). */
+	private <T> Optional<RegistryEntry.Reference<T>> entry(RegistryKey<? extends Registry<T>> key, String id) {
+		return mc.world.getRegistryManager().get(key).getEntry(Identifier.ofVanilla(id));
+	}
+}
