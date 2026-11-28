@@ -231,8 +231,10 @@ public final class BackdropBlur {
 
 		ThemeModule theme = ModuleManager.get(ThemeModule.class);
 		float strength = theme != null ? theme.blurStrength.f() : 0.6f;
-		// The Gaussian's width in quarter size texels: about 6 to 34 pixels of the frame.
-		float sigma = 1.5f + strength * 7f;
+		// The Gaussian's width in quarter size texels: about 6 to 34 pixels of the frame. Under glass (the Glass style)
+		// half as wide, about 5 to 18: the world behind is still made out through it, as through real frosted glass.
+		boolean glass = Theme.style() == Theme.Style.GLASS;
+		float sigma = glass ? 1.2f + strength * 3.2f : 1.5f + strength * 7f;
 
 		GpuTextureView source = fb.getColorAttachmentView();
 		int sw = fb.textureWidth;

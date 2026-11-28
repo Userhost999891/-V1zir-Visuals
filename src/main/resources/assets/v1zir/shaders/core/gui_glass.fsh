@@ -39,43 +39,47 @@ void main() {
 		bool edge = (flags & V1ZIR_MATTE) != 0;
 		vec2 hs = shape.xy;
 		float side = min(hs.x, hs.y);
-		float bevel = clamp(side * 0.8, 2.0, clear ? 9.0 : 7.0);
+		float bevel = clamp(side * 0.8, 2.0, 9.0);
 		float corner = min(max(min(shape.z, side), bevel), side);
 		float t = edge ? clamp(1.0 + v1zirRoundBox(localPos, hs, corner) / bevel, 0.0, 1.0) : 0.0;
 		float bend = t * t * t;
 		vec2 n = roundBoxNormal(localPos, hs, corner);
-		// The rounded edge bends the light like a lens: the world is drawn in from further inside, more towards the rim.
-		vec2 shift = vec2(-n.x, n.y) * bend * bevel * (clear ? 0.6 : 0.4) * GuiTime.y;
+		// The rounded edge bends the light like a lens: the world is drawn in from further inside, more towards the rim,
+		// its colours split a little there as thick glass splits them.
+		vec2 shift = vec2(-n.x, n.y) * bend * bevel * (clear ? 0.6 : 0.85) * GuiTime.y;
 		vec2 px = ScreenInfo.zw;
 		vec3 c;
+		c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
+		c.g = texture(Sampler0, (gl_FragCoord.xy + shift * 1.04) * px).g;
+		c.b = texture(Sampler0, (gl_FragCoord.xy + shift * 1.08) * px).b;
 		if (clear) {
-			// Clear glass (Sampler0: the frame behind, sharp), its colours split a very little where it bends.
-			c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
-			c.g = texture(Sampler0, (gl_FragCoord.xy + shift * 1.04) * px).g;
-			c.b = texture(Sampler0, (gl_FragCoord.xy + shift * 1.08) * px).b;
+			// Clear glass (Sampler0: the frame behind, sharp).
 			c = mix(c, vertexColor.rgb, vertexColor.a);
 		} else {
-			// Frosted glass (Sampler0: the blurred world): the frost diffuses the world behind, mutes it a little and
-			// holds its bright parts down, so what is on the pane stays readable; a thin tint and a milky haze over it,
-			// and the fine grain of the frost, fixed to the pane.
-			c = texture(Sampler0, (gl_FragCoord.xy + shift) * px).rgb;
+			// Frosted glass (Sampler0: the world under a light blur, so it is still made out): its bright parts held
+			// down so what is on the pane stays readable, under a tint and a faint haze, with the frost's fine grain
+			// fixed to the pane.
 			float l = dot(c, LUMA);
-			c = mix(vec3(l), c, 0.85) * (1.0 - 0.45 * smoothstep(0.4, 1.0, l));
+			c = mix(vec3(l), c, 0.92) * (1.0 - 0.4 * smoothstep(0.4, 1.0, l));
 			c = mix(c, vertexColor.rgb, vertexColor.a);
-			c = mix(c, vec3(0.86, 0.89, 0.93), 0.04);
+			c = mix(c, vec3(0.86, 0.89, 0.93), 0.03);
 			// The grain follows the screen on strips (rows of different widths must not show where they meet).
 			c += v1zirGrain(edge ? (localPos + hs + 4.0) * GuiTime.y : gl_FragCoord.xy) * 0.01;
 		}
 		if (edge) {
-			// The edge reflects more than it lets through, catches the light where it faces it (the top left) and is
-			// in its own shadow across from it, as the edge of a thick pane is.
+			// The edge: it reflects more than it lets through (a thin bright rim all round, Fresnel), catches the
+			// light where it faces it (the top left) and is in its own shadow across from it, as a thick pane is;
+			// and the light that falls on the pane from the top left glares softly off it there.
+			vec2 p = (localPos + hs) / max(2.0 * hs, vec2(1.0));
 			float facing = dot(n, vec2(-0.6, -0.8));
 			float rim = smoothstep(0.3, 1.0, t);
-			c = mix(c, vec3(1.0), bend * (clear ? 0.1 : 0.06));
-			c += rim * pow(max(facing, 0.0), 3.0) * (clear ? 0.4 : 0.28);
-			c *= 1.0 - rim * pow(max(-facing, 0.0), 3.0) * 0.12;
+			c = mix(c, vec3(1.0), pow(t, 5.0) * (clear ? 0.22 : 0.26));
+			c += rim * pow(max(facing, 0.0), 3.0) * (clear ? 0.4 : 0.34);
+			c *= 1.0 - rim * pow(max(-facing, 0.0), 3.0) * 0.14;
+			float glare = 1.0 - smoothstep(0.0, 0.75, length((p - vec2(0.1, 0.0)) * vec2(1.0, 1.7)));
+			c += glare * glare * (clear ? 0.04 : 0.06);
 			// The thin bright line of the very edge.
-			c += (1.0 - smoothstep(0.0, 1.0, -d)) * 0.08;
+			c += (1.0 - smoothstep(0.0, 1.0, -d)) * 0.1;
 		}
 		col = c;
 	} else {

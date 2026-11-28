@@ -241,9 +241,9 @@ public final class Render2D {
 		if (Theme.style() == Theme.Style.GLASS) {
 			glass(ctx, x, y, w, h, radius, corners, surface | ShapeElement.FROSTED, Theme.frostTint());
 			// The pane's fine outline, lit from the top left and fading towards the bottom right.
-			int lit = ColorUtil.withAlpha(0xFFFFFF, 70);
-			int side = ColorUtil.withAlpha(0xFFFFFF, 36);
-			int shade = ColorUtil.withAlpha(0xFFFFFF, 14);
+			int lit = ColorUtil.withAlpha(0xFFFFFF, 84);
+			int side = ColorUtil.withAlpha(0xFFFFFF, 44);
+			int shade = ColorUtil.withAlpha(0xFFFFFF, 16);
 			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 1f, ShapeElement.OUTLINE | flags, corners,
 				lit, side, shade, side);
 			return;
