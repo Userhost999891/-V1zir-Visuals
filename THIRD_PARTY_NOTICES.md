@@ -30,3 +30,17 @@ Aesthetic Visuals is original work, apart from the components below, which are u
   licence.
 - Shortcodes (Discord-style names such as `:sob:` and `:skull:`) from **emojibase-data** by Miles Johnson
   (https://github.com/milesj/emojibase), MIT licence.
+
+## Code adapted from bkclient
+
+Parts of Aesthetic Visuals are adapted from **bkclient**, Copyright (c) 2026 bkclient, used under its licence, which
+allows using, copying, modifying and distributing the project on condition that the copyright notice and the licence
+text are included and that modified versions name bkclient as the original author and say that they were changed. The
+licence text (in Polish, as published) ships as `LICENSE-bkclient.txt`, in this repository and in the mod's jar.
+
+**These parts were changed**: rewritten for this mod's code, rendering and settings, not copied as they were.
+
+| Part of Aesthetic Visuals | Adapted from bkclient's | Changes |
+| --- | --- | --- |
+| `util/Tween` (time-based tweens on cubic Bézier curves) | `Animation` and `Easing` | One class; Newton's method with a bisection fallback; only the three curves used. |
+| Target HUD styles **Classic** and **Card** | `TargetHud` (its two layouts and their animations) | Drawn with this mod's panels, fonts and theme colours (Glass included); settings renamed; the Aesthetic style is unchanged. |

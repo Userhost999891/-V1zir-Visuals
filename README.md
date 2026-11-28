@@ -75,7 +75,8 @@ Particles (także unoszące się szklane kostki), Sky Lanterns, Glint Color.
 
 ### Hud
 Watermark (z logo), Array List, Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta
-z jego tekstury), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia
+z jego tekstury; style Aesthetic, Classic i Card – w dwóch ostatnich treść wjeżdża z lekkim
+odbiciem, pancerz wysuwa się spod panelu, a jedzone jedzenie pulsuje), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia
 z liczbami zamiast ikon), Coordinates, Compass, Clock, Speed, Server Info (ping, TPS),
 Performance (FPS i wykres czasu klatki), Keystrokes (z CPS), Inventory, Armor, Item Counter,
 powiadomienia (**Dynamic Island** u góry ekranu – włączanie modułów, otwarcie i zamknięcie menu,
@@ -163,4 +164,7 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
   https://github.com/DimasKama/mcef-modern
 - **Emotki w Messages**: grafiki **Twemoji** (Twitter, Inc i współtwórcy, CC-BY 4.0), dane emotek z **emoji-data**
   (Cal Henderson, MIT) i skróty w stylu Discorda z **emojibase** (Miles Johnson, MIT).
+- **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
+  licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
+  Classic i Card w Target HUD.
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

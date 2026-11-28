@@ -123,6 +123,8 @@ java {
 
 jar {
 	from('LICENSE-ASSETS.md')
+	from('THIRD_PARTY_NOTICES.md')
+	from('LICENSE-bkclient.txt')
 }
 
 tasks.register('runProductionCheck', net.fabricmc.loom.task.prod.ClientProductionRunTask) {

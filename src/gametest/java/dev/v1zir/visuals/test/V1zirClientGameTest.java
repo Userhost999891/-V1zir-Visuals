@@ -1329,7 +1329,30 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		singleplayer.getServer().runCommand("execute as @a at @s anchored eyes run tp @s ~ ~ ~ facing entity @e[tag=v1zir_target,limit=1] eyes");
 		context.waitTicks(30);
 		context.takeScreenshot("target-hud-mob");
-		context.runOnClient(client -> ModuleManager.get(TargetHudModule.class).setEnabled(wasOn, false));
+		// The Classic and Card styles, with the pig hurt, under absorption and in some armour, so every part shows.
+		singleplayer.getServer().runCommand("data merge entity @e[tag=v1zir_target,limit=1] {Health:6f}");
+		singleplayer.getServer().runCommand("effect give @e[tag=v1zir_target] minecraft:absorption 60 1 true");
+		singleplayer.getServer().runCommand("item replace entity @e[tag=v1zir_target] armor.head with minecraft:iron_helmet");
+		singleplayer.getServer().runCommand("item replace entity @e[tag=v1zir_target] armor.chest with minecraft:diamond_chestplate");
+		singleplayer.getServer().runCommand("item replace entity @e[tag=v1zir_target] weapon.mainhand with minecraft:golden_apple");
+		for (String style : List.of("Classic", "Card")) {
+			context.runOnClient(client -> ModuleManager.get(TargetHudModule.class).style.set(style));
+			context.waitTicks(20);
+			context.takeScreenshot("target-hud-" + style.toLowerCase(Locale.ROOT));
+		}
+		context.runOnClient(client -> {
+			TargetHudModule hud = ModuleManager.get(TargetHudModule.class);
+			hud.style.set("Classic");
+			hud.armor.set("Icon");
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("target-hud-classic-icons");
+		context.runOnClient(client -> {
+			TargetHudModule hud = ModuleManager.get(TargetHudModule.class);
+			hud.style.reset();
+			hud.armor.reset();
+			hud.setEnabled(wasOn, false);
+		});
 		singleplayer.getServer().runCommand("kill @e[tag=v1zir_target]");
 		context.waitTicks(25);
 	}
