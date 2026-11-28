@@ -7,6 +7,7 @@ import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ColorSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.module.setting.NumberSetting;
+import dev.v1zir.visuals.render.world.BkTargetEsp;
 import dev.v1zir.visuals.render.world.Draw3D;
 import dev.v1zir.visuals.render.world.Effects;
 import dev.v1zir.visuals.render.world.WorldEffect;
@@ -31,6 +32,10 @@ import java.util.function.IntUnaryOperator;
  * swells and flashes towards red. Everything is drawn twice: as light added to the scene, which glows at night, and as
  * a blended body of the colour under it, which is what shows against a bright sky or snow. Everything is a closed
  * formula of the time, so it costs a few hundred quads per frame.
+ * <p>
+ * Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring, Cubes and Gravity are bkclient's own
+ * modes, ported from its TargetESP (Copyright (c) 2026 bkclient, used under its licence, see THIRD_PARTY_NOTICES.md;
+ * render/world/BkTargetEsp).
  */
 public final class TargetEspModule extends Module implements WorldEffect {
 	private static final int HURT = 0xFFFF3B4F;
@@ -46,7 +51,8 @@ public final class TargetEspModule extends Module implements WorldEffect {
 	private static final double ARC = Math.toRadians(32);
 	private static final int ARC_STEPS = 10;
 
-	public final ModeSetting mode = add(new ModeSetting("Mode", "Target", "Target", "Brackets", "Ghosts", "Ring", "Marker", "Helix", "Orbit", "Crystals"));
+	public final ModeSetting mode = add(new ModeSetting("Mode", "Target", "Target", "Brackets", "Ghosts", "Ring", "Marker", "Helix", "Orbit", "Crystals",
+		"Souls", "Circles", "Ring 2", "Ghost Orbits", "Glass Ghosts", "Ring Band", "Crystal Ring", "Cubes", "Gravity"));
 	public final ModeSetting targets = add(new ModeSetting("Target", "Attacked", "Attacked", "Attacked or aimed at"));
 	/** Beyond this the marker fades out (over the last quarter of it). */
 	public final NumberSetting range = add(new NumberSetting("Range", 32, 8, 128, 1).suffix(" m"));
@@ -78,6 +84,7 @@ public final class TargetEspModule extends Module implements WorldEffect {
 	/** The entity being drawn; kept while the marker fades out after the fight. */
 	private LivingEntity shown;
 	private int lastHurtTime;
+	private final BkTargetEsp bk = new BkTargetEsp();
 	private float fade;
 	/** This frame's fade with the target's distance (Range). */
 	private float reach = 1f;
@@ -94,6 +101,7 @@ public final class TargetEspModule extends Module implements WorldEffect {
 
 	@Override
 	protected void onDisable() {
+		bk.clear();
 		shown = null;
 		appear.snap(0f);
 		punch.snap(0f);
@@ -147,7 +155,17 @@ public final class TargetEspModule extends Module implements WorldEffect {
 		glow = through ? WorldEffectRenderer.glowThrough() : WorldEffectRenderer.glow();
 		solid = through ? WorldEffectRenderer.translucentThrough() : WorldEffectRenderer.translucent();
 		WorldEffectRenderer.Mesh mesh = glow;
+		bk.begin(glow, solid, fade * reach * brightness.f(), c1, c2);
 		switch (mode.get()) {
+			case "Souls" -> bk.souls(pos, w, h, t, s);
+			case "Circles" -> bk.circles(pos, w, h, t, s);
+			case "Ring 2" -> bk.ring2(pos, w, h, t, s, thickness.f());
+			case "Ghost Orbits" -> bk.ghostOrbits(pos, w, h, t, s, speed.f());
+			case "Glass Ghosts" -> bk.glassGhosts(pos, w, h, t, s, speed.f());
+			case "Ring Band" -> bk.ringBand(pos, w, h, t, s, fade);
+			case "Crystal Ring" -> bk.crystalRing(shown, pos, w, h, t, s);
+			case "Cubes" -> bk.cubes(target, tickDelta);
+			case "Gravity" -> bk.gravity(target, tickDelta, speed.f(), s, thickness.f());
 			case "Target" -> reticle(pos, w, h, t, s, hit, dist, c1, c2);
 			case "Brackets" -> brackets(pos, w, h, s, hit, c1, c2);
 			case "Ring" -> ring(mesh, pos, w, h, t, s, c1, c2);

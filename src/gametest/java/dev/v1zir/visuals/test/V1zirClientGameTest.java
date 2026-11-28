@@ -1419,14 +1419,15 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hud.setEnabled(false, false);
 			return on;
 		});
-		for (String mode : List.of("Target", "Brackets", "Ghosts", "Ring", "Marker", "Helix", "Orbit", "Crystals")) {
+		for (String mode : List.of("Target", "Brackets", "Ghosts", "Ring", "Marker", "Helix", "Orbit", "Crystals",
+			"Souls", "Circles", "Ring 2", "Ghost Orbits", "Glass Ghosts", "Ring Band", "Crystal Ring", "Cubes", "Gravity")) {
 			context.runOnClient(client -> {
 				ModuleManager.get(TargetEspModule.class).mode.set(mode);
 				// Hit again: a fight ends after eight seconds without one.
 				Effects.onAttack(nearestMob(client));
 			});
 			context.waitTicks(12);
-			context.takeScreenshot("target-esp-" + mode.toLowerCase(Locale.ROOT));
+			context.takeScreenshot("target-esp-" + mode.toLowerCase(Locale.ROOT).replace(' ', '-'));
 		}
 		context.runOnClient(client -> {
 			ModuleManager.get(TargetEspModule.class).mode.set("Ghosts");

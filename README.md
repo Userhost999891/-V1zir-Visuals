@@ -62,7 +62,8 @@ i czerwony, a w ostatniej sekundzie pulsuje na czerwono).
 ### Combat
 **Chams** (gracze i opcjonalnie moby jako Glass – szkło z jasną krawędzią, Glow – świecąca
 sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z paskiem zdrowia),
-Target ESP, Hit Particles, **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
+Target ESP (także tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring,
+Cubes i Gravity), Hit Particles, **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
 Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (słup światła z nieba, rozgałęziony piorun,
 rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk, Scatter – ciało rozsypuje się w świecące drobinki,
 Gravity – drobinki podskakują i spadają, odbijając się od bloków, Dismember – głowa, tułów, ręce i nogi
@@ -176,5 +177,5 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
 - **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
   licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
   Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember, Emotes
-  (koło i odtwarzanie; same emotki są nasze).
+  (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient.
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.
