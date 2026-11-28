@@ -62,8 +62,10 @@ i czerwony, a w ostatniej sekundzie pulsuje na czerwono).
 sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z paskiem zdrowia),
 Target ESP, Hit Particles, **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
 Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (słup światła z nieba, rozgałęziony piorun,
-rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk; dla twoich zabójstw albo każdej
-śmierci w pobliżu), Pop Chams, Totem Animation, Crystal Chams, Trajectories (łuk, kusza,
+rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk, Scatter – ciało rozsypuje się w świecące drobinki,
+Gravity – drobinki podskakują i spadają, odbijając się od bloków, Dismember – głowa, tułów, ręce i nogi
+odpadają i koziołkują po ziemi; dla twoich zabójstw albo każdej śmierci w pobliżu), Pop Chams (duch gracza
+albo Cubes – ciało rozpryskuje się na wirujące kostki), Totem Animation, Crystal Chams, Trajectories (łuk, kusza,
 trójząb, perły, mikstury…), Damage Tint, Nametags, Health Indicator (dokładne zdrowie w sercach
 nad graczami, z połówkami i złotymi sercami absorpcji), Entity Glow.
 
@@ -171,5 +173,5 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
   (Cal Henderson, MIT) i skróty w stylu Discorda z **emojibase** (Miles Johnson, MIT).
 - **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
   licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
-  Classic i Card w Target HUD, TNT Timer, Pets.
+  Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember.
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

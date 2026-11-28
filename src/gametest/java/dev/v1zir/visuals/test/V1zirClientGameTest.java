@@ -43,6 +43,7 @@ import dev.v1zir.visuals.module.impl.effects.HealthIndicatorModule;
 import dev.v1zir.visuals.module.impl.effects.HitSoundModule;
 import dev.v1zir.visuals.module.impl.effects.JumpCirclesModule;
 import dev.v1zir.visuals.module.impl.effects.KillEffectsModule;
+import dev.v1zir.visuals.module.impl.effects.PopChamsModule;
 import dev.v1zir.visuals.module.impl.effects.TargetEspModule;
 import dev.v1zir.visuals.module.impl.hud.ArmorModule;
 import dev.v1zir.visuals.module.impl.hud.ArrayListModule;
@@ -201,6 +202,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			knives(context, singleplayer);
 			cosmetics(context, singleplayer);
 			pets(context, singleplayer);
+			popChams(context);
 			winter(context, singleplayer);
 			cobwebs(context, singleplayer, "");
 			packs(context, singleplayer);
@@ -1645,6 +1647,20 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(16);
 		context.takeScreenshot("kill-ghost-embers");
 		context.waitTicks(60);
+		// Scatter, Gravity and Dismember on the mannequin: just after the death and a little later.
+		for (String mode : List.of("Scatter", "Gravity", "Dismember")) {
+			context.runOnClient(client -> ModuleManager.get(KillEffectsModule.class).mode.set(mode));
+			singleplayer.getServer().runCommand("execute as @a at @s run summon minecraft:mannequin ~ ~ ~3.4 {Silent:1b,Tags:[\"v1zir_kill\"]}");
+			singleplayer.getServer().runCommand("execute as @a at @s run tp @e[tag=v1zir_kill] ~ ~ ~3.4 facing entity @s");
+			context.waitTicks(15);
+			singleplayer.getServer().runCommand("kill @e[tag=v1zir_kill]");
+			String name = "kill-" + mode.toLowerCase(Locale.ROOT);
+			context.waitTicks(4);
+			context.takeScreenshot(name);
+			context.waitTicks(12);
+			context.takeScreenshot(name + "-later");
+			context.waitTicks(50);
+		}
 		plainFov(context, false);
 		look(singleplayer, 0, 2);
 		context.runOnClient(client -> {
@@ -2129,6 +2145,33 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			cosmetics.wings.reset();
 			cosmetics.cape.reset();
 		});
+	}
+
+	/** Pop Chams' Cubes on the player, as if they had popped a totem, seen from behind: just after and bursting. */
+	private static void popChams(ClientGameTestContext context) {
+		boolean wasOn = context.computeOnClient(client -> {
+			PopChamsModule pop = ModuleManager.get(PopChamsModule.class);
+			boolean on = pop.isEnabled();
+			pop.style.set("Cubes");
+			pop.self.set(true);
+			pop.duration.set(2.5);
+			pop.setEnabled(true, false);
+			client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+			return on;
+		});
+		context.waitTicks(5);
+		context.runOnClient(client -> ModuleManager.get(PopChamsModule.class).onPop(client.player));
+		context.waitTicks(4);
+		context.takeScreenshot("pop-chams-cubes");
+		context.waitTicks(10);
+		context.takeScreenshot("pop-chams-cubes-later");
+		context.runOnClient(client -> {
+			PopChamsModule pop = ModuleManager.get(PopChamsModule.class);
+			pop.setEnabled(wasOn, false);
+			pop.settings().forEach(Setting::reset);
+			client.options.setPerspective(Perspective.FIRST_PERSON);
+		});
+		context.waitTicks(5);
 	}
 
 	/** Pets beside the player, seen from the front: a calico cat, a woods dog sitting, a blue parrot circling and a baby snow fox. */

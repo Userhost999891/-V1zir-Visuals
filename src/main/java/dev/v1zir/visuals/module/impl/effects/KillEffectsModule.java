@@ -9,6 +9,8 @@ import dev.v1zir.visuals.module.setting.ColorSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.module.setting.NumberSetting;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.world.DeathMotes;
+import dev.v1zir.visuals.render.world.DeathPieces;
 import dev.v1zir.visuals.render.world.Draw3D;
 import dev.v1zir.visuals.render.world.Effects;
 import dev.v1zir.visuals.render.world.ModelCapture;
@@ -29,11 +31,13 @@ import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.PlayerLikeEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -65,8 +69,11 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	private static final int BLOOD = 4;
 	private static final int FIREWORK = 5;
 	private static final int GHOST = 6;
+	private static final int SCATTER = 7;
+	private static final int GRAVITY = 8;
+	private static final int DISMEMBER = 9;
 	/** Lifetime of each mode in seconds at Duration 1. */
-	private static final float[] LIFE = {2.8f, 1.9f, 3.2f, 3.0f, 0.6f, 2.8f, 4.2f};
+	private static final float[] LIFE = {2.8f, 1.9f, 3.2f, 3.0f, 0.6f, 2.8f, 4.2f, 3.1f, 3.2f, 4.0f};
 	/** The most cells a ghost is cut into: a whole player skin, every pixel of both layers. */
 	private static final int GHOST_CELLS = 3600;
 	/** Cells of the body the light pillar takes up: fewer, as they only rise and go out. */
@@ -114,7 +121,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	/** How long after a death the game may still take its body away (its puff of smoke), in nanoseconds. */
 	private static final long CLAIM = 8_000_000_000L;
 
-	public final ModeSetting mode = add(new ModeSetting("Mode", "Ghost", "Light Pillar", "Lightning", "Shatter", "Soul", "Blood Burst", "Firework", "Ghost"));
+	public final ModeSetting mode = add(new ModeSetting("Mode", "Ghost", "Light Pillar", "Lightning", "Shatter", "Soul", "Blood Burst", "Firework", "Ghost",
+		"Scatter", "Gravity", "Dismember"));
 	public final ModeSetting trigger = add(new ModeSetting("Trigger", "Your kills", "Your kills", "All deaths"));
 	public final ModeSetting victims = add(new ModeSetting("Victims", "Everything", "Everything", "Players only"));
 	/** Ghost: how high the body is lifted, and how much of its skin's own colours it keeps (the rest is the effect's colour). */
@@ -148,7 +156,7 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	private final IntUnaryOperator ringColorAt = i -> ringColor;
 
 	public KillEffectsModule() {
-		super("Kill Effects", "A rising ghost, light pillar, lightning, shatter, soul, blood or fireworks on kills", Category.COMBAT);
+		super("Kill Effects", "A ghost, light pillar, lightning, shatter, soul, blood, fireworks, motes or a body in pieces on kills", Category.COMBAT);
 		setSubCategory("Hits");
 	}
 
@@ -182,6 +190,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 			Kill kill = list.get(i);
 			if (kill.entity != entity) continue;
 			if (kill.type == SHATTER || kill.type == GHOST && kill.body != null) return true;
+			// Gone to motes or to pieces.
+			if ((kill.type == SCATTER || kill.type == GRAVITY || kill.type == DISMEMBER) && kill.captured) return true;
 			// The light takes the body the moment it strikes.
 			if (kill.type == PILLAR && kill.body != null && System.nanoTime() - kill.born >= (long) (STRIKE * 1.0e9f)) return true;
 		}
@@ -261,6 +271,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 			case LIGHTNING -> SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT;
 			case SHATTER -> SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK;
 			case SOUL, GHOST -> SoundEvents.BLOCK_AMETHYST_BLOCK_RESONATE;
+			case SCATTER, GRAVITY -> SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK;
+			case DISMEMBER -> SoundEvents.ENTITY_PLAYER_ATTACK_CRIT;
 			case BLOOD -> SoundEvents.ENTITY_SLIME_SQUISH;
 			default -> SoundEvents.ENTITY_FIREWORK_ROCKET_LARGE_BLAST;
 		};
@@ -330,6 +342,14 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 				case GHOST -> {
 					ghost(kill, age, tickDelta, a1, a2);
 					impact(kill, age, middle, 0.8f, a1, a2);
+				}
+				case SCATTER, GRAVITY -> {
+					motes(kill, age, dt, tickDelta, a1, a2);
+					impact(kill, age, middle, 0.6f, a1, a2);
+				}
+				case DISMEMBER -> {
+					dismember(kill, age, dt, tickDelta, a1, a2);
+					impact(kill, age, middle, 0.5f, a1, a2);
 				}
 				default -> firework(kill, age, a1, a2);
 			}
@@ -1213,6 +1233,47 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 		}
 	}
 
+	// ------------------------------------------------------------------ scatter, gravity, dismember (bkclient's)
+
+	/** The body's facing as it is drawn this frame. */
+	private static float bodyYaw(LivingEntity entity, float tickDelta) {
+		return MathHelper.lerpAngleDegrees(tickDelta, entity.lastBodyYaw, entity.bodyYaw);
+	}
+
+	/** Scatter and Gravity: the body turns to glowing motes that drift apart, or are thrown up to fall and bounce. */
+	private void motes(Kill k, float age, float dt, float tickDelta, int a1, int a2) {
+		if (!k.captured) {
+			k.captured = true;
+			k.body = PixelBody.capture(k.entity, tickDelta, GHOST_CELLS);
+			k.motes = DeathMotes.of(k.body, k.x, k.y, k.z, k.width, k.height, bodyYaw(k.entity, tickDelta), k.type == GRAVITY, a1, a2);
+		}
+		k.motes.advance(dt);
+		k.motes.draw(WorldEffectRenderer.glow(), k.size, fadeOut(age / k.life, 0.85f));
+	}
+
+	/**
+	 * Dismember: the body comes apart, a player (or a mannequin) into head, chest, arms and legs, anything else into
+	 * chunks, and the pieces tumble away.
+	 */
+	private void dismember(Kill k, float age, float dt, float tickDelta, int a1, int a2) {
+		if (!k.captured) {
+			k.captured = true;
+			k.body = PixelBody.capture(k.entity, tickDelta, GHOST_CELLS);
+			float yaw = bodyYaw(k.entity, tickDelta);
+			if (k.body != null) k.pieces = DeathPieces.of(k.body, k.x, k.y, k.z, yaw, k.entity instanceof PlayerLikeEntity, k.size);
+			// Nothing to break apart (a renderer without a model): it scatters instead.
+			else k.motes = DeathMotes.of(null, k.x, k.y, k.z, k.width, k.height, yaw, false, a1, a2);
+		}
+		float fade = fadeOut(age / k.life, 0.7f);
+		if (k.pieces != null) {
+			k.pieces.advance(dt);
+			k.pieces.draw(WorldEffectRenderer.translucent(), fade);
+		} else if (k.motes != null) {
+			k.motes.advance(dt);
+			k.motes.draw(WorldEffectRenderer.glow(), k.size, fade);
+		}
+	}
+
 	/** A solid quad around (x, y, z) spanned by the half edges a and b. */
 	private static void quad(WorldEffectRenderer.Mesh mesh, double x, double y, double z, float ax, float ay, float az,
 							 float bx, float by, float bz, int argb) {
@@ -1338,6 +1399,10 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 		/** Ghost and light pillar: the body as coloured cells, captured on the first frame (null when it could not be). */
 		PixelBody body;
 		boolean captured;
+		/** Scatter and Gravity: the motes the body became. */
+		DeathMotes motes;
+		/** Dismember: the pieces it came apart into. */
+		DeathPieces pieces;
 
 		Kill(int type, LivingEntity entity, double x, double y, double z, double ground, float width, float height, float size,
 			 float life, float seed, long born) {
