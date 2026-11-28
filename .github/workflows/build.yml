@@ -61,7 +61,8 @@ jobs:
                    net.minecraft.client.texture.SpriteContents net.minecraft.world.chunk.PalettedContainer \
                    net.minecraft.client.gui.screen.ChatScreen net.minecraft.client.gui.screen.ChatInputSuggestor \
                    net.minecraft.client.gui.hud.ChatHud net.minecraft.client.gui.widget.TextFieldWidget \
-                   net.minecraft.text.Style net.minecraft.client.font.FontManager; do
+                   net.minecraft.text.Style net.minecraft.client.font.FontManager \
+                   net.minecraft.registry.DynamicRegistryManager 'net.minecraft.registry.RegistryWrapper$WrapperLookup'; do
             echo "=== SIG $c"; sig "$c"
           done
           echo "=== CODE HeldItemFeatureRenderer.renderItem"; code net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer renderItem

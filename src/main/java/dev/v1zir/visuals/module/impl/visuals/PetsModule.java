@@ -309,6 +309,6 @@ public final class PetsModule extends Module {
 
 	/** A vanilla variant from the world's registries (cat breeds, dog breeds and frog types are data-driven). */
 	private <T> Optional<RegistryEntry.Reference<T>> entry(RegistryKey<? extends Registry<T>> key, String id) {
-		return mc.world.getRegistryManager().get(key).getEntry(Identifier.ofVanilla(id));
+		return mc.world.getRegistryManager().getOrThrow(key).getOptional(RegistryKey.of(key, Identifier.ofVanilla(id)));
 	}
 }
