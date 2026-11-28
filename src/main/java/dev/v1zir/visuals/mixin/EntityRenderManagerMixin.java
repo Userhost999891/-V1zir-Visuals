@@ -4,6 +4,7 @@ import dev.v1zir.visuals.module.impl.effects.ChamsModule;
 import dev.v1zir.visuals.module.impl.effects.KillEffectsModule;
 import dev.v1zir.visuals.module.impl.visuals.EntityGlowModule;
 import dev.v1zir.visuals.module.impl.visuals.NoRenderModule;
+import dev.v1zir.visuals.render.emote.EmotePlayer;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.entity.EntityRenderManager;
@@ -54,5 +55,6 @@ public abstract class EntityRenderManagerMixin {
 		MarkedRenderState marks = (MarkedRenderState) cir.getReturnValue();
 		marks.v1zir$setHidden(KillEffectsModule.hides(entity));
 		marks.v1zir$setChams(ChamsModule.color(entity));
+		marks.v1zir$setEmote(EmotePlayer.poseFor(entity));
 	}
 }

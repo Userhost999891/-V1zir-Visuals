@@ -1,0 +1,132 @@
+package dev.v1zir.visuals.render.emote;
+
+import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.visuals.EmotesModule;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.PlayerLikeEntity;
+import net.minecraft.util.PlayerInput;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The emote your player is doing: started from the emote wheel, faded in over vanilla's pose and out again when it
+ * ends, when you move (if Cancel on move is on) or when you choose it again. With Nearby players on, the players
+ * around you do it with you (only on your screen). The camera goes to third person for it and comes back after.
+ * <p>
+ * Adapted from bkclient's EmoteManager (Copyright (c) 2026 bkclient, used under its licence, see
+ * THIRD_PARTY_NOTICES.md): playing, stopping, the fades, cancelling on movement and the camera.
+ */
+public final class EmotePlayer {
+	private static final float FADE = 0.18f;
+	private static final MinecraftClient mc = MinecraftClient.getInstance();
+	private static final EmotePose POSE = new EmotePose();
+
+	@Nullable
+	private static Emote emote;
+	private static long started;
+	private static long stopped;
+	private static int startAge;
+	@Nullable
+	private static Perspective before;
+	/** The frame POSE was sampled for (System.nanoTime() rounded to the frame by the first caller). */
+	private static long sampledAt = -1L;
+
+	private EmotePlayer() {
+	}
+
+	@Nullable
+	public static Emote current() {
+		return emote != null && stopped == 0L ? emote : null;
+	}
+
+	/** Starts the emote, or stops it when it is the one already playing. */
+	public static void toggle(Emote chosen) {
+		if (emote == chosen && stopped == 0L) stop();
+		else play(chosen);
+	}
+
+	public static void play(Emote chosen) {
+		EmotesModule module = ModuleManager.get(EmotesModule.class);
+		if (module == null || !module.isEnabled() || mc.player == null) return;
+		emote = chosen;
+		started = System.nanoTime();
+		stopped = 0L;
+		startAge = mc.player.age;
+		if (module.autoThirdPerson.on() && mc.options.getPerspective().isFirstPerson()) {
+			before = mc.options.getPerspective();
+			mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+		}
+	}
+
+	/** Fades the emote out. */
+	public static void stop() {
+		if (emote != null && stopped == 0L) stopped = System.nanoTime();
+	}
+
+	/** Ends it at once, the camera back as it was. */
+	public static void reset() {
+		emote = null;
+		stopped = 0L;
+		if (before != null) {
+			mc.options.setPerspective(before);
+			before = null;
+		}
+	}
+
+	public static void tick(EmotesModule module) {
+		if (emote == null) return;
+		ClientPlayerEntity player = mc.player;
+		if (player == null || mc.world == null) {
+			reset();
+			return;
+		}
+		long now = System.nanoTime();
+		if (stopped != 0L) {
+			if ((now - stopped) / 1.0e9f >= FADE) reset();
+			return;
+		}
+		if (module.cancelOnMove.on() && player.age - startAge > 3 && moving(player)) {
+			stop();
+			return;
+		}
+		if (!emote.loop && (now - started) / 1.0e9f * module.speed.f() >= emote.length) stop();
+	}
+
+	private static boolean moving(ClientPlayerEntity player) {
+		PlayerInput input = player.input.playerInput;
+		return input.forward() || input.backward() || input.left() || input.right() || input.jump() || input.sneak()
+			|| player.isSwimming() || player.isGliding() || player.hasVehicle();
+	}
+
+	/** The emote's pose for the entity this frame: yours, or a nearby player's with Nearby players on; else null. */
+	@Nullable
+	public static EmotePose poseFor(Entity entity) {
+		Emote playing = emote;
+		ClientPlayerEntity self = mc.player;
+		if (playing == null || self == null || !(entity instanceof PlayerLikeEntity)) return null;
+		EmotesModule module = ModuleManager.get(EmotesModule.class);
+		if (module == null || !module.isEnabled()) return null;
+		if (entity != self) {
+			if (!module.nearby.on()) return null;
+			double range = module.range.f();
+			if (entity.squaredDistanceTo(self) > range * range) return null;
+		}
+		long now = System.nanoTime();
+		// Sampled once a frame (frames are at least a millisecond apart), for all who dance.
+		if (Math.abs(now - sampledAt) > 1_000_000L) {
+			sampledAt = now;
+			float seconds = (now - started) / 1.0e9f;
+			float fadeIn = smooth(Math.min(1f, seconds / FADE));
+			float fadeOut = stopped == 0L ? 1f : smooth(Math.max(0f, 1f - (now - stopped) / 1.0e9f / FADE));
+			playing.sample(playing.wrap(seconds * module.speed.f()), POSE);
+			POSE.weight = Math.min(fadeIn, fadeOut);
+		}
+		return POSE;
+	}
+
+	private static float smooth(float t) {
+		return t * t * (3f - 2f * t);
+	}
+}

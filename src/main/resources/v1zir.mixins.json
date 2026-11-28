@@ -4,6 +4,7 @@
   "package": "dev.v1zir.visuals.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "BipedEntityModelMixin",
     "CameraMixin",
     "CapeFeatureRendererMixin",
     "ClientPlayNetworkHandlerMixin",

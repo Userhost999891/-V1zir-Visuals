@@ -53,6 +53,8 @@ Jump Circles (tylko przy skoku), China Hat, Trails, Block Highlight, Break Effec
 **Pets** (zwierzak, który chodzi obok ciebie – kot, pies, lis, papuga, królik, żaba, aksolotl, pszczoła, panda,
 nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
 fruwają niżej, a kot i pies potrafią usiąść; widzisz go tylko ty),
+**Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
+i obrót; kamera sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty),
 **Cobwebs** (półprzezroczyste pajęczyny z obrysem od fioletu u góry do czerni u dołu; działa też z Sodium),
 **TNT Timer** (czas do wybuchu nad zapalonym TNT i wagonikiem z TNT, z paskiem lontu; biały, potem bursztynowy
 i czerwony, a w ostatniej sekundzie pulsuje na czerwono).
@@ -173,5 +175,6 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
   (Cal Henderson, MIT) i skróty w stylu Discorda z **emojibase** (Miles Johnson, MIT).
 - **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
   licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
-  Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember.
+  Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember, Emotes
+  (koło i odtwarzanie; same emotki są nasze).
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

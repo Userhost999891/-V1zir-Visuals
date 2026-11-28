@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.mixin;
 
+import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,6 +13,8 @@ public abstract class EntityRenderStateMixin implements MarkedRenderState {
 	private int v1zir$chams;
 	@Unique
 	private boolean v1zir$hidden;
+	@Unique
+	private EmotePose v1zir$emote;
 
 	@Override
 	public int v1zir$chams() {
@@ -31,5 +34,15 @@ public abstract class EntityRenderStateMixin implements MarkedRenderState {
 	@Override
 	public void v1zir$setHidden(boolean hidden) {
 		v1zir$hidden = hidden;
+	}
+
+	@Override
+	public EmotePose v1zir$emote() {
+		return v1zir$emote;
+	}
+
+	@Override
+	public void v1zir$setEmote(EmotePose pose) {
+		v1zir$emote = pose;
 	}
 }

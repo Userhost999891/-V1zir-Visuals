@@ -3,6 +3,7 @@ package dev.v1zir.visuals.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.v1zir.visuals.module.impl.effects.ChamsModule;
+import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.render.RenderLayer;
@@ -31,6 +32,13 @@ public abstract class LivingEntityRendererMixin {
 	private void v1zir$hideShattered(LivingEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera,
 									 CallbackInfo ci) {
 		if (((MarkedRenderState) state).v1zir$hidden()) ci.cancel();
+	}
+
+	/** Emotes: the whole figure leans, turns and lifts with the emote, after vanilla has turned it to its facing. */
+	@Inject(method = "setupTransforms", at = @At("TAIL"))
+	private void v1zir$emoteRoot(LivingEntityRenderState state, MatrixStack matrices, float bodyYaw, float baseHeight, CallbackInfo ci) {
+		EmotePose pose = ((MarkedRenderState) state).v1zir$emote();
+		if (pose != null) pose.applyRoot(matrices);
 	}
 
 	@WrapOperation(method = RENDER, at = @At(value = "INVOKE", target = SUBMIT_MODEL))

@@ -73,6 +73,7 @@ import dev.v1zir.visuals.module.impl.visuals.HandChamsModule;
 import dev.v1zir.visuals.module.impl.visuals.MistModule;
 import dev.v1zir.visuals.module.impl.visuals.MotionBlurModule;
 import dev.v1zir.visuals.module.impl.visuals.NametagsModule;
+import dev.v1zir.visuals.module.impl.visuals.EmotesModule;
 import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.visuals.RainEffectsModule;
 import dev.v1zir.visuals.module.impl.visuals.ShaderSkyModule;
@@ -84,6 +85,9 @@ import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
 import dev.v1zir.visuals.module.setting.Setting;
 import dev.v1zir.visuals.optimize.GpuOption;
 import dev.v1zir.visuals.pack.PackMixer;
+import dev.v1zir.visuals.gui.emote.EmoteWheelScreen;
+import dev.v1zir.visuals.render.emote.Emote;
+import dev.v1zir.visuals.render.emote.EmotePlayer;
 import dev.v1zir.visuals.render.knife.KnifeViewModel;
 import dev.v1zir.visuals.render.sky.SkyPreset;
 import dev.v1zir.visuals.render.world.Effects;
@@ -203,6 +207,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			cosmetics(context, singleplayer);
 			pets(context, singleplayer);
 			popChams(context);
+			emotes(context, singleplayer);
 			winter(context, singleplayer);
 			cobwebs(context, singleplayer, "");
 			packs(context, singleplayer);
@@ -2145,6 +2150,36 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			cosmetics.wings.reset();
 			cosmetics.cape.reset();
 		});
+	}
+
+	/** The emote wheel, then four emotes on the player seen from the front: a wave, a dance, a bow halfway down and a spin. */
+	private static void emotes(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		look(singleplayer, 30f, 10f);
+		boolean wasOn = context.computeOnClient(client -> {
+			EmotesModule emotes = ModuleManager.get(EmotesModule.class);
+			boolean on = emotes.isEnabled();
+			emotes.setEnabled(true, false);
+			emotes.cancelOnMove.set(false);
+			client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+			return on;
+		});
+		context.setScreen(() -> new EmoteWheelScreen(0));
+		context.waitTicks(15);
+		context.takeScreenshot("emote-wheel");
+		context.setScreen(() -> null);
+		for (String id : List.of("wave", "dance", "bow", "spin")) {
+			context.runOnClient(client -> EmotePlayer.play(Emote.byId(id)));
+			context.waitTicks(id.equals("bow") ? 8 : 12);
+			context.takeScreenshot("emote-" + id);
+		}
+		context.runOnClient(client -> {
+			EmotePlayer.reset();
+			EmotesModule emotes = ModuleManager.get(EmotesModule.class);
+			emotes.setEnabled(wasOn, false);
+			emotes.settings().forEach(Setting::reset);
+			client.options.setPerspective(Perspective.FIRST_PERSON);
+		});
+		context.waitTicks(5);
 	}
 
 	/** Pop Chams' Cubes on the player, as if they had popped a totem, seen from behind: just after and bursting. */
