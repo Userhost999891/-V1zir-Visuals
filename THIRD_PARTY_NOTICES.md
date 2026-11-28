@@ -44,3 +44,4 @@ licence text (in Polish, as published) ships as `LICENSE-bkclient.txt`, in this 
 | --- | --- | --- |
 | `util/Tween` (time-based tweens on cubic Bézier curves) | `Animation` and `Easing` | One class; Newton's method with a bisection fallback; only the three curves used. |
 | Target HUD styles **Classic** and **Card** | `TargetHud` (its two layouts and their animations) | Drawn with this mod's panels, fonts and theme colours (Glass included); settings renamed; the Aesthetic style is unchanged. |
+| **TNT Timer** | `TNTTimer` (the time over lit TNT, sized by distance, with the TNT beside it) | The theme's panel; a fuse bar, colours from white to red and a glow in the last second; TNT minecarts; range, scale and toggles. |

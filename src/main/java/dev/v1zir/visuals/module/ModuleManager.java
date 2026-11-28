@@ -79,6 +79,7 @@ import dev.v1zir.visuals.module.impl.visuals.WorldParticlesModule;
 import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
 import dev.v1zir.visuals.module.impl.world.BlockHighlightModule;
 import dev.v1zir.visuals.module.impl.world.CobwebsModule;
+import dev.v1zir.visuals.module.impl.world.TntTimerModule;
 import dev.v1zir.visuals.module.impl.world.BreakEffectsModule;
 import dev.v1zir.visuals.module.impl.world.ItemPhysicsModule;
 import dev.v1zir.visuals.module.impl.world.SkyLanternsModule;
@@ -160,6 +161,7 @@ public final class ModuleManager {
 		register(new WinterModule());
 		register(new BlockHighlightModule());
 		register(new CobwebsModule());
+		register(new TntTimerModule());
 		register(new BreakEffectsModule());
 		register(new TrajectoriesModule());
 		register(new ItemPhysicsModule());

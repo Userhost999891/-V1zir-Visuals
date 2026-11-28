@@ -29,6 +29,7 @@ import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.world.CobwebsModule;
+import dev.v1zir.visuals.module.impl.world.TntTimerModule;
 import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
@@ -181,6 +182,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hudElements(context, singleplayer);
 			spotify(context);
 			targetHud(context, singleplayer);
+			tntTimer(context, singleplayer);
 			targetEsp(context, singleplayer);
 			customIndicators(context, singleplayer);
 			healthIndicator(context, singleplayer);
@@ -1355,6 +1357,33 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		singleplayer.getServer().runCommand("kill @e[tag=v1zir_target]");
 		context.waitTicks(25);
+	}
+
+	/**
+	 * The TNT Timer over three lit TNT, with the world frozen (/tick freeze) so that their fuses stand still and none
+	 * goes off: twenty seconds left (white), two and a bit (amber) and under one (red, with the glow), in both styles.
+	 */
+	private static void tntTimer(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		boolean wasOn = context.computeOnClient(client -> ModuleManager.get(TntTimerModule.class).isEnabled());
+		context.runOnClient(client -> ModuleManager.get(TntTimerModule.class).setEnabled(true, false));
+		look(singleplayer, 0, 12);
+		singleplayer.getServer().runCommand("tick freeze");
+		String tnt = "execute as @a at @s rotated ~ 0 run summon minecraft:tnt ";
+		singleplayer.getServer().runCommand(tnt + "^ ^0.4 ^4.5 {fuse:400s,NoGravity:1b,Tags:[\"v1zir_tnt\"]}");
+		singleplayer.getServer().runCommand(tnt + "^2.6 ^0.4 ^6.5 {fuse:46s,NoGravity:1b,Tags:[\"v1zir_tnt\"]}");
+		singleplayer.getServer().runCommand(tnt + "^-2.6 ^0.4 ^6 {fuse:14s,NoGravity:1b,Tags:[\"v1zir_tnt\"]}");
+		context.waitTicks(10);
+		context.takeScreenshot("tnt-timer");
+		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.NORMAL.title()));
+		context.waitTicks(3);
+		context.takeScreenshot("tnt-timer-normal");
+		context.runOnClient(client -> {
+			ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title());
+			ModuleManager.get(TntTimerModule.class).setEnabled(wasOn, false);
+		});
+		singleplayer.getServer().runCommand("kill @e[tag=v1zir_tnt]");
+		singleplayer.getServer().runCommand("tick unfreeze");
+		context.waitTicks(5);
 	}
 
 	/**
