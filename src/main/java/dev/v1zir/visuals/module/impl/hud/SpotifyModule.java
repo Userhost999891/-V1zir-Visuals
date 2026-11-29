@@ -106,12 +106,12 @@ public final class SpotifyModule extends HudModule {
 		if (compact) {
 			width = 176f;
 			height = 26f;
-			panel(ctx, x, y, width, height, height / 2f);
+			legacyPanel(ctx, x, y, width, height, height / 2f);
 			card.compact(ctx, x, y, width, height, buttons, accent, accent2, mx, my);
 		} else {
 			width = 196f;
 			height = buttons ? MediaCard.HEIGHT : MediaCard.HEIGHT_PLAIN;
-			panel(ctx, x, y, width, height, 10f);
+			legacyPanel(ctx, x, y, width, height, 10f);
 			// The cover, blurred, fills the card in its own colours.
 			card.backdrop(ctx, x, y, width, height, 10f, accent);
 			float art = height - 16f;

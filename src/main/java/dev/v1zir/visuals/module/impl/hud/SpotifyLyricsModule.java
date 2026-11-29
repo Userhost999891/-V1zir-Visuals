@@ -300,7 +300,7 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 			my = (float) mc.mouse.getScaledY(mc.getWindow());
 		}
 		media.update(false);
-		panel(ctx, x, y, w, h, 8f);
+		legacyPanel(ctx, x, y, w, h, 8f);
 		// The lyrics' accent glow from the top gives way to the now playing card's wash from the left.
 		Render2D.gradientV(ctx, x, y, w, h * 0.6f, 8f, ColorUtil.withAlpha(accent, Math.round(26 * (1f - m))), ColorUtil.withAlpha(accent, 0));
 		if (m > 0.001f) Render2D.gradientH(ctx, x, y, w * 0.75f, h, 8f, ColorUtil.withAlpha(accent, Math.round(34 * m)), ColorUtil.withAlpha(accent, 0));
@@ -526,7 +526,7 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 		SdfFont font = Fonts.medium();
 		width = Math.max(92f, 28f + font.width(text, 6.5f));
 		height = 18f;
-		panel(ctx, x, y, width, height, 9f);
+		legacyPanel(ctx, x, y, width, height, 9f);
 		AlbumArt.draw(ctx, x + 4f, y + 4f, 10f, 5f, 0xFFFFFFFF, accent(), Theme.accent2());
 		Render2D.textMiddle(ctx, font, text, x + 20f, y + 9f, 6.5f, Theme.text());
 	}

@@ -32,6 +32,7 @@ import dev.v1zir.visuals.module.impl.hud.ClockModule;
 import dev.v1zir.visuals.module.impl.hud.CompassModule;
 import dev.v1zir.visuals.module.impl.hud.CooldownsModule;
 import dev.v1zir.visuals.module.impl.hud.PlayerInfoModule;
+import dev.v1zir.visuals.module.impl.hud.RadarModule;
 import dev.v1zir.visuals.module.impl.hud.WorldInfoModule;
 import dev.v1zir.visuals.module.impl.hud.CoordinatesModule;
 import dev.v1zir.visuals.module.impl.hud.CustomIndicatorsModule;
@@ -192,6 +193,7 @@ public final class ModuleManager {
 		register(new CooldownsModule());
 		register(new WorldInfoModule());
 		register(new PlayerInfoModule());
+		register(new RadarModule());
 		register(new ItemCounterModule());
 		register(new NotificationsModule());
 		register(new SpotifyModule());

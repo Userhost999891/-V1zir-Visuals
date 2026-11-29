@@ -55,6 +55,7 @@ import dev.v1zir.visuals.module.impl.hud.InventoryModule;
 import dev.v1zir.visuals.module.impl.hud.ItemCounterModule;
 import dev.v1zir.visuals.module.impl.hud.KeybindsModule;
 import dev.v1zir.visuals.module.impl.hud.PlayerInfoModule;
+import dev.v1zir.visuals.module.impl.hud.RadarModule;
 import dev.v1zir.visuals.module.impl.hud.WorldInfoModule;
 import dev.v1zir.visuals.module.impl.hud.CooldownsModule;
 import dev.v1zir.visuals.module.impl.hud.KeystrokesModule;
@@ -1349,8 +1350,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 
 	/**
 	 * The HUD in bkclient's look: Keybinds and Potions with their tabs melted into their panels, the armour pills, a
-	 * cooldown (a goat horn just blown) and the World Info and Player Info pills; then the same in the Normal (solid)
-	 * style, and in the HUD editor.
+	 * cooldown (a goat horn just blown), the World Info and Player Info pills and the Radar; then the same in the Normal
+	 * (solid) style, and in the HUD editor.
 	 */
 	private static void hudBk(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		for (String command : List.of(
@@ -1364,7 +1365,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 		List<Class<? extends Module>> others = List.of(WatermarkModule.class, ArrayListModule.class, CoordinatesModule.class);
 		List<Class<? extends Module>> elements = List.of(KeybindsModule.class, PotionsModule.class, ArmorModule.class,
-			CooldownsModule.class, WorldInfoModule.class, PlayerInfoModule.class);
+			CooldownsModule.class, WorldInfoModule.class, PlayerInfoModule.class, RadarModule.class);
 		context.runOnClient(client -> {
 			for (Class<? extends Module> type : others) ModuleManager.get(type).setEnabled(false, false);
 			ModuleManager.get(KeybindsModule.class).show.set("All binds");

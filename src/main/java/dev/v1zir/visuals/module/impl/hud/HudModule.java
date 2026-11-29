@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.module.impl.hud;
 
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.render.ui.Render2D;
@@ -122,18 +123,35 @@ public abstract class HudModule extends Module {
 		panel(ctx, x, y, w, h, RADIUS);
 	}
 
+	/** A panel: with the HUD in bkclient's style (Theme, HUD style) bkclient's (BkHud.panel), else this mod's own. */
 	protected static void panel(DrawContext ctx, float x, float y, float w, float h, float radius) {
+		if (BkHud.on()) {
+			BkHud.panel(ctx, x, y, w, h);
+			return;
+		}
+		legacyPanel(ctx, x, y, w, h, radius);
+	}
+
+	/** This mod's own panel in any HUD style (the Spotify widgets keep it). */
+	protected static void legacyPanel(DrawContext ctx, float x, float y, float w, float h, float radius) {
 		Render2D.panelShadow(ctx, x, y + 1f, w, h, radius, 8f, 0x55000000, x, y, w, h);
 		Render2D.panel(ctx, x, y, w, h, radius);
 	}
 
 	/** A panel's soft drop shadow, drawn first on its own where stacked panels must not shade each other. */
 	protected static void shadow(DrawContext ctx, float x, float y, float w, float h, float radius) {
+		if (BkHud.on()) return;
 		Render2D.shadow(ctx, x, y + 1f, w, h, radius, 8f, 0x55000000);
 	}
 
 	/** Panel with a header strip carrying an icon and a title. Returns the y where content starts. */
 	protected static float headerPanel(DrawContext ctx, float x, float y, float w, float h, int icon, String title) {
+		if (BkHud.on()) {
+			// bkclient's plain header: the title at the left, its icon at the right edge.
+			BkHud.panel(ctx, x, y, w, h);
+			BkHud.header(ctx, x, y, w, title, icon, BkHud.white(1f));
+			return y + 19f;
+		}
 		panel(ctx, x, y, w, h);
 		float headerH = 15f;
 		Render2D.round(ctx, x, y, w, headerH, RADIUS, Render2D.CORNERS_TOP, ColorUtil.withAlpha(0xFFFFFF, 8));
