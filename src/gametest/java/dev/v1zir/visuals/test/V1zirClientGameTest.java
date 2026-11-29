@@ -2367,20 +2367,26 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.runOnClient(client -> ModuleManager.get(ShaderSkyModule.class).cache.set(false));
 		context.waitTicks(6);
 		context.takeScreenshot("winter-day");
-		// Up close: a wall of stone bricks (snow on top, a lip over its sides), leaves (patches) and a pool (clear).
+		// Up close: a wall of stone bricks (snow on top, a lip over its sides), leaves (frosted white, snow lying on them),
+		// a pool (clear) and a row of grass and ferns, buried under the snow (not drawn).
 		for (String command : List.of(
 			"execute as @a at @s run fill ~1 ~ ~3 ~3 ~1 ~4 minecraft:stone_bricks",
 			"execute as @a at @s run fill ~-3 ~ ~3 ~-2 ~ ~4 minecraft:oak_leaves[persistent=true]",
-			"execute as @a at @s run fill ~-1 ~-1 ~6 ~1 ~-1 ~7 minecraft:water")) {
+			"execute as @a at @s run fill ~-1 ~-1 ~6 ~1 ~-1 ~7 minecraft:water",
+			"execute as @a at @s run fill ~-1 ~ ~2 ~0 ~ ~2 minecraft:short_grass",
+			"execute as @a at @s run setblock ~1 ~ ~2 minecraft:fern")) {
 			singleplayer.getServer().runCommand(command);
 		}
 		look(singleplayer, 0f, 38f);
 		context.waitTicks(25);
 		context.takeScreenshot("winter-ground");
+		System.out.println("V1ZIR-WINTER leaves frosted: " + context.computeOnClient(client -> WinterModule.frostsLeaves())
+			+ ", grass buried: " + context.computeOnClient(client -> WinterModule.buriesGrass()));
 		for (String command : List.of(
 			"execute as @a at @s run fill ~1 ~ ~3 ~3 ~1 ~4 minecraft:air",
 			"execute as @a at @s run fill ~-3 ~ ~3 ~-2 ~ ~4 minecraft:air",
-			"execute as @a at @s run fill ~-1 ~-1 ~6 ~1 ~-1 ~7 minecraft:grass_block")) {
+			"execute as @a at @s run fill ~-1 ~-1 ~6 ~1 ~-1 ~7 minecraft:grass_block",
+			"execute as @a at @s run fill ~-1 ~ ~2 ~1 ~ ~2 minecraft:air")) {
 			singleplayer.getServer().runCommand(command);
 		}
 		look(singleplayer, 30f, -4f);

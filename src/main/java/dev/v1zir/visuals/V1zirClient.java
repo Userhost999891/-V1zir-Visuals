@@ -25,12 +25,14 @@ import dev.v1zir.visuals.optimize.ThreadTuning;
 import dev.v1zir.visuals.render.Reflections;
 import dev.v1zir.visuals.render.V1zirPipelines;
 import dev.v1zir.visuals.render.world.CobwebModel;
+import dev.v1zir.visuals.render.world.SnowBuriedModel;
 import dev.v1zir.visuals.render.world.Effects;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.TitleScreen;
 import org.lwjgl.glfw.GLFW;
@@ -48,8 +50,12 @@ public final class V1zirClient implements ClientModInitializer {
 		HudRenderer.register();
 		MessagesUi.register();
 		// The cobweb's model, wrapped so Cobwebs can draw it translucent (it stays vanilla's while the module is off).
-		ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) ->
-			context.state().isOf(Blocks.COBWEB) ? new CobwebModel(model) : model));
+		// Grass and the like, wrapped so Winter's snow can bury them.
+		ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) -> {
+			if (context.state().isOf(Blocks.COBWEB)) return new CobwebModel(model);
+			if (SnowBuriedModel.BURIED.contains(Registries.BLOCK.getId(context.state().getBlock()).getPath())) return new SnowBuriedModel(model);
+			return model;
+		}));
 		// Cosmetics ride on the player model as one more feature of the player renderers.
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			if (entityType == EntityType.PLAYER && renderer instanceof PlayerEntityRenderer<?> players) helper.register(new CosmeticsFeature(players));

@@ -45,6 +45,10 @@ public final class WinterModule extends Module implements WorldEffect {
 	public final BoolSetting cover = add(new BoolSetting("Snow cover", true));
 	/** How deep the snow lies close by, where it is real geometry (blocks). */
 	public final NumberSetting depth = add(new NumberSetting("Snow depth", 0.16, 0.05, 0.35, 0.01).visibleIf(cover::on));
+	/** Leaves under the snow turn white, frosted (BlockColorsMixin). */
+	public final BoolSetting snowyLeaves = add(new BoolSetting("Snowy leaves", true).visibleIf(cover::on));
+	/** Grass, ferns and bushes are under the snow and not drawn (render/world/SnowBuriedModel). */
+	public final BoolSetting hideGrass = add(new BoolSetting("Hide grass", true).visibleIf(cover::on));
 	public final BoolSetting festive = add(new BoolSetting("Festive sky", true));
 	public final BoolSetting frost = add(new BoolSetting("Frost", true));
 	public final BoolSetting coldTint = add(new BoolSetting("Cold tint", true));
@@ -111,6 +115,7 @@ public final class WinterModule extends Module implements WorldEffect {
 
 	@Override
 	public void onTick() {
+		rebuildIfChanged();
 		if (--warmthTimer > 0) return;
 		warmthTimer = 5;
 		warmth = warmthAround(V1zir.mc());
@@ -155,6 +160,38 @@ public final class WinterModule extends Module implements WorldEffect {
 			return 0.35f;
 		}
 		return 0f;
+	}
+
+	/** Whether the leaves are frosted white now (BlockColorsMixin, read while chunks are built). */
+	public static boolean frostsLeaves() {
+		WinterModule m = ModuleManager.get(WinterModule.class);
+		return m != null && m.isEnabled() && m.cover.on() && m.snowyLeaves.on();
+	}
+
+	/** Whether grass and the like are under the snow and not drawn (SnowBuriedModel, read while chunks are built). */
+	public static boolean buriesGrass() {
+		WinterModule m = ModuleManager.get(WinterModule.class);
+		return m != null && m.isEnabled() && m.cover.on() && m.hideGrass.on();
+	}
+
+	/** What the world's chunks were last built with: they are rebuilt when it changes. */
+	private static boolean builtFrost;
+	private static boolean builtBuried;
+
+	/** The leaves' colour and the grass are baked into the chunks: they are built again when either changes. */
+	private static void rebuildIfChanged() {
+		boolean frosted = frostsLeaves();
+		boolean buried = buriesGrass();
+		if (frosted == builtFrost && buried == builtBuried) return;
+		builtFrost = frosted;
+		builtBuried = buried;
+		MinecraftClient mc = V1zir.mc();
+		if (mc.world != null && mc.worldRenderer != null) mc.worldRenderer.reload();
+	}
+
+	@Override
+	protected void onDisable() {
+		rebuildIfChanged();
 	}
 
 	/** Whether snow lies on the world (render/Reflections draws it, over the finished world). */

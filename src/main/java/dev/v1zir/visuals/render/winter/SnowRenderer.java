@@ -28,8 +28,9 @@ import java.util.Random;
  * and a handful of random numbers, uploaded once; each frame only a few numbers change (the time, the camera, the
  * wind and the light), and the vertex shader moves every flake, wraps it round inside a box that travels with the
  * camera, and turns it to face the eye. One draw call however many flakes there are, nothing per flake on the CPU.
- * Snow stops where the game's own does: a small map of the highest block in every column round the camera (read
- * every half second) keeps it from falling under roofs and trees. Render thread only.
+ * Snow stops under roofs and anything solid, but falls on through the leaves of trees, thinner under them: a small
+ * map of the highest block in every column round the camera (read every half second), without leaves in red and with
+ * them in green. Render thread only.
  */
 public final class SnowRenderer {
 	/** Most flakes drawn: the buffer holds this many, the intensity draws a share of them. */
@@ -245,9 +246,11 @@ public final class SnowRenderer {
 		if (image == null) return;
 		for (int dz = 0; dz < MAP; dz++) {
 			for (int dx = 0; dx < MAP; dx++) {
-				int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x - 64 + dx, z - 64 + dz);
+				int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x - 64 + dx, z - 64 + dz);
+				int canopy = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x - 64 + dx, z - 64 + dz);
 				int h = Math.max(0, Math.min(255, top - mapBase));
-				image.setColorArgb(dx, dz, 0xFF000000 | h << 16);
+				int c = Math.max(0, Math.min(255, canopy - mapBase));
+				image.setColorArgb(dx, dz, 0xFF000000 | h << 16 | c << 8);
 			}
 		}
 		heights.upload();

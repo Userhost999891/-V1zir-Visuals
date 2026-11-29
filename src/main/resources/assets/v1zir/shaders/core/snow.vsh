@@ -2,8 +2,8 @@
 
 #moj_import <v1zir:snow_params.glsl>
 
-// Where snow can fall: one texel per block column round the camera (128 by 128), red = the top of the
-// highest block that stops it, above the map's base.
+// Where snow can fall: one texel per block column round the camera (128 by 128), above the map's base: red = the top
+// of the highest block that stops it (leaves do not), green = the top of the highest block with the leaves.
 uniform sampler2D Sampler0;
 
 // Every flake is a quad from a static buffer: three random numbers in Position (x is 1 more for a flake of the near
@@ -39,6 +39,14 @@ void main() {
 	p.x += sin(t * 0.9 * own + phase) * 0.32 + sin(t * 2.3 + phase * 1.7) * 0.08;
 	p.z += cos(t * 0.75 * own + phase * 1.3) * 0.32;
 	p.y += sin(t * 1.4 + phase * 2.1) * 0.06;
+	// The air is not still: slow eddies drift through the snow, turning it this way and that, and the gusts come in
+	// waves that sweep across it (stronger where a wave passes), lifting the lightest flakes for a moment.
+	vec2 flow = vec2(sin(p.z * 0.21 + p.y * 0.13 + t * 0.47) + sin(p.y * 0.37 - t * 0.29 + phase),
+		cos(p.x * 0.19 - p.y * 0.17 + t * 0.41) + cos(p.y * 0.31 + t * 0.33 + phase * 0.7));
+	float gust = 0.5 + 0.5 * sin(dot(p.xz, vec2(0.071, 0.053)) - t * 1.1 + Color.b * 0.8);
+	gust *= gust;
+	p.xz += flow * (0.45 + 0.55 * gust) * mix(1.25, 0.75, big);
+	p.y += gust * (1.0 - big) * 0.35 * sin(t * 0.8 + phase);
 	// Every flake wraps round inside its box.
 	vec3 rel = mod(p - SnowCamera.xyz, box) - box * 0.5;
 	// Faded towards the box's edges (no flake pops in or out) and right in front of the eye.
@@ -49,8 +57,10 @@ void main() {
 		// Under a roof (or anything snow stops on) there is no snow.
 		ivec2 column = ivec2(floor(rel.xz + SnowHeight.zw)) + ivec2(64);
 		if (column.x >= 0 && column.y >= 0 && column.x < 128 && column.y < 128) {
-			float top = texelFetch(Sampler0, column, 0).r * 255.0;
-			if (rel.y + SnowHeight.x < top) fade = 0.0;
+			vec2 tops = texelFetch(Sampler0, column, 0).rg * 255.0;
+			if (rel.y + SnowHeight.x < tops.r) fade = 0.0;
+			// Under the leaves of a tree: much of it is caught on the way down.
+			else if (rel.y + SnowHeight.x < tops.g) fade *= step(0.55, fract(Color.a * 7.31 + Color.g * 3.7));
 		}
 	}
 	// Close flakes are out of focus: a little larger and softer, as a lens sees them.

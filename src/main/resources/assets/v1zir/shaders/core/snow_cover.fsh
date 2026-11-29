@@ -51,8 +51,8 @@ void main() {
 		// Facing up: covered when nothing above keeps the snow off. A slab or a lower step of stairs sits below the
 		// top of its column and still is.
 		cover = smoothstep(0.5, 0.85, n.y) * clamp((world.y - column.x + 0.7) * 5.0, 0.0, 1.0);
-		// Leaves hold it in patches.
-		if (material == FOLIAGE) cover *= 0.95 * smoothstep(0.12, 0.42, sNoise(world.xz * 1.9) * 0.7 + sNoise(world.xz * 6.1 + 3.0) * 0.3);
+		// Leaves hold it almost all over, a little thinner in places.
+		if (material == FOLIAGE) cover *= 0.97 * smoothstep(-0.05, 0.3, sNoise(world.xz * 1.9) * 0.7 + sNoise(world.xz * 6.1 + 3.0) * 0.3);
 	} else if (abs(n.y) < 0.3 && material != FOLIAGE && (SnowTint.w <= 0.0 || length(pos.xz) > 20.0)) {
 		// The side of a column's top block, further off than the snow lying as geometry reaches: a lip of snow hanging
 		// over its top edge, uneven along it, with a longer tongue here and there.

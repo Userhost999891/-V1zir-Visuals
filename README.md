@@ -52,7 +52,7 @@ View Model, Swing Animations, Hand Chams (zabarwienie albo świecący obrys), Zo
 Jump Circles (tylko przy skoku), China Hat, Trails, Block Highlight, Break Effects, Item Physics,
 **Cobwebs** (półprzezroczyste pajęczyny z obrysem od fioletu u góry do czerni u dołu; działa też z Sodium),
 **TNT Timer** (czas do wybuchu nad zapalonym TNT i wagonikiem z TNT, z paskiem lontu; biały, potem bursztynowy
-i czerwony, a w ostatniej sekundzie pulsuje na czerwono).
+i czerwony, a w ostatniej sekundzie pulsuje na czerwono; z bliska większy, z daleka mniejszy).
 
 ### Pets & Emotes (osobna zakładka)
 **Pets** (zwierzak, który chodzi obok ciebie – kot, pies, lis, papuga, królik, żaba, aksolotl, pszczoła, panda,
@@ -88,6 +88,12 @@ chlapnięcia przy skoku i lądowaniu), **Motion Blur** (rozmycie przy obracaniu 
 świat, bez kosztu gdy kamera stoi), **Bloom** (miękka poświata jasnych miejsc), **Shooting Stars**
 (spadające gwiazdy ze świecącymi smugami nocą), Color Grading, Ambience, Full Bright, World
 Particles (także unoszące się szklane kostki), Sky Lanterns, Glint Color.
+
+**Winter** – realistyczny śnieg bez spadku FPS: płatki niesione wirami powietrza i przechodzącymi
+podmuchami, które przelatują przez liście (pod koroną drzew pada go mniej), a pod dachem nie pada
+wcale. Na ziemi, blokach i liściach leży warstwa śniegu, liście bieleją od szronu, a trawa, paprocie
+i krzaki są przysypane (nie są rysowane). Do tego szron na ekranie, który topnieje przy ognisku,
+chrzęst kroków w śniegu, świąteczne niebo, zimny odcień, lampki choinkowe i śnieg w menu.
 
 ### Hud
 Watermark (z logo), Array List, Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta

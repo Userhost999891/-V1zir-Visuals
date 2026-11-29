@@ -31,7 +31,8 @@ import java.util.Locale;
 /**
  * The time left on every lit TNT (and TNT minecart) nearby, in a small panel over it: the TNT, the seconds left and a
  * bar that empties with the fuse, going from white through amber to red, with a red glow that beats in the last
- * second. Smaller further away, never under half size. Drawn with the screen overlays under the HUD (HudRenderer).
+ * second. Bigger up close (1.6 times within two blocks), smaller further away, never under about half size. Drawn with
+ * the screen overlays under the HUD (HudRenderer).
  * <p>
  * Adapted from bkclient's TNT Timer (Copyright (c) 2026 bkclient, used under its licence, see THIRD_PARTY_NOTICES.md):
  * the label projected over the TNT, its size by distance and the TNT beside the time; rewritten for this mod, with the
@@ -47,6 +48,11 @@ public final class TntTimerModule extends Module {
 	private static final int RED = 0xFFFF4D5E;
 	private static final float TEXT = 8f;
 	private static final float HEIGHT = 15f;
+	/** The label's size: biggest within NEAR blocks, smallest from FAR on. */
+	private static final float NEAR = 2f;
+	private static final float FAR = 18f;
+	private static final float BIGGEST = 1.6f;
+	private static final float SMALLEST = 0.55f;
 
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1.0, 0.5, 2.0, 0.05).suffix("x"));
 	public final NumberSetting range = add(new NumberSetting("Range", 48, 8, 128, 4).suffix(" m"));
@@ -126,14 +132,24 @@ public final class TntTimerModule extends Module {
 			if (point.w < 0.05f) continue;
 			float sx = (point.x / point.w * 0.5f + 0.5f) * sw;
 			float sy = (0.5f - point.y / point.w * 0.5f) * sh;
-			if (sx < -60f || sy < -40f || sx > sw + 60f || sy > sh + 40f) continue;
+			if (sx < -100f || sy < -60f || sx > sw + 100f || sy > sh + 60f) continue;
 			float distance = (float) Math.sqrt(x * x + y * y + z * z);
-			float size = MathHelper.clamp(1f - distance / 20f, 0.5f, 1f) * scale.f();
+			float size = size(distance) * scale.f();
 			// The fuse counts down in whole ticks; between them the time runs on smoothly.
 			float ticks = Math.max(0f, fuse - tickDelta);
 			float full = Math.max(fuse, fuses.getOrDefault(e.getId(), fuse));
 			label(ctx, sx, sy, size, ticks, ticks / full);
 		}
+	}
+
+	/**
+	 * The label's size at a distance: 1.6 times within two blocks, where the TNT fills much of the view, falling off
+	 * quickly to 0.55 times at 18 blocks and beyond (1.3 at six blocks, 0.8 at ten).
+	 */
+	private static float size(float distance) {
+		float t = MathHelper.clamp((distance - NEAR) / (FAR - NEAR), 0f, 1f);
+		float closeness = 1f - t * t * (3f - 2f * t);
+		return SMALLEST + (BIGGEST - SMALLEST) * closeness * closeness;
 	}
 
 	private void label(DrawContext ctx, float cx, float cy, float size, float ticks, float fraction) {
