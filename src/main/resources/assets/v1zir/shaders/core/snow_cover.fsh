@@ -47,6 +47,8 @@ void main() {
 	// World position: x and z modulo 4096, y as it is.
 	vec3 world = CameraPos.xyz + pos;
 	float cover = 0.0;
+	// How much of it lies in a tree's shade, under its leaves.
+	float shade = 0.0;
 	bool top = n.y > 0.5;
 	if (top) {
 		// Facing up: covered when nothing above keeps the snow off. A slab or a lower step of stairs sits below the
@@ -54,13 +56,15 @@ void main() {
 		cover = smoothstep(0.5, 0.85, n.y) * clamp((world.y - column.x + 0.7) * 5.0, 0.0, 1.0);
 		// Leaves hold it almost all over, a little thinner in places.
 		if (material == FOLIAGE) cover *= 0.97 * smoothstep(-0.05, 0.3, sNoise(world.xz * 1.9) * 0.7 + sNoise(world.xz * 6.1 + 3.0) * 0.3);
-		// Under the leaves of a tree the ground is white too: the snow fell through them, a little thinner and in
-		// patches where they caught some of it.
+		// Under the leaves of a tree the ground is white too, all over (no grass showing through): the snow fell
+		// through them and lies there in the tree's shade.
 		if (column3.z > 0.5 && cover < 0.5) {
 			float ground = column.x - column3.z;
 			float under = smoothstep(0.5, 0.85, n.y) * clamp((world.y - ground + 0.7) * 5.0, 0.0, 1.0) * step(world.y, column.x - 0.5);
-			under *= 0.88 * smoothstep(0.08, 0.42, sNoise(world.xz * 0.9) * 0.6 + sNoise(world.xz * 3.7 + 7.0) * 0.4);
-			cover = max(cover, under);
+			if (under > cover) {
+				cover = under;
+				shade = under;
+			}
 		}
 	} else if (abs(n.y) < 0.3 && material != FOLIAGE && (SnowTint.w <= 0.0 || length(pos.xz) > 20.0)) {
 		// The side of a column's top block, further off than the snow lying as geometry reaches: a lip of snow hanging
@@ -94,6 +98,8 @@ void main() {
 	vec3 color = vec3(0.93, 0.955, 1.0) * SnowTint.rgb * (0.95 + 0.06 * drift);
 	// The lip's underside is in its own shade.
 	if (!top) color *= 0.86;
+	// Under a tree a little darker and bluer, unevenly, as the leaves above let the light through.
+	color *= mix(vec3(1.0), mix(vec3(0.84, 0.88, 0.95), vec3(0.93, 0.95, 0.99), sNoise(world.xz * 1.6 + 5.0)), shade);
 	color *= light * mix(vec3(0.88, 0.94, 1.06), vec3(1.0), smoothstep(0.3, 0.85, lit));
 	float dist = length(pos);
 	// In the rain the snow turns to slush: greyer, soaked through and darker, with mud showing in places, and a wet

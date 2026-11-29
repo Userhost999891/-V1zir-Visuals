@@ -1356,7 +1356,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	 */
 	private static void hudBk(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		for (String command : List.of(
-			"effect give @a minecraft:strength 48 0", "effect give @a minecraft:fire_resistance 180 0",
+			"effect give @a minecraft:strength 48 0 true", "effect give @a minecraft:fire_resistance 180 0 true",
 			"item replace entity @a armor.head with minecraft:netherite_helmet",
 			"item replace entity @a armor.chest with minecraft:netherite_chestplate[damage=300]",
 			"item replace entity @a armor.legs with minecraft:netherite_leggings[damage=380]",
