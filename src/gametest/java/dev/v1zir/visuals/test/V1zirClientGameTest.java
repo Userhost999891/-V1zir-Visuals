@@ -199,7 +199,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			motionBlur(context, singleplayer);
 			atmosphere(context, singleplayer);
 			vibe(context, singleplayer);
-			nametags(context);
+			nametags(context, singleplayer);
 			ps5InGame(context);
 			wetWorld(context, singleplayer);
 			handChams(context, singleplayer);
@@ -1842,21 +1842,41 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Nametags on your own player in third person (the only player in the test world), as others see it over you. */
-	private static void nametags(ClientGameTestContext context) {
+	/**
+	 * Nametags on the player seen from behind, in enchanted armour with a sword and a totem: bkclient's pill (with the
+	 * main hand shown too), then the Classic plates.
+	 */
+	private static void nametags(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		String[] gear = {
+			"armor.head with minecraft:diamond_helmet[enchantments={protection:4,unbreaking:3}]",
+			"armor.chest with minecraft:netherite_chestplate[enchantments={protection:4,mending:1}]",
+			"armor.legs with minecraft:iron_leggings[damage=150]",
+			"weapon.offhand with minecraft:totem_of_undying",
+			"weapon.mainhand with minecraft:diamond_sword[enchantments={sharpness:5,fire_aspect:2,looting:3,unbreaking:3}]"};
+		for (String item : gear) singleplayer.getServer().runCommand("item replace entity @a " + item);
 		context.runOnClient(client -> {
 			NametagsModule tags = ModuleManager.get(NametagsModule.class);
 			tags.self.set(true);
+			tags.rightHand.set(true);
 			tags.setEnabled(true, false);
 			client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
 		});
-		context.waitTicks(10);
+		context.waitTicks(12);
 		context.takeScreenshot("nametags-self");
+		context.runOnClient(client -> ModuleManager.get(NametagsModule.class).style.set("Classic"));
+		context.waitTicks(8);
+		context.takeScreenshot("nametags-classic");
 		context.runOnClient(client -> {
 			NametagsModule tags = ModuleManager.get(NametagsModule.class);
 			tags.setEnabled(false, false);
 			tags.self.reset();
+			tags.rightHand.reset();
+			tags.style.reset();
 			client.options.setPerspective(Perspective.FIRST_PERSON);
 		});
+		for (String slot : new String[]{"armor.head", "armor.chest", "armor.legs", "weapon.offhand", "weapon.mainhand"}) {
+			singleplayer.getServer().runCommand("item replace entity @a " + slot + " with minecraft:air");
+		}
 	}
 
 	/**

@@ -15,6 +15,7 @@ import dev.v1zir.visuals.module.impl.effects.KillEffectsModule;
 import dev.v1zir.visuals.module.impl.hud.CustomIndicatorsModule;
 import dev.v1zir.visuals.module.impl.hud.HudModule;
 import dev.v1zir.visuals.module.impl.visuals.DamageTintModule;
+import dev.v1zir.visuals.module.impl.visuals.NametagsModule;
 import dev.v1zir.visuals.module.impl.world.TntTimerModule;
 import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.render.ui.Render2D;
@@ -51,6 +52,8 @@ public final class HudRenderer {
 			if (V1zir.mc().options.hudHidden) return;
 			EspModule esp = ModuleManager.get(EspModule.class);
 			if (esp != null && esp.isEnabled()) esp.render2D(ctx, tickCounter.getTickProgress(false));
+			NametagsModule tags = ModuleManager.get(NametagsModule.class);
+			if (tags != null && tags.isEnabled()) tags.render2D(ctx, tickCounter.getTickProgress(false));
 			TntTimerModule tnt = ModuleManager.get(TntTimerModule.class);
 			if (tnt != null && tnt.isEnabled()) tnt.render2D(ctx, tickCounter.getTickProgress(false));
 			KillEffectsModule kills = ModuleManager.get(KillEffectsModule.class);

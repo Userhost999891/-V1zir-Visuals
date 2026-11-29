@@ -14,6 +14,7 @@ import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
@@ -56,16 +57,37 @@ public final class NametagsModule extends Module implements WorldEffect {
 	/** Distance up to which tags keep their world size; past it Min size takes over. */
 	private static final float NEAR = 6f;
 
+	/** bkclient's pill (the default), or this mod's own plates in the world. */
+	public final ModeSetting style = add(new ModeSetting("Style", "bkclient", "bkclient", "Classic"));
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1.3, 0.5, 2.5, 0.05).suffix("x"));
-	public final NumberSetting minSize = add(new NumberSetting("Min size", 70, 0, 100, 5).suffix("%"));
-	public final BoolSetting healthBar = add(new BoolSetting("Health bar", true));
-	public final ModeSetting barColor = add(new ModeSetting("Bar color", "Health", "Health", "Theme").visibleIf(healthBar::on));
-	public final BoolSetting items = add(new BoolSetting("Items", true));
-	public final BoolSetting distance = add(new BoolSetting("Distance", true));
-	public final NumberSetting background = add(new NumberSetting("Background", 0.6, 0.0, 1.0, 0.05));
-	public final BoolSetting throughWalls = add(new BoolSetting("Through walls", true));
+	// bkclient's style.
+	public final ModeSetting hearts = add(new ModeSetting("HP display", "Health points", "Health points", "Hearts").visibleIf(this::pill));
+	public final BoolSetting prefix = add(new BoolSetting("Prefix", true).visibleIf(this::pill));
+	public final BoolSetting armorItems = add(new BoolSetting("Armor", true).visibleIf(this::pill));
+	/** The off hand's item, at the left (bkclient's Left hand). */
+	public final BoolSetting leftHand = add(new BoolSetting("Left hand", true).visibleIf(this::pill));
+	/** The main hand's item, at the right (bkclient's Right hand). */
+	public final BoolSetting rightHand = add(new BoolSetting("Right hand", false).visibleIf(this::pill));
+	public final BoolSetting coloredHp = add(new BoolSetting("Colored HP", true).visibleIf(this::pill));
+	public final BoolSetting hideEmpty = add(new BoolSetting("Hide empty slots", false).visibleIf(this::pill));
+	public final BoolSetting durability = add(new BoolSetting("Durability", true).visibleIf(this::pill));
+	public final BoolSetting enchantments = add(new BoolSetting("Enchantments", true).visibleIf(this::pill));
+	public final BoolSetting itemCount = add(new BoolSetting("Item count", true).visibleIf(this::pill));
+	public final BoolSetting pillBackground = add(new BoolSetting("Background plate", true).visibleIf(this::pill));
+	public final NumberSetting pillOpacity = add(new NumberSetting("Plate opacity", 100, 0, 100, 5).suffix("%").visibleIf(() -> pill() && pillBackground.on()));
+	public final BoolSetting simplify = add(new BoolSetting("Simplify at distance", false).visibleIf(this::pill));
+	public final NumberSetting simplifyDistance = add(new NumberSetting("Simplify distance", 30, 8, 128, 2).suffix(" m")
+		.visibleIf(() -> pill() && simplify.on()));
+	// This mod's own style.
+	public final NumberSetting minSize = add(new NumberSetting("Min size", 70, 0, 100, 5).suffix("%").visibleIf(this::classic));
+	public final BoolSetting healthBar = add(new BoolSetting("Health bar", true).visibleIf(this::classic));
+	public final ModeSetting barColor = add(new ModeSetting("Bar color", "Health", "Health", "Theme").visibleIf(() -> classic() && healthBar.on()));
+	public final BoolSetting items = add(new BoolSetting("Items", true).visibleIf(this::classic));
+	public final BoolSetting distance = add(new BoolSetting("Distance", true).visibleIf(this::classic));
+	public final NumberSetting background = add(new NumberSetting("Background", 0.6, 0.0, 1.0, 0.05).visibleIf(this::classic));
+	public final BoolSetting throughWalls = add(new BoolSetting("Through walls", true).visibleIf(this::classic));
 	/** As vanilla does: a sneaking player's tag no longer shows through walls. */
-	public final BoolSetting sneakHides = add(new BoolSetting("Sneak hides", false).visibleIf(throughWalls::on));
+	public final BoolSetting sneakHides = add(new BoolSetting("Sneak hides", false).visibleIf(() -> classic() && throughWalls.on()));
 	public final BoolSetting self = add(new BoolSetting("Self", false));
 	public final NumberSetting range = add(new NumberSetting("Range", 256, 16, 512, 8).suffix(" m"));
 
@@ -80,6 +102,9 @@ public final class NametagsModule extends Module implements WorldEffect {
 	private SdfFont nameFont;
 	private SdfFont smallFont;
 
+	private final BkNametags bk = new BkNametags(this);
+	private final List<AbstractClientPlayerEntity> pillPlayers = new ArrayList<>();
+
 	public NametagsModule() {
 		super("Nametags", "Premium nametags for players", Category.COMBAT);
 		setSubCategory("Info");
@@ -89,6 +114,26 @@ public final class NametagsModule extends Module implements WorldEffect {
 	protected void onDisable() {
 		byId.clear();
 		tags.clear();
+		bk.clear();
+	}
+
+	private boolean pill() {
+		return style.is("bkclient");
+	}
+
+	private boolean classic() {
+		return !pill();
+	}
+
+	/** bkclient's style, drawn with the screen overlays under the HUD (HudRenderer). */
+	public void render2D(DrawContext ctx, float tickDelta) {
+		if (!pill() || mc.options.hudHidden) return;
+		pillPlayers.clear();
+		for (int i = 0; i < tags.size(); i++) {
+			Tag tag = tags.get(i);
+			if (tag.seen) pillPlayers.add(tag.player);
+		}
+		bk.render(ctx, tickDelta, pillPlayers);
 	}
 
 	@Override
@@ -133,7 +178,7 @@ public final class NametagsModule extends Module implements WorldEffect {
 
 	@Override
 	public void render3D(float tickDelta) {
-		if (tags.isEmpty() || mc.options.hudHidden) return;
+		if (tags.isEmpty() || mc.options.hudHidden || pill()) return;
 		SdfFont bold = Fonts.semibold();
 		SdfFont medium = Fonts.medium();
 		if (bold != nameFont || medium != smallFont) {

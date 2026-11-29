@@ -72,7 +72,8 @@ rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk, Scatter – c
 Gravity – drobinki podskakują i spadają, odbijając się od bloków, Dismember – głowa, tułów, ręce i nogi
 odpadają i koziołkują po ziemi; dla twoich zabójstw albo każdej śmierci w pobliżu), Pop Chams (duch gracza
 albo Cubes – ciało rozpryskuje się na wirujące kostki), Totem Animation, Crystal Chams, Trajectories (łuk, kusza,
-trójząb, perły, mikstury…), Damage Tint, Nametags, Health Indicator (dokładne zdrowie w sercach
+trójząb, perły, mikstury…), Damage Tint, **Nametags** (domyślnie jak w bkclient: czarna pigułka z przedrostkiem,
+nickiem, kolorowym HP i ikonami przedmiotów z zaklęciami i wytrzymałością; albo nasze plakietki Classic), Health Indicator (dokładne zdrowie w sercach
 nad graczami, z połówkami i złotymi sercami absorpcji), Entity Glow.
 
 ### Shaders
