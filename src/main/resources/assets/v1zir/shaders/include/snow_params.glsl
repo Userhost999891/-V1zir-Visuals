@@ -18,4 +18,6 @@ layout(std140) uniform SnowParams {
 	vec4 SnowNear;
 	// xyz = towards the sun, or the moon at night (world axes), w = its strength (0 when hidden)
 	vec4 SnowSun;
+	// x = how wet the snow falls in the rain (0 to 1)
+	vec4 SnowWet;
 };

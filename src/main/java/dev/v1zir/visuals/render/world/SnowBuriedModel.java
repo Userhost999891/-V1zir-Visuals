@@ -15,14 +15,15 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * The model of grass, ferns and bushes: while Winter's snow lies they are under it and draw nothing; otherwise the
+ * The model of grass, ferns, bushes and what lies on the ground in spring (leaf litter, wildflowers, pink petals): while
+ * Winter's snow lies they are under it and draw nothing; otherwise the
  * model is vanilla's. It goes through Fabric's renderer API, so vanilla's renderer and Sodium both leave them out.
  * Called on chunk building threads.
  */
 public final class SnowBuriedModel extends WrapperBlockStateModel {
 	/** The blocks the snow buries, by their registry path. */
 	public static final Set<String> BURIED = Set.of("short_grass", "tall_grass", "fern", "large_fern", "bush", "short_dry_grass",
-		"tall_dry_grass", "dead_bush");
+		"tall_dry_grass", "dead_bush", "leaf_litter", "wildflowers", "pink_petals");
 
 	public SnowBuriedModel(BlockStateModel wrapped) {
 		super(wrapped);

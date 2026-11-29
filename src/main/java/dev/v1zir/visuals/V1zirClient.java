@@ -23,11 +23,14 @@ import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.optimize.Optimizations;
 import dev.v1zir.visuals.optimize.ThreadTuning;
 import dev.v1zir.visuals.render.Reflections;
+import dev.v1zir.visuals.render.SurfaceMap;
+import dev.v1zir.visuals.render.winter.Canopy;
 import dev.v1zir.visuals.render.V1zirPipelines;
 import dev.v1zir.visuals.render.world.CobwebModel;
 import dev.v1zir.visuals.render.world.SnowBuriedModel;
 import dev.v1zir.visuals.render.world.Effects;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
@@ -48,6 +51,12 @@ public final class V1zirClient implements ClientModInitializer {
 		PackMixer.load();
 		Optimizations.logCompatibility();
 		HudRenderer.register();
+		// A chunk that arrives is written into the surface maps at once (Winter's snow lies on it from its first frame),
+		// and the ground under its leaves is worked out anew.
+		ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
+			Canopy.forget(chunk);
+			SurfaceMap.chunkLoaded(world, chunk);
+		});
 		MessagesUi.register();
 		// The cobweb's model, wrapped so Cobwebs can draw it translucent (it stays vanilla's while the module is off).
 		// Grass and the like, wrapped so Winter's snow can bury them.

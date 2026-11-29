@@ -91,8 +91,10 @@ Particles (także unoszące się szklane kostki), Sky Lanterns, Glint Color.
 
 **Winter** – realistyczny śnieg bez spadku FPS: płatki niesione wirami powietrza i przechodzącymi
 podmuchami, które przelatują przez liście (pod koroną drzew pada go mniej), a pod dachem nie pada
-wcale. Na ziemi, blokach i liściach leży warstwa śniegu, liście bieleją od szronu, a trawa, paprocie
-i krzaki są przysypane (nie są rysowane). Do tego szron na ekranie, który topnieje przy ognisku,
+wcale. Na ziemi, blokach i liściach leży warstwa śniegu (także na ziemi pod drzewami, trochę cieńsza i w
+plamach), liście bieleją od szronu, a trawa, paprocie, krzaki i wiosenne liście oraz kwiatki na ziemi są
+przysypane (nie są rysowane). Śnieg pojawia się na chunku od razu, gdy ten się wczyta. W deszczu śnieg
+zamienia się w mokrą breję z błotem i połyskiem, a płatki padają ciężej i szybciej; po deszczu powoli wraca. Do tego szron na ekranie, który topnieje przy ognisku,
 chrzęst kroków w śniegu, świąteczne niebo, zimny odcień, lampki choinkowe i śnieg w menu.
 
 ### Hud

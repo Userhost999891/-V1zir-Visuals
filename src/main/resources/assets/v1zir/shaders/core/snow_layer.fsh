@@ -21,6 +21,14 @@ float fHash(ivec2 c) {
 	return float((h ^ (h >> 16u)) & 0xFFFFFFu) / 16777215.0;
 }
 
+float fNoise(vec2 x) {
+	vec2 i = floor(x);
+	vec2 f = x - i;
+	f = f * f * (3.0 - 2.0 * f);
+	ivec2 c = ivec2(i);
+	return mix(mix(fHash(c), fHash(c + ivec2(1, 0)), f.x), mix(fHash(c + ivec2(0, 1)), fHash(c + ivec2(1, 1)), f.x), f.y);
+}
+
 void main() {
 	vec3 n = normalize(vNormal);
 	vec3 sky = vec3(SnowCover.z);
@@ -30,8 +38,18 @@ void main() {
 	float lit = dot(lightRgb, vec3(0.3333));
 	vec3 color = vec3(0.93, 0.955, 1.0) * SnowTint.rgb * lightRgb * mix(vec3(0.88, 0.94, 1.06), vec3(1.0), smoothstep(0.3, 0.85, lit));
 	float dist = length(vRel);
-	// Glitter: tiny grains catch the sun here and there, from some angles only, close by.
-	if (n.y > 0.5 && LightDir.w > 0.0 && dist < 20.0) {
+	// In the rain: slush, as the flat cover further off has it (snow_cover.fsh).
+	float wet = clamp(Weather.z, 0.0, 1.0);
+	if (wet > 0.0) {
+		float mud = 1.0 - smoothstep(0.32, 0.62, fNoise(vWorld.xz * 0.55 + 17.0) * 0.65 + fNoise(vWorld.xz * 2.3) * 0.35);
+		vec3 slush = vec3(0.6, 0.6, 0.62) * lightRgb;
+		vec3 dirt = vec3(0.3, 0.24, 0.18) * lightRgb;
+		color = mix(color, mix(slush, dirt, mud * 0.75), wet * 0.8);
+		float graze = pow(1.0 - clamp(dot(-vRel / max(dist, 0.001), n), 0.0, 1.0), 4.0);
+		color += vec3(0.75, 0.8, 0.88) * SnowCover.z * graze * wet * 0.35;
+	}
+	// Glitter: tiny grains catch the sun here and there, from some angles only, close by (not in slush).
+	if (n.y > 0.5 && LightDir.w > 0.0 && dist < 20.0 && wet < 0.5) {
 		float h = fHash(ivec2(floor(vWorld.xz * 48.0)) + ivec2(911, 377));
 		float facing = fract(h * 7.31 + dot(vRel / max(dist, 0.001), vec3(5.3, 2.1, 4.7)) * 3.0);
 		float glint = step(0.985, h) * smoothstep(0.86, 0.98, facing) * (1.0 - smoothstep(6.0, 20.0, dist));

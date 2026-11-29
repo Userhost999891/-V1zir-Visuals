@@ -19,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
+import dev.v1zir.visuals.render.winter.Canopy;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.LightType;
 import net.minecraft.world.chunk.ChunkSection;
@@ -34,7 +35,9 @@ import java.nio.ByteBuffer;
  * inside the window.
  * <ul>
  *   <li>Columns, 128 x 128: the first free Y above the highest motion-blocking block (where rain
- *   stops) in R and G, that block's material in B; alpha 0 marks columns not known yet.</li>
+ *   stops) in R and G, that block's material in B's low three bits and, while Winter's snow lies on a column topped
+ *   with leaves, how many blocks below its top the ground under them is in B's high five bits; alpha 0 marks columns
+ *   not known yet.</li>
  *   <li>Materials, 64 x 32 x 64 blocks: one material byte per block, four Y layers per RGBA texel,
  *   the eight tiles of four layers stacked vertically. Kept only while Block Reflection is on.</li>
  *   <li>Far columns, 512 x 512, like the columns but out to the edge of a 16 chunk view, so water far
@@ -131,7 +134,8 @@ public final class SurfaceMap {
 			grid = MemoryUtil.memCalloc(GRID * GRID * LAYERS);
 			far = MemoryUtil.memCalloc(FAR * FAR * 4);
 		}
-		if (!live || w != world || Math.abs(x - lastX) > JUMP || Math.abs(y - lastY) > JUMP || Math.abs(z - lastZ) > JUMP) {
+		boolean fresh = !live || w != world || Math.abs(x - lastX) > JUMP || Math.abs(y - lastY) > JUMP || Math.abs(z - lastZ) > JUMP;
+		if (fresh) {
 			live = true;
 			world = w;
 			MemoryUtil.memSet(columns, 0);
@@ -146,12 +150,18 @@ public final class SurfaceMap {
 		lastY = y;
 		lastZ = z;
 		if (snowLayer && !snowKept) {
-			// Rows refreshed before the snow was wanted hold none: all of them are rewritten from now on.
+			// Rows refreshed before the snow was wanted hold none: all of them are rewritten now.
 			MemoryUtil.memSet(snow, 0);
 			dirtyBands = (1 << COLUMNS / BAND) - 1;
+			fresh = true;
 		}
 		snowKept = snowLayer;
-		refreshColumns(x, z);
+		if (fresh) {
+			// Everything at once on a fresh start (a world joined, a teleport): no frame shows it without its snow.
+			for (int band = 0; band < COLUMNS / BAND; band++) refreshColumns(x, z);
+		} else {
+			refreshColumns(x, z);
+		}
 		if (materials) {
 			refreshLayers(x, y, z);
 			refreshFar(x, z);
@@ -259,34 +269,48 @@ public final class SurfaceMap {
 			for (int col = 0; col < COLUMNS; col++) {
 				int x = x0 + Math.floorMod(col - x0, COLUMNS);
 				int i = (row * COLUMNS + col) * 4;
-				// getTopY answers the bottom of the world for chunks that are not loaded.
-				int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-				if (top <= bottom) {
-					columns.putInt(i, 0);
-					if (snowKept) snow.putInt(i, 0);
-					continue;
-				}
-				int height = Math.min(top - bottom, 0xFFFF);
-				BlockState state = world.getBlockState(POS.set(x, top - 1, z));
-				byte material = classify(state);
-				columns.put(i, (byte) (height >> 8));
-				columns.put(i + 1, (byte) height);
-				columns.put(i + 2, material);
-				columns.put(i + 3, (byte) 0xFF);
-				if (snowKept) {
-					byte top16 = snowTop(state, material);
-					boolean hot = (top16 & HOT) != 0;
-					int lies = top16 & 31;
-					int light = hot ? 15 : world.getLightLevel(LightType.BLOCK, POS.set(x, top, z));
-					snow.put(i, (byte) lies);
-					snow.put(i + 1, (byte) (light * 17));
-					snow.put(i + 2, (byte) (hot ? 2 : material == FOLIAGE ? 1 : 0));
-					snow.put(i + 3, (byte) 0xFF);
-				}
+				nearColumn(i, x, z, bottom);
 			}
 		}
 		dirtyBands |= 1 << nextBand;
 		nextBand = (nextBand + 1) % (COLUMNS / BAND);
+	}
+
+	/** One near column (and its snow) into texel i. */
+	private static void nearColumn(int i, int x, int z, int bottom) {
+		// getTopY answers the bottom of the world for chunks that are not loaded.
+		int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
+		if (top <= bottom) {
+			columns.putInt(i, 0);
+			if (snowKept) snow.putInt(i, 0);
+			return;
+		}
+		int height = Math.min(top - bottom, 0xFFFF);
+		BlockState state = world.getBlockState(POS.set(x, top - 1, z));
+		byte material = classify(state);
+		columns.put(i, (byte) (height >> 8));
+		columns.put(i + 1, (byte) height);
+		columns.put(i + 2, (byte) (material | gap(material, top, x, z) << 3));
+		columns.put(i + 3, (byte) 0xFF);
+		if (snowKept) {
+			byte top16 = snowTop(state, material);
+			boolean hot = (top16 & HOT) != 0;
+			int lies = top16 & 31;
+			int light = hot ? 15 : world.getLightLevel(LightType.BLOCK, POS.set(x, top, z));
+			snow.put(i, (byte) lies);
+			snow.put(i + 1, (byte) (light * 17));
+			snow.put(i + 2, (byte) (hot ? 2 : material == FOLIAGE ? 1 : 0));
+			snow.put(i + 3, (byte) 0xFF);
+		}
+	}
+
+	/**
+	 * How many blocks under the top of a column topped with leaves its ground is (0 to 31; 0 for any other column):
+	 * Winter's snow falls through the leaves and lies there too (render/winter/Canopy).
+	 */
+	private static int gap(byte material, int top, int x, int z) {
+		if (material != FOLIAGE || !snowKept) return 0;
+		return Math.max(0, Math.min(31, top - Canopy.groundTop(world, x, z)));
 	}
 
 	/**
@@ -315,20 +339,53 @@ public final class SurfaceMap {
 						chunkX = x >> 4;
 						chunk = world.isChunkLoaded(chunkX, chunkZ) ? world.getChunk(chunkX, chunkZ) : null;
 					}
-					int top = chunk != null ? chunk.sampleHeightmap(Heightmap.Type.MOTION_BLOCKING, x & 15, z & 15) + 1 : bottom;
-					if (top <= bottom) {
-						far.putInt(i, 0);
-						continue;
-					}
-					int height = Math.min(top - bottom, 0xFFFF);
-					far.put(i, (byte) (height >> 8));
-					far.put(i + 1, (byte) height);
-					far.put(i + 2, classify(chunk.getBlockState(POS.set(x, top - 1, z))));
-					// Known, and which 512 block tile of x and z it belongs to (bits 9 to 11).
-					far.put(i + 3, (byte) (0x80 | (x >> 9 & 7) << 3 | (z >> 9 & 7)));
+					farColumn(i, chunk, x, z, bottom);
 				}
 			}
 			dirtyFar |= 1L << band;
+		}
+	}
+
+	/** One far column into texel i (chunk null: not loaded, unknown). */
+	private static void farColumn(int i, WorldChunk chunk, int x, int z, int bottom) {
+		int top = chunk != null ? chunk.sampleHeightmap(Heightmap.Type.MOTION_BLOCKING, x & 15, z & 15) + 1 : bottom;
+		if (top <= bottom) {
+			far.putInt(i, 0);
+			return;
+		}
+		int height = Math.min(top - bottom, 0xFFFF);
+		byte material = classify(chunk.getBlockState(POS.set(x, top - 1, z)));
+		int gap = material == FOLIAGE && snowKept ? Math.max(0, Math.min(31, top - Canopy.groundTop(chunk, x, z))) : 0;
+		far.put(i, (byte) (height >> 8));
+		far.put(i + 1, (byte) height);
+		far.put(i + 2, (byte) (material | gap << 3));
+		// Known, and which 512 block tile of x and z it belongs to (bits 9 to 11).
+		far.put(i + 3, (byte) (0x80 | (x >> 9 & 7) << 3 | (z >> 9 & 7)));
+	}
+
+	/**
+	 * A chunk arrived (or was sent again): its columns are written at once wherever the maps hold them, instead of
+	 * waiting for the rolling refresh to come round to them (until then the snow and reflections left it out).
+	 */
+	public static void chunkLoaded(ClientWorld w, WorldChunk chunk) {
+		if (!live || w != world || columns == null) return;
+		int bottom = world.getBottomY();
+		int x0 = chunk.getPos().getStartX();
+		int z0 = chunk.getPos().getStartZ();
+		boolean near = Math.abs(x0 + 8 - lastX) < COLUMNS / 2 + 8 && Math.abs(z0 + 8 - lastZ) < COLUMNS / 2 + 8;
+		boolean inFar = farKept && Math.abs(x0 + 8 - lastX) < FAR / 2 + 8 && Math.abs(z0 + 8 - lastZ) < FAR / 2 + 8;
+		if (!near && !inFar) return;
+		for (int z = z0; z < z0 + 16; z++) {
+			for (int x = x0; x < x0 + 16; x++) {
+				if (near && Math.abs(x - lastX) < COLUMNS / 2 && Math.abs(z - lastZ) < COLUMNS / 2) {
+					nearColumn(((z & COLUMNS - 1) * COLUMNS + (x & COLUMNS - 1)) * 4, x, z, bottom);
+					dirtyBands |= 1 << ((z & COLUMNS - 1) / BAND);
+				}
+				if (inFar && Math.abs(x - lastX) < FAR / 2 && Math.abs(z - lastZ) < FAR / 2) {
+					farColumn(((z & FAR - 1) * FAR + (x & FAR - 1)) * 4, chunk, x, z, bottom);
+					dirtyFar |= 1L << ((z & FAR - 1) / FAR_BAND);
+				}
+			}
 		}
 	}
 

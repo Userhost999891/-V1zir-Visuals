@@ -38,7 +38,8 @@ void main() {
 	// The block the surface belongs to, just inside it, and the column it stands in.
 	vec3 inside = pos - n * 0.03;
 	ivec3 v = ivec3(floor(CameraFrac.xyz + inside));
-	vec2 column = rColumn(v.xz);
+	vec3 column3 = rColumn3(v.xz);
+	vec2 column = column3.xy;
 	// Columns not known yet stay clear (far water must not turn white).
 	if (column.x < -1.0e8) discard;
 	int material = rMaterial(inside);
@@ -53,6 +54,14 @@ void main() {
 		cover = smoothstep(0.5, 0.85, n.y) * clamp((world.y - column.x + 0.7) * 5.0, 0.0, 1.0);
 		// Leaves hold it almost all over, a little thinner in places.
 		if (material == FOLIAGE) cover *= 0.97 * smoothstep(-0.05, 0.3, sNoise(world.xz * 1.9) * 0.7 + sNoise(world.xz * 6.1 + 3.0) * 0.3);
+		// Under the leaves of a tree the ground is white too: the snow fell through them, a little thinner and in
+		// patches where they caught some of it.
+		if (column3.z > 0.5 && cover < 0.5) {
+			float ground = column.x - column3.z;
+			float under = smoothstep(0.5, 0.85, n.y) * clamp((world.y - ground + 0.7) * 5.0, 0.0, 1.0) * step(world.y, column.x - 0.5);
+			under *= 0.88 * smoothstep(0.08, 0.42, sNoise(world.xz * 0.9) * 0.6 + sNoise(world.xz * 3.7 + 7.0) * 0.4);
+			cover = max(cover, under);
+		}
 	} else if (abs(n.y) < 0.3 && material != FOLIAGE && (SnowTint.w <= 0.0 || length(pos.xz) > 20.0)) {
 		// The side of a column's top block, further off than the snow lying as geometry reaches: a lip of snow hanging
 		// over its top edge, uneven along it, with a longer tongue here and there.
@@ -87,12 +96,23 @@ void main() {
 	if (!top) color *= 0.86;
 	color *= light * mix(vec3(0.88, 0.94, 1.06), vec3(1.0), smoothstep(0.3, 0.85, lit));
 	float dist = length(pos);
-	// Glitter: tiny grains catch the sun here and there, from some angles only, close by.
-	if (top && LightDir.w > 0.0 && dist < 20.0) {
+	// In the rain the snow turns to slush: greyer, soaked through and darker, with mud showing in places, and a wet
+	// sheen of the sky's light where it is seen at a slant.
+	float wet = clamp(Weather.z, 0.0, 1.0);
+	if (wet > 0.0) {
+		float mud = 1.0 - smoothstep(0.32, 0.62, sNoise(world.xz * 0.55 + 17.0) * 0.65 + sNoise(world.xz * 2.3) * 0.35);
+		vec3 slush = vec3(0.6, 0.6, 0.62) * light;
+		vec3 dirt = vec3(0.3, 0.24, 0.18) * light;
+		color = mix(color, mix(slush, dirt, mud * 0.75), wet * 0.8);
+		float graze = pow(1.0 - clamp(dot(-pos / max(dist, 0.001), n), 0.0, 1.0), 4.0);
+		color += vec3(0.75, 0.8, 0.88) * SnowCover.z * graze * wet * 0.35;
+	}
+	// Glitter: tiny grains catch the sun here and there, from some angles only, close by (not in slush).
+	if (top && LightDir.w > 0.0 && dist < 20.0 && wet < 0.5) {
 		float h = sHash(ivec2(floor(world.xz * 48.0)) + ivec2(911, 377));
 		float facing = fract(h * 7.31 + dot(pos / max(dist, 0.001), vec3(5.3, 2.1, 4.7)) * 3.0);
 		float glint = step(0.985, h) * smoothstep(0.86, 0.98, facing) * (1.0 - smoothstep(6.0, 20.0, dist));
-		color += vec3(1.0, 0.98, 0.95) * glint * LightDir.w * SnowCover.w * smoothstep(0.45, 0.8, lit) * 1.2;
+		color += vec3(1.0, 0.98, 0.95) * glint * LightDir.w * SnowCover.w * smoothstep(0.45, 0.8, lit) * 1.2 * (1.0 - wet * 2.0);
 	}
 	// The render distance fog, as the game's: over the last stretch of the cylindrical distance.
 	float fogEnd = SnowCover.y;

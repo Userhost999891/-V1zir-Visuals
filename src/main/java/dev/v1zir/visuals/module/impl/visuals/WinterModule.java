@@ -23,6 +23,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
 
 /**
  * Winter: snow and the feel of Christmas. Snow falls round you, thousands of fluffy flakes of every size tumbling and
@@ -116,6 +117,10 @@ public final class WinterModule extends Module implements WorldEffect {
 	@Override
 	public void onTick() {
 		rebuildIfChanged();
+		// The snow soaks through in the rain and takes a while to firm up again after it.
+		float rain = rainHere(V1zir.mc());
+		slush += (rain - slush) * (rain > slush ? 0.012f : 0.004f);
+		if (Math.abs(rain - slush) < 0.001f) slush = rain;
 		if (--warmthTimer > 0) return;
 		warmthTimer = 5;
 		warmth = warmthAround(V1zir.mc());
@@ -160,6 +165,24 @@ public final class WinterModule extends Module implements WorldEffect {
 			return 0.35f;
 		}
 		return 0f;
+	}
+
+	/** How much the lying snow has turned to slush (0 to 1): while it rains where the player is it soaks through. */
+	private static float slush;
+
+	/** The lying snow's slush (render/Reflections passes it to the snow's shaders), 0 without Winter's snow lying. */
+	public static float slush() {
+		return covers() ? slush : 0f;
+	}
+
+	/** The rain falling where the player is: none in deserts or where it snows. */
+	private static float rainHere(MinecraftClient mc) {
+		ClientWorld world = mc.world;
+		if (world == null || mc.player == null) return 0f;
+		float gradient = world.getRainGradient(1f);
+		if (gradient <= 0f) return 0f;
+		BlockPos pos = mc.player.getBlockPos();
+		return world.getBiome(pos).value().getPrecipitation(pos, world.getSeaLevel()) == Biome.Precipitation.RAIN ? gradient : 0f;
 	}
 
 	/** Whether the leaves are frosted white now (BlockColorsMixin, read while chunks are built). */

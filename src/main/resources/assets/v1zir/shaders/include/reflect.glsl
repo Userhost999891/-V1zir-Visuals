@@ -10,7 +10,7 @@ layout(std140) uniform ReflectParams {
 	vec4 Screen;      // xy = screen size, zw = trace texture size
 	vec4 Trace;       // x = march steps, y = refinement steps, z = ray length, w = material grid ready
 	vec4 Shading;     // x = mode (0 rain only, 1 normal, 2 metal), y = strength, z = roughness
-	vec4 Weather;     // x = wetness, y = raindrop rings on water
+	vec4 Weather;     // x = wetness, y = raindrop rings on water, z = how far Winter's lying snow has turned to slush
 	vec4 LightDir;    // xyz = towards the sun or moon, w = its strength
 	vec4 LightColor;
 	vec4 FogColor;    // horizon colour of the frame
@@ -97,22 +97,32 @@ int rUnpack(float v) {
 
 // A far column (render/SurfaceMap), trusted only when its alpha names the 512 block tile the column
 // is in: a texel not refreshed since the camera moved still holds the column from the other side.
-vec2 rFarColumn(ivec2 v) {
-	if (max(abs(v.x), abs(v.y)) > 255) return vec2(-1.0e9, 0.0);
+vec3 rFarColumn3(ivec2 v) {
+	if (max(abs(v.x), abs(v.y)) > 255) return vec3(-1.0e9, 0.0, 0.0);
 	vec4 c = texelFetch(Sampler4, (ivec2(CameraBlock.xz) + v + 512) & 511, 0);
 	ivec2 block = (ivec2(floor(CameraPos.xz)) + v + 4096) & 4095;
-	if (rUnpack(c.a) != (128 | (block.x >> 9 & 7) << 3 | (block.y >> 9 & 7))) return vec2(-1.0e9, 0.0);
-	return vec2(float(rUnpack(c.r) * 256 + rUnpack(c.g)) + CameraBlock.w, float(rUnpack(c.b)));
+	if (rUnpack(c.a) != (128 | (block.x >> 9 & 7) << 3 | (block.y >> 9 & 7))) return vec3(-1.0e9, 0.0, 0.0);
+	int b = rUnpack(c.b);
+	return vec3(float(rUnpack(c.r) * 256 + rUnpack(c.g)) + CameraBlock.w, float(b & 7), float(b >> 3));
 }
 
-// x = first free Y above the column's highest motion-blocking block, y = that block's material;
-// x is -1e9 while the column is not known. Near the camera from the columns refreshed often,
-// further out from the far ones.
-vec2 rColumn(ivec2 v) {
-	if (max(abs(v.x), abs(v.y)) > 60) return rFarColumn(v);
+// x = first free Y above the column's highest motion-blocking block, y = that block's material, z = how many blocks
+// below that the ground under leaves is (while Winter's snow lies; 0 for columns not topped with leaves); x is -1e9
+// while the column is not known. Near the camera from the columns refreshed often, further out from the far ones.
+vec3 rColumn3(ivec2 v) {
+	if (max(abs(v.x), abs(v.y)) > 60) return rFarColumn3(v);
 	vec4 c = texelFetch(Sampler2, (ivec2(CameraBlock.xz) + v + 256) & 127, 0);
-	if (c.a < 0.5) return vec2(-1.0e9, 0.0);
-	return vec2(float(rUnpack(c.r) * 256 + rUnpack(c.g)) + CameraBlock.w, float(rUnpack(c.b)));
+	if (c.a < 0.5) return vec3(-1.0e9, 0.0, 0.0);
+	int b = rUnpack(c.b);
+	return vec3(float(rUnpack(c.r) * 256 + rUnpack(c.g)) + CameraBlock.w, float(b & 7), float(b >> 3));
+}
+
+vec2 rFarColumn(ivec2 v) {
+	return rFarColumn3(v).xy;
+}
+
+vec2 rColumn(ivec2 v) {
+	return rColumn3(v).xy;
 }
 
 // Material of the block holding a camera-relative point: from the grid near the camera, further

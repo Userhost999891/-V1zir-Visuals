@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.render.winter;
 
+import dev.v1zir.visuals.module.impl.visuals.WinterModule;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
@@ -46,7 +47,7 @@ public final class SnowRenderer {
 	private static final float NEAR_Y = BOX_Y / 3f;
 	private static final float NEAR_Z = BOX_Z / 3f;
 	private static final int UBO_SIZE = new Std140SizeCalculator().putMat4f().putMat4f().putVec4().putVec4().putVec4().putVec4().putVec4().putVec4().putVec4()
-		.get();
+		.putVec4().get();
 
 	@Nullable
 	private static GpuBuffer flakes;
@@ -121,6 +122,8 @@ public final class SnowRenderer {
 			}
 			p.screen = mc.getFramebuffer().textureHeight;
 			celestial(world, tickDelta, p.sun);
+			// In the rain the snow falls wet: heavier and faster, hardly swaying, less of a fluffy clump.
+			p.wet = WinterModule.slush();
 			if (storage == null) storage = new DynamicUniformStorage<>("V1zir snow UBO", UBO_SIZE, 2);
 			GpuBufferSlice params = storage.write(p);
 			int flakesDrawn = Math.min(count, MAX_FLAKES);
@@ -246,7 +249,8 @@ public final class SnowRenderer {
 		if (image == null) return;
 		for (int dz = 0; dz < MAP; dz++) {
 			for (int dx = 0; dx < MAP; dx++) {
-				int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x - 64 + dx, z - 64 + dz);
+				// The ground under any leaves (the client has no height map of its own for it: render/winter/Canopy).
+				int top = Canopy.groundTop(world, x - 64 + dx, z - 64 + dz);
 				int canopy = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x - 64 + dx, z - 64 + dz);
 				int h = Math.max(0, Math.min(255, top - mapBase));
 				int c = Math.max(0, Math.min(255, canopy - mapBase));
@@ -267,6 +271,7 @@ public final class SnowRenderer {
 		final float[] height = new float[4];
 		final float[] sun = new float[4];
 		float screen;
+		float wet;
 
 		@Override
 		public void write(ByteBuffer buffer) {
@@ -279,7 +284,8 @@ public final class SnowRenderer {
 				.putVec4(light[0], light[1], light[2], light[3])
 				.putVec4(height[0], height[1], height[2], height[3])
 				.putVec4(NEAR_X, NEAR_Y, NEAR_Z, screen)
-				.putVec4(sun[0], sun[1], sun[2], sun[3]);
+				.putVec4(sun[0], sun[1], sun[2], sun[3])
+				.putVec4(wet, 0f, 0f, 0f);
 		}
 
 		@Override

@@ -22,7 +22,8 @@ void main() {
 		float r = mix(0.42, 0.62, fract(seed4.r * 5.3 + k * 0.61));
 		body = max(body, 1.0 - smoothstep(edge, 1.0, length(corner - o) / r));
 	}
-	float alpha = body * mix(0.95, 0.55, soft) * fade * SnowLight.a;
+	// Wet flakes are thinner, half melted: more see-through.
+	float alpha = body * mix(0.95, 0.55, soft) * fade * SnowLight.a * (1.0 - 0.35 * clamp(SnowWet.x, 0.0, 1.0));
 	if (alpha < 0.004) discard;
 	// Lit as a small ball of snow: brighter on the side towards the sun or the moon, and glowing round its rim when
 	// the light is behind it.

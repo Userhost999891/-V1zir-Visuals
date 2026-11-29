@@ -2439,6 +2439,13 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("winter-ground");
 		System.out.println("V1ZIR-WINTER leaves frosted: " + context.computeOnClient(client -> WinterModule.frostsLeaves())
 			+ ", grass buried: " + context.computeOnClient(client -> WinterModule.buriesGrass()));
+		// A canopy of leaves over the ground ahead: the snow falls through it and lies under it too.
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-3 ~3 ~3 ~3 ~3 ~8 minecraft:oak_leaves[persistent=true]");
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~0 ~ ~5 ~0 ~2 ~5 minecraft:oak_log");
+		look(singleplayer, 0f, 20f);
+		context.waitTicks(30);
+		context.takeScreenshot("winter-under-tree");
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-3 ~ ~3 ~3 ~3 ~8 minecraft:air");
 		for (String command : List.of(
 			"execute as @a at @s run fill ~1 ~ ~3 ~3 ~1 ~4 minecraft:air",
 			"execute as @a at @s run fill ~-3 ~ ~3 ~-2 ~ ~4 minecraft:air",
@@ -2500,6 +2507,14 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		context.takeScreenshot("winter-clickgui");
 		context.setScreen(() -> null);
+		// Last, as the slush takes a while to firm up again: in the rain the snow turns to slush and falls wet.
+		singleplayer.getServer().runCommand("time set 3500");
+		singleplayer.getServer().runCommand("weather rain");
+		look(singleplayer, 0f, 38f);
+		context.waitTicks(160);
+		System.out.println("V1ZIR-WINTER slush in the rain: " + context.computeOnClient(client -> WinterModule.slush()));
+		context.takeScreenshot("winter-slush");
+		singleplayer.getServer().runCommand("weather clear 1000000");
 		context.runOnClient(client -> {
 			ModuleManager.get(WinterModule.class).setEnabled(false, false);
 			ModuleManager.get(ShaderSkyModule.class).cache.reset();

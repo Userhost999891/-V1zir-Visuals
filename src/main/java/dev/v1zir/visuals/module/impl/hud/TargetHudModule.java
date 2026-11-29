@@ -49,7 +49,13 @@ public final class TargetHudModule extends HudModule {
 	private final Tween[] items = {new Tween(300, 0f, Tween.SNAPPY), new Tween(300, 0f, Tween.SNAPPY),
 		new Tween(300, 0f, Tween.SNAPPY), new Tween(300, 0f, Tween.SNAPPY)};
 	private final Anim appear = new Anim(0f, 10f);
+	/** How long the target stays after the crosshair leaves it. */
+	private static final long HOLD_MS = 700L;
+	/** The last target found and until when it is held. */
 	private LivingEntity last;
+	private long heldUntil;
+	/** The entity drawn (kept while the panel leaves). */
+	private LivingEntity shown;
 
 	public TargetHudModule() {
 		super("Target Hud", "Information about your opponent", 0.56f, 0.6f);
@@ -61,25 +67,40 @@ public final class TargetHudModule extends HudModule {
 		return false;
 	}
 
+	/**
+	 * The target shown: the one fought or under the crosshair, held for a moment after the crosshair leaves it, so
+	 * aiming past a mob for an instant does not start the panel leaving (its contents went first and left it empty).
+	 */
+	private LivingEntity held() {
+		LivingEntity target = Effects.target();
+		long now = System.currentTimeMillis();
+		if (target != null) {
+			last = target;
+			heldUntil = now + HOLD_MS;
+		}
+		if (last != null && (now > heldUntil || !last.isAlive() || last.isRemoved())) return null;
+		return last;
+	}
+
 	@Override
 	public boolean hasContent() {
-		LivingEntity target = Effects.target();
-		appear.target(target != null || editing() ? 1f : 0f);
+		boolean show = held() != null || editing();
+		appear.target(show ? 1f : 0f);
 		return appear.get() > 0.01f;
 	}
 
 
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
-		LivingEntity target = Effects.target();
+		LivingEntity target = held();
 		if (target == null && editing()) target = mc.player;
-		if (target != null) last = target;
-		if (last == null) return;
-		LivingEntity e = last;
+		if (target != null) shown = target;
+		if (shown == null) return;
+		LivingEntity e = shown;
 		float a = appear.value();
 		Render2D.setAlpha(a);
 		// The contents come in once the panel is all there, and go before it.
-		content.update(a >= 0.99f);
+		content.update(appear.target() > 0.5f && a >= 0.97f);
 		float max = Math.max(1f, e.getMaxHealth());
 		float hp = Math.max(0f, e.getHealth());
 		healthTween.update(Math.min(1f, hp / max));

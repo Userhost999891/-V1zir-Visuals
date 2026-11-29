@@ -31,22 +31,25 @@ void main() {
 	float phase = Color.g * 6.2831853;
 	// Larger flakes fall a little faster; all drift with the wind and sway in loose loops as they tumble.
 	vec3 p = seed * box;
-	p.y -= t * SnowWind.y * mix(0.78, 1.22, big);
+	// Wet snow in the rain comes down heavier and faster, and hardly sways.
+	float wet = clamp(SnowWet.x, 0.0, 1.0);
+	float calm = 1.0 - 0.7 * wet;
+	p.y -= t * SnowWind.y * mix(0.78, 1.22, big) * (1.0 + 1.3 * wet);
 	// The wind's drift is added up on the CPU frame by frame (it changes with every gust); each flake
 	// answers it a little differently, in loose loops of its own.
 	p.xz += SnowWind.xz;
 	float own = mix(0.7, 1.3, Color.b);
-	p.x += sin(t * 0.9 * own + phase) * 0.32 + sin(t * 2.3 + phase * 1.7) * 0.08;
-	p.z += cos(t * 0.75 * own + phase * 1.3) * 0.32;
-	p.y += sin(t * 1.4 + phase * 2.1) * 0.06;
+	p.x += (sin(t * 0.9 * own + phase) * 0.32 + sin(t * 2.3 + phase * 1.7) * 0.08) * calm;
+	p.z += cos(t * 0.75 * own + phase * 1.3) * 0.32 * calm;
+	p.y += sin(t * 1.4 + phase * 2.1) * 0.06 * calm;
 	// The air is not still: slow eddies drift through the snow, turning it this way and that, and the gusts come in
 	// waves that sweep across it (stronger where a wave passes), lifting the lightest flakes for a moment.
 	vec2 flow = vec2(sin(p.z * 0.21 + p.y * 0.13 + t * 0.47) + sin(p.y * 0.37 - t * 0.29 + phase),
 		cos(p.x * 0.19 - p.y * 0.17 + t * 0.41) + cos(p.y * 0.31 + t * 0.33 + phase * 0.7));
 	float gust = 0.5 + 0.5 * sin(dot(p.xz, vec2(0.071, 0.053)) - t * 1.1 + Color.b * 0.8);
 	gust *= gust;
-	p.xz += flow * (0.45 + 0.55 * gust) * mix(1.25, 0.75, big);
-	p.y += gust * (1.0 - big) * 0.35 * sin(t * 0.8 + phase);
+	p.xz += flow * (0.45 + 0.55 * gust) * mix(1.25, 0.75, big) * calm;
+	p.y += gust * (1.0 - big) * 0.35 * sin(t * 0.8 + phase) * calm;
 	// Every flake wraps round inside its box.
 	vec3 rel = mod(p - SnowCamera.xyz, box) - box * 0.5;
 	// Faded towards the box's edges (no flake pops in or out) and right in front of the eye.
@@ -65,7 +68,7 @@ void main() {
 	}
 	// Close flakes are out of focus: a little larger and softer, as a lens sees them.
 	soft = 1.0 - smoothstep(0.6, 2.5, d);
-	float size = SnowWind.w * mix(0.55, 1.45, big * big) * (1.0 + soft * 0.8);
+	float size = SnowWind.w * mix(0.55, 1.45, big * big) * (1.0 + soft * 0.8) * (1.0 - 0.3 * wet);
 	seed4 = Color;
 	sunView = normalize((SnowView * vec4(SnowSun.xyz, 0.0)).xyz);
 	if (fade <= 0.0) {
