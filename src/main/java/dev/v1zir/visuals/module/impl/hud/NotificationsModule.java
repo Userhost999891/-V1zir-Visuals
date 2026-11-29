@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.module.impl.hud;
 
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
@@ -15,6 +16,12 @@ public final class NotificationsModule extends Module {
 	/** Song changes; only while a Spotify widget runs the media backend. */
 	public final BoolSetting songs = add(new BoolSetting("Songs", true).visibleIf(this::island));
 	public final BoolSetting menu = add(new BoolSetting("Menu", true).visibleIf(this::island));
+	/** bkclient's island (with the HUD in its style): the clock left of the pill. */
+	public final BoolSetting clock = add(new BoolSetting("Clock", true).visibleIf(() -> island() && BkHud.on()));
+	/** The connection's bars right of the pill. */
+	public final BoolSetting connection = add(new BoolSetting("Connection", true).visibleIf(() -> island() && BkHud.on()));
+	/** The bubble with the logo that flows out of the pill while it shows something. */
+	public final BoolSetting bubble = add(new BoolSetting("Liquid bubble", true).visibleIf(() -> island() && BkHud.on()));
 
 	public NotificationsModule() {
 		super("Notifications", "Dynamic Island or toasts for toggles and songs", Category.HUD);

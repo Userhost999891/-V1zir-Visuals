@@ -1293,9 +1293,20 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		context.takeScreenshot("dynamic-island");
+		// bkclient's island: the bubble with the logo has come loose from the pill.
+		context.waitTicks(10);
+		context.takeScreenshot("dynamic-island-later");
 		context.runOnClient(client -> ModuleManager.get(ChinaHatModule.class).setEnabled(false, false));
 		// Back to the idle pill before the next screenshots.
 		context.waitTicks(40);
+		context.takeScreenshot("dynamic-island-idle");
+		// A song playing: its cover, its title and the equaliser.
+		context.runOnClient(client -> Media.preview(new NowPlaying(new Track("Midnight Drive", "Neon Coast", "Afterglow", 214_000L), "", 83_000L,
+			true, System.nanoTime())));
+		context.waitTicks(30);
+		context.takeScreenshot("dynamic-island-music");
+		context.runOnClient(client -> Media.preview(null));
+		context.waitTicks(30);
 	}
 
 	/** The info and widget HUD elements with live data (items, armour, walking), then their HUD editor previews. */

@@ -110,7 +110,11 @@ w jeden kształt (Keybinds, Potions, Cooldowns), wiersze z ikoną i wartością 
 elementy wskakują z lekkim odbiciem, a wiersze rozwijają się i zwijają. Armor to małe pigułki z pierścieniem
 wytrzymałości, a nowe moduły to **Cooldowns** (czas odnowienia przedmiotów z pierścieniem), **World Info**
 (koordynaty, serwer i TPS w jednej pigułce; przy otwartym czacie kliknięcie kopiuje) i **Player Info**
-(FPS i prędkość). Z bkclient wzięty jest tylko wygląd – napisy, font i ikony są nasze.
+(FPS i prędkość). Dynamic Island w tym stylu to mała pigułka z zegarem po lewej i paskami połączenia
+po prawej: na co dzień logo i nazwa, przy powiadomieniu pierścień czasu, kreska i tekst na tle jego koloru,
+przy muzyce okładka, tytuł wjeżdżający słowo po słowie i korektor; gdy pokazuje coś innego niż nazwę,
+z jej prawego końca wypływa i odrywa się „bańka” z logo. Z bkclient wzięty jest tylko wygląd – napisy,
+font i ikony są nasze.
 
 **Browser** – mała przeglądarka Chromium na HUD z podglądem strony na żywo i skrótami do wyszukiwarki,
 YouTube i Discorda; jej rozmiar idzie za oknem gry (Width – procent szerokości ekranu, strona w 16:9),

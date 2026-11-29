@@ -2,6 +2,8 @@ package dev.v1zir.visuals.gui.hud;
 
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
+import dev.v1zir.visuals.gui.hud.bk.BkIsland;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.hud.NotificationsModule;
@@ -30,7 +32,10 @@ public final class Notifications {
 
 	public static void moduleToggled(Module module) {
 		NotificationsModule settings = settings();
-		if (settings != null && settings.island()) DynamicIsland.moduleToggled(module);
+		if (settings != null && settings.island()) {
+			DynamicIsland.moduleToggled(module);
+			BkIsland.toggled(module.name(), module.isEnabled());
+		}
 		else push(module.isEnabled() ? Icons.CHECK : Icons.X, module.name(), module.isEnabled() ? "Enabled" : "Disabled", module.isEnabled());
 	}
 
@@ -39,6 +44,7 @@ public final class Notifications {
 		if (settings == null) return;
 		if (settings.island()) {
 			DynamicIsland.message(icon, title, text, positive);
+			BkIsland.notify(title, text, positive ? Theme.accent() : 0xFFEF4444, 2.4f);
 			return;
 		}
 		TOASTS.removeIf(t -> t.title.equals(title));
@@ -50,8 +56,9 @@ public final class Notifications {
 	public static void menu(boolean opened, boolean editor) {
 		NotificationsModule settings = settings();
 		if (settings == null || !settings.island() || !settings.menu.on()) return;
-		DynamicIsland.message(editor ? Icons.MOVE : Icons.LAYOUT_DASHBOARD, editor ? (opened ? "HUD editor" : "Layout saved")
-			: opened ? "Menu opened" : "Menu closed", "", opened);
+		String title = editor ? (opened ? "HUD editor" : "Layout saved") : opened ? "Menu opened" : "Menu closed";
+		DynamicIsland.message(editor ? Icons.MOVE : Icons.LAYOUT_DASHBOARD, title, "", opened);
+		BkIsland.notify(title, "", opened ? Theme.accent() : 0xFFEF4444, 1.6f);
 	}
 
 	/** The enabled Notifications module, or null. */
@@ -67,7 +74,7 @@ public final class Notifications {
 	public static void render(DrawContext ctx, int screenWidth, int screenHeight) {
 		NotificationsModule settings = settings();
 		if (settings != null && settings.island()) {
-			if (!(V1zir.mc().currentScreen instanceof ClickGuiScreen)) DynamicIsland.render(ctx, screenWidth, screenHeight, settings);
+			if (!(V1zir.mc().currentScreen instanceof ClickGuiScreen)) island(ctx, screenWidth, screenHeight, settings);
 			return;
 		}
 		if (TOASTS.isEmpty()) return;
@@ -106,7 +113,13 @@ public final class Notifications {
 	public static void renderOverMenu(DrawContext ctx, int screenWidth, int screenHeight) {
 		NotificationsModule settings = settings();
 		if (settings == null || !settings.island() || V1zir.mc().player == null || V1zir.mc().options.hudHidden) return;
-		DynamicIsland.render(ctx, screenWidth, screenHeight, settings);
+		island(ctx, screenWidth, screenHeight, settings);
+	}
+
+	/** The island in the HUD's style: bkclient's Dynamic Dock (BkIsland) or this mod's own. */
+	private static void island(DrawContext ctx, int screenWidth, int screenHeight, NotificationsModule settings) {
+		if (BkHud.on()) BkIsland.render(ctx, screenWidth, screenHeight, settings);
+		else DynamicIsland.render(ctx, screenWidth, screenHeight, settings);
 	}
 
 	private static final class Toast {
