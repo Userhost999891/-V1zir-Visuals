@@ -50,19 +50,21 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
 View Model, Swing Animations, Hand Chams (zabarwienie albo świecący obrys), Zoom (C), Free Look (Left Alt), Camera Tweaks
 (kamera przez bloki, dystans w trzeciej osobie, bez trzęsienia), Aspect Ratio, No Render,
 Jump Circles (tylko przy skoku), China Hat, Trails, Block Highlight, Break Effects, Item Physics,
-**Pets** (zwierzak, który chodzi obok ciebie – kot, pies, lis, papuga, królik, żaba, aksolotl, pszczoła, panda,
-nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
-fruwają niżej, a kot i pies potrafią usiąść; widzisz go tylko ty),
-**Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
-i obrót; kamera sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty),
 **Cobwebs** (półprzezroczyste pajęczyny z obrysem od fioletu u góry do czerni u dołu; działa też z Sodium),
 **TNT Timer** (czas do wybuchu nad zapalonym TNT i wagonikiem z TNT, z paskiem lontu; biały, potem bursztynowy
 i czerwony, a w ostatniej sekundzie pulsuje na czerwono).
 
+### Pets & Emotes (osobna zakładka)
+**Pets** (zwierzak, który chodzi obok ciebie – kot, pies, lis, papuga, królik, żaba, aksolotl, pszczoła, panda,
+nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
+fruwają niżej, a kot i pies potrafią usiąść; widzisz go tylko ty).
+**Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
+i obrót; kamera sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty).
+
 ### Combat
 **Chams** (gracze i opcjonalnie moby jako Glass – szkło z jasną krawędzią, Glow – świecąca
 sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z paskiem zdrowia),
-Target ESP (także tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring,
+Target ESP (tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring,
 Cubes i Gravity), Hit Particles, **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
 Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (słup światła z nieba, rozgałęziony piorun,
 rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk, Scatter – ciało rozsypuje się w świecące drobinki,

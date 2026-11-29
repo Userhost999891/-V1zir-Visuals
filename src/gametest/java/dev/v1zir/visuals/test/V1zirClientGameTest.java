@@ -1397,8 +1397,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * Target ESP around a husk the player "hit": every mode in turn, then Ghosts again right after a hit (swollen,
-	 * flashing red), then Target with the husk fourteen blocks away.
+	 * Target ESP around a husk the player "hit": every mode in turn, then Souls again right after a hit (swollen,
+	 * flashing red) and with the husk fourteen blocks away.
 	 */
 	private static void targetEsp(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		look(singleplayer, 0, 4);
@@ -1419,8 +1419,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hud.setEnabled(false, false);
 			return on;
 		});
-		for (String mode : List.of("Target", "Brackets", "Ghosts", "Ring", "Marker", "Helix", "Orbit", "Crystals",
-			"Souls", "Circles", "Ring 2", "Ghost Orbits", "Glass Ghosts", "Ring Band", "Crystal Ring", "Cubes", "Gravity")) {
+		for (String mode : List.of("Souls", "Circles", "Ring 2", "Ghost Orbits", "Glass Ghosts", "Ring Band", "Crystal Ring", "Cubes", "Gravity")) {
 			context.runOnClient(client -> {
 				ModuleManager.get(TargetEspModule.class).mode.set(mode);
 				// Hit again: a fight ends after eight seconds without one.
@@ -1430,7 +1429,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("target-esp-" + mode.toLowerCase(Locale.ROOT).replace(' ', '-'));
 		}
 		context.runOnClient(client -> {
-			ModuleManager.get(TargetEspModule.class).mode.set("Ghosts");
+			ModuleManager.get(TargetEspModule.class).mode.set("Souls");
 			LivingEntity mob = nearestMob(client);
 			Effects.onAttack(mob);
 			mob.hurtTime = 10;
@@ -1441,7 +1440,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		// Target fourteen blocks away: the marker keeps about its size on screen while the husk gets small.
 		singleplayer.getServer().runCommand("execute as @a at @s rotated ~ 0 run tp @e[tag=v1zir_esp] ^ ^ ^14");
 		context.runOnClient(client -> {
-			ModuleManager.get(TargetEspModule.class).mode.set("Target");
+			ModuleManager.get(TargetEspModule.class).mode.set("Souls");
 			Effects.onAttack(nearestMob(client));
 		});
 		context.waitTicks(15);
@@ -2787,7 +2786,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 
 		// One screenshot per tab; Settings holds the theme editor.
-		for (Category category : new Category[]{Category.COMBAT, Category.SHADERS, Category.HUD, Category.SETTINGS}) {
+		for (Category category : new Category[]{Category.COMBAT, Category.SHADERS, Category.HUD, Category.PETS, Category.SETTINGS}) {
 			context.setScreen(() -> null);
 			context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", category.ordinal()));
 			context.setScreen(ClickGuiScreen::new);

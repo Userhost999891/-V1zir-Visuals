@@ -94,8 +94,7 @@ public final class PetsModule extends Module {
 	private double groundY;
 
 	public PetsModule() {
-		super("Pets", "A pet that follows you around", Category.VISUALS);
-		setSubCategory("Render");
+		super("Pets", "A pet that follows you around", Category.PETS);
 	}
 
 	@Override
