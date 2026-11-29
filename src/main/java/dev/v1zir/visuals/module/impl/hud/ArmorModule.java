@@ -74,7 +74,7 @@ public final class ArmorModule extends HudModule {
 	/** Sits centred over the hotbar by default and stays centred when the held items are hidden. */
 	@Override
 	protected boolean centered() {
-		return !BkHud.on();
+		return true;
 	}
 
 	@Override
