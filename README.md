@@ -59,7 +59,8 @@ i czerwony, a w ostatniej sekundzie pulsuje na czerwono).
 nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
 fruwają niżej, a kot i pies potrafią usiąść; widzisz go tylko ty).
 **Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
-i obrót; kamera sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty).
+i obrót; w każdym polu koła twoja postać robi daną emotkę, a wskazana gra w dużym podglądzie na środku; kamera
+sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty).
 
 ### Combat
 **Chams** (gracze i opcjonalnie moby jako Glass – szkło z jasną krawędzią, Glow – świecąca

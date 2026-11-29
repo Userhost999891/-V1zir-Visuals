@@ -25,6 +25,12 @@ public final class EmotePose {
 	/** 0 shows vanilla's pose, 1 the emote's. */
 	float weight;
 
+	/** Shows the emote fully as it stands at time t (already wrap()ped): the emote wheel's previews. */
+	public void show(Emote emote, float t) {
+		emote.sample(t, this);
+		weight = 1f;
+	}
+
 	/** The emote's angles on the model's parts (armour models included), blended with vanilla's by the weight. */
 	public void applyModel(BipedEntityModel<?> model) {
 		part(model.head, Emote.HEAD);
