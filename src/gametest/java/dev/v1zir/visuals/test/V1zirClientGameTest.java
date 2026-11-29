@@ -54,6 +54,9 @@ import dev.v1zir.visuals.module.impl.hud.CustomIndicatorsModule;
 import dev.v1zir.visuals.module.impl.hud.InventoryModule;
 import dev.v1zir.visuals.module.impl.hud.ItemCounterModule;
 import dev.v1zir.visuals.module.impl.hud.KeybindsModule;
+import dev.v1zir.visuals.module.impl.hud.PlayerInfoModule;
+import dev.v1zir.visuals.module.impl.hud.WorldInfoModule;
+import dev.v1zir.visuals.module.impl.hud.CooldownsModule;
 import dev.v1zir.visuals.module.impl.hud.KeystrokesModule;
 import dev.v1zir.visuals.module.impl.hud.NotificationsModule;
 import dev.v1zir.visuals.module.impl.hud.PerformanceModule;
@@ -187,6 +190,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hud(context, singleplayer);
 			dynamicIsland(context);
 			hudElements(context, singleplayer);
+			hudBk(context, singleplayer);
 			spotify(context);
 			targetHud(context, singleplayer);
 			tntTimer(context, singleplayer);
@@ -1330,6 +1334,51 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.setScreen(() -> null);
 		singleplayer.getServer().runCommand("clear @a");
+	}
+
+	/**
+	 * The HUD in bkclient's look: Keybinds and Potions with their tabs melted into their panels, the armour pills, a
+	 * cooldown (a goat horn just blown) and the World Info and Player Info pills; then the same in the Normal (solid)
+	 * style, and in the HUD editor.
+	 */
+	private static void hudBk(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		for (String command : List.of(
+			"effect give @a minecraft:strength 48 0", "effect give @a minecraft:fire_resistance 180 0",
+			"item replace entity @a armor.head with minecraft:netherite_helmet",
+			"item replace entity @a armor.chest with minecraft:netherite_chestplate[damage=300]",
+			"item replace entity @a armor.legs with minecraft:netherite_leggings[damage=380]",
+			"item replace entity @a armor.feet with minecraft:netherite_boots[damage=430]",
+			"item replace entity @a weapon.mainhand with minecraft:goat_horn")) {
+			singleplayer.getServer().runCommand(command);
+		}
+		List<Class<? extends Module>> others = List.of(WatermarkModule.class, ArrayListModule.class, CoordinatesModule.class);
+		List<Class<? extends Module>> elements = List.of(KeybindsModule.class, PotionsModule.class, ArmorModule.class,
+			CooldownsModule.class, WorldInfoModule.class, PlayerInfoModule.class);
+		context.runOnClient(client -> {
+			for (Class<? extends Module> type : others) ModuleManager.get(type).setEnabled(false, false);
+			ModuleManager.get(KeybindsModule.class).show.set("All binds");
+			for (Class<? extends Module> type : elements) ModuleManager.get(type).setEnabled(true, false);
+		});
+		look(singleplayer, 0, 20);
+		context.waitTicks(5);
+		context.getInput().holdKeyFor(options -> options.useKey, 2);
+		context.waitTicks(30);
+		context.takeScreenshot("hud-bk");
+		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.NORMAL.title()));
+		context.waitTicks(5);
+		context.takeScreenshot("hud-bk-normal");
+		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title()));
+		context.setScreen(ClickGuiScreen::hudEditor);
+		context.waitTicks(30);
+		context.takeScreenshot("hud-bk-editor");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			for (Class<? extends Module> type : elements) ModuleManager.get(type).setEnabled(false, false);
+			ModuleManager.get(KeybindsModule.class).show.set("Active binds");
+		});
+		singleplayer.getServer().runCommand("clear @a");
+		singleplayer.getServer().runCommand("effect clear @a minecraft:strength");
+		singleplayer.getServer().runCommand("effect clear @a minecraft:fire_resistance");
 	}
 
 	/** The Target HUD on a pig under the crosshair (how it picks a target without a fight): the face cut from the pig's own texture. */

@@ -1,7 +1,11 @@
 package dev.v1zir.visuals.module.impl.hud;
 
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.setting.BoolSetting;
+import dev.v1zir.visuals.module.setting.ModeSetting;
+import dev.v1zir.visuals.module.setting.NumberSetting;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
@@ -15,8 +19,17 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-/** List of modules that have a keybind, with their state. */
+/** List of modules that have a keybind, with their state; in bkclient's look by default (BkKeybinds). */
 public final class KeybindsModule extends HudModule {
+	/** bkclient's look: which modules it lists. */
+	public final ModeSetting show = add(new ModeSetting("Show", "Active binds", "Active binds", "All binds", "Active modules").visibleIf(BkHud::on));
+	public final ModeSetting sort = add(new ModeSetting("Sort", "Name", "Name", "Key", "Active").visibleIf(BkHud::on));
+	public final NumberSetting limit = add(new NumberSetting("Row limit", 12, 1, 30, 1).visibleIf(BkHud::on));
+	public final BoolSetting icons = add(new BoolSetting("Icons", true).visibleIf(BkHud::on));
+	public final BoolSetting badges = add(new BoolSetting("Badges", true).visibleIf(BkHud::on));
+	/** Shown (with "No active binds") even while nothing is listed. */
+	public final BoolSetting always = add(new BoolSetting("Always display", false).visibleIf(BkHud::on));
+	private final BkKeybinds bk = new BkKeybinds(this);
 	private final List<Module> bound = new ArrayList<>();
 	/** The bound modules and the panel width, rebuilt only when a module is toggled or rebound or the font changes. */
 	private int builtFor = -1;
@@ -36,6 +49,7 @@ public final class KeybindsModule extends HudModule {
 	/** Hidden in game while nothing is bound; the HUD editor still shows it with a hint. */
 	@Override
 	public boolean hasContent() {
+		if (BkHud.on()) return bk.hasContent(editing());
 		rebuild(Fonts.medium(), Fonts.semibold());
 		return !bound.isEmpty();
 	}
@@ -55,6 +69,12 @@ public final class KeybindsModule extends HudModule {
 
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
+		if (BkHud.on()) {
+			float[] size = bk.render(ctx, x, y, editing());
+			width = size[0];
+			height = size[1];
+			return;
+		}
 		SdfFont font = Fonts.medium();
 		SdfFont keyFont = Fonts.semibold();
 		rebuild(font, keyFont);

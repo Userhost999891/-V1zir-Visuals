@@ -96,6 +96,17 @@ public final class ServerInfoModule extends HudModule {
 		tickRate = Math.min(20f, ticks / (nanos / 1.0e9f));
 	}
 
+	/**
+	 * The server's tick rate from its time packets, -1 before there is an estimate. A server that stops sending time
+	 * has stalled: past a second of grace for a late packet, the estimate falls steadily while it stays silent.
+	 */
+	public float tickRate() {
+		float rate = tickRate;
+		float silent = lastNanos == 0L ? 0f : (System.nanoTime() - lastNanos) / 1.0e9f;
+		if (rate >= 0f && silent > 2f) rate = Math.min(rate, 20f / (silent - 1f));
+		return rate;
+	}
+
 	private synchronized void resetTickRate() {
 		lastPacket = null;
 		lastNanos = 0L;
@@ -157,11 +168,7 @@ public final class ServerInfoModule extends HudModule {
 			cy += ROW;
 		}
 		if (tps.on()) {
-			float rate = tickRate;
-			// A server that stops sending time has stalled: past a second of grace for a late packet,
-			// the estimate falls steadily while it stays silent.
-			float silent = lastNanos == 0L ? 0f : (System.nanoTime() - lastNanos) / 1.0e9f;
-			if (rate >= 0f && silent > 2f) rate = Math.min(rate, 20f / (silent - 1f));
+			float rate = tickRate();
 			// No estimate yet (the first seconds on a server): the editor previews a healthy server.
 			if (rate < 0f && editing()) rate = 20f;
 			label(ctx, font, Icons.CPU, "TPS", x, cy, 0.3f);

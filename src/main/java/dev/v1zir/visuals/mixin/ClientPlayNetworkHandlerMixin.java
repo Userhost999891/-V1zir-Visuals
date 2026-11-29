@@ -26,8 +26,9 @@ public abstract class ClientPlayNetworkHandlerMixin {
 	@Inject(method = "onWorldTimeUpdate", at = @At("HEAD"), cancellable = true)
 	private void v1zir$onWorldTimeUpdate(WorldTimeUpdateS2CPacket packet, CallbackInfo ci) {
 		// Before Ambience may cancel the packet, so the tick rate is measured either way.
+		// Measured with Server Info off too: the World HUD element shows the tick rate as well.
 		ServerInfoModule info = ModuleManager.get(ServerInfoModule.class);
-		if (info != null && info.isEnabled()) info.onWorldTime(packet, packet.time());
+		if (info != null) info.onWorldTime(packet, packet.time());
 		AmbienceModule ambience = ModuleManager.get(AmbienceModule.class);
 		if (ambience != null && ambience.isEnabled() && ambience.onServerTime(packet.timeOfDay())) ci.cancel();
 	}

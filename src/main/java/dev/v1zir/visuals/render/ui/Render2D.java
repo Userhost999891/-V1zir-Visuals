@@ -200,6 +200,11 @@ public final class Render2D {
 	 * with the same edge (the Glass style's panels).
 	 */
 	public static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags, int tint) {
+		glass(ctx, x, y, w, h, radius, corners, flags, tint, 0f);
+	}
+
+	/** glass() with the softness channel given: the tab's or the pill's width of a melted shape (ShapeElement.tabMask). */
+	private static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags, int tint, float softness) {
 		if (BackdropBlur.available()) {
 			if ((flags & (ShapeElement.MATTE | ShapeElement.FROSTED)) == ShapeElement.MATTE && Theme.style() == Theme.Style.GLASS) {
 				flags |= ShapeElement.CLEAR;
@@ -219,11 +224,32 @@ public final class Render2D {
 			// Vertex alpha is the tint strength, so the global fade travels in the (unused for fills)
 			// thickness channel: the blur itself fades in instead of popping in at the end of a fade.
 			ctx.state.addSimpleElement(new ShapeElement(V1zirPipelines.GLASS, backdrop, pose, scissor, bounds,
-				x, y, w, h, radius, 0, GLASS_FADE * alpha, flags, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
+				x, y, w, h, radius, softness, GLASS_FADE * alpha, flags, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
 		} else {
 			int fill = ColorUtil.withAlpha(tint, Math.max(ColorUtil.alpha(tint), 225));
-			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 0, flags, corners, fill, fill, fill, fill);
+			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, softness, 0, flags, corners, fill, fill, fill, fill);
 		}
+	}
+
+	// ------------------------------------------------------------------ melted shapes
+
+	/**
+	 * A melted shape (mask from ShapeElement.tabMask or bubbleMask; extra is the tab's or the pill's width) filled with
+	 * one colour.
+	 */
+	public static void melted(DrawContext ctx, float x, float y, float w, float h, float radius, int mask, float extra, int color) {
+		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, extra, 0, ShapeElement.FILL, mask, color, color, color, color);
+	}
+
+	/** The one pixel rim of a melted shape, coloured per corner of its box (top-left, top-right, bottom-right, bottom-left). */
+	public static void meltedRim(DrawContext ctx, float x, float y, float w, float h, float radius, int mask, float extra,
+								 int tl, int tr, int br, int bl) {
+		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, extra, 1f, ShapeElement.OUTLINE, mask, tl, tr, br, bl);
+	}
+
+	/** A melted shape of frosted glass with a rounded glass edge (as panel() draws in the Glass style), under the tint. */
+	public static void meltedGlass(DrawContext ctx, float x, float y, float w, float h, float radius, int mask, float extra, int tint) {
+		glass(ctx, x, y, w, h, radius, mask, ShapeElement.FILL | ShapeElement.MATTE | ShapeElement.FROSTED, tint, extra);
 	}
 
 	/** A UI panel (fill and rim, no shadow) drawn in the Theme style: Normal (solid black) or Glass (frosted glass). */

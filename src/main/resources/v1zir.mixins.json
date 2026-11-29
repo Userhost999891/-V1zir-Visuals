@@ -25,6 +25,8 @@
     "InGameHudMixin",
     "InGameOverlayRendererMixin",
     "InventoryScreenMixin",
+    "ItemCooldownEntryAccessor",
+    "ItemCooldownManagerAccessor",
     "ItemEntityMixin",
     "ItemEntityRenderStateMixin",
     "ItemEntityRendererMixin",

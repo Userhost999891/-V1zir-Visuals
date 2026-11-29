@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.module.impl.hud;
 
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.render.font.Fonts;
@@ -34,10 +35,10 @@ public final class TargetHudModule extends HudModule {
 
 	public final ModeSetting style = add(new ModeSetting("Style", "Aesthetic", "Aesthetic", "Classic", "Card"));
 	/** Classic: the armour under the panel, with its durability, as icons, or not at all. */
-	public final ModeSetting armor = add(new ModeSetting("Armor", "Number", "None", "Number", "Icon").visibleIf(() -> style.is("Classic")));
-	public final BoolSetting cardArmor = add(new BoolSetting("Card armor", true).visibleIf(() -> style.is("Card")));
-	public final ModeSetting headSide = add(new ModeSetting("Head side", "Left", "Left", "Right").visibleIf(() -> style.is("Card")));
-	public final ModeSetting hpBadge = add(new ModeSetting("HP badge", "HP", "HP", "Heart").visibleIf(() -> style.is("Card")));
+	public final ModeSetting armor = add(new ModeSetting("Armor", "Number", "None", "Number", "Icon").visibleIf(() -> look().equals("Classic")));
+	public final BoolSetting cardArmor = add(new BoolSetting("Card armor", true).visibleIf(() -> look().equals("Card")));
+	public final ModeSetting headSide = add(new ModeSetting("Head side", "Left", "Left", "Right").visibleIf(() -> look().equals("Card")));
+	public final ModeSetting hpBadge = add(new ModeSetting("HP badge", "HP", "HP", "Heart").visibleIf(() -> look().equals("Card")));
 
 	// Classic and Card: their tweens (bkclient's timings and curves).
 	private final Tween content = new Tween(300, 0f, Tween.SIZE);
@@ -80,6 +81,11 @@ public final class TargetHudModule extends HudModule {
 		return appear.get() > 0.01f;
 	}
 
+	/** The style drawn: with the HUD in bkclient's look (Theme, HUD style) its Classic stands in for Aesthetic. */
+	private String look() {
+		return BkHud.on() && style.is("Aesthetic") ? "Classic" : style.get();
+	}
+
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
 		LivingEntity target = Effects.target();
@@ -87,7 +93,8 @@ public final class TargetHudModule extends HudModule {
 		if (target != null) last = target;
 		if (last == null) return;
 		LivingEntity e = last;
-		if (!style.is("Aesthetic")) {
+		String look = look();
+		if (!look.equals("Aesthetic")) {
 			float a = appear.value();
 			Render2D.setAlpha(a);
 			// The contents come in once the panel is all there, and go before it.
@@ -98,7 +105,7 @@ public final class TargetHudModule extends HudModule {
 			golden.update(Math.min(1f, e.getAbsorptionAmount() / 20f));
 			number.update(hp);
 			eating.update(e.isUsingItem() && e.getActiveItem().contains(DataComponentTypes.FOOD));
-			if (style.is("Card")) card(ctx, e, x, y, hp, max);
+			if (look.equals("Card")) card(ctx, e, x, y, hp, max);
 			else classic(ctx, e, tickDelta, x, y);
 			Render2D.setAlpha(1f);
 			return;

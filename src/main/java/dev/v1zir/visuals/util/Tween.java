@@ -15,9 +15,11 @@ public final class Tween {
 	public static final Curve SIZE = new Curve(0.27f, 1.09f, 0.49f, 1.06f);
 	/** Ease in and out, no overshoot: counting numbers. */
 	public static final Curve EASE_IN_OUT = new Curve(0.42f, 0f, 0.58f, 1f);
+	/** Pulls back a little before it goes: HUD elements leaving. */
+	public static final Curve BACK = new Curve(0.62f, -0.16f, 0.8f, 0.37f);
 
 	private final long durationMs;
-	private final Curve curve;
+	private Curve curve;
 	private float value;
 	private float from;
 	private float target;
@@ -51,6 +53,16 @@ public final class Tween {
 
 	public float update(boolean on) {
 		return update(on ? 1f : 0f);
+	}
+
+	/** The curve of the moves from now on (a move under way finishes along the new one). */
+	public Tween curve(Curve curve) {
+		this.curve = curve;
+		return this;
+	}
+
+	public float target() {
+		return target;
 	}
 
 	public float value() {

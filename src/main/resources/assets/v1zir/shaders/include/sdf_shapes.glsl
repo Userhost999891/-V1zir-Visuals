@@ -11,11 +11,46 @@ float v1zirRoundBox(vec2 p, vec2 halfSize, float r) {
 	return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
 
-// Distance to the shape described by the vertex data; corner mask bits: 1 TL, 2 TR, 4 BR, 8 BL (0 = all).
+// The smaller of two distances, melted together where they come within k of each other (a round fillet between
+// two shapes instead of a crease).
+float v1zirSmoothMin(float a, float b, float k) {
+	if (k <= 0.0) return min(a, b);
+	float h = max(k - abs(a - b), 0.0) / k;
+	return min(a, b) - h * h * k * 0.25;
+}
+
+// Two shapes melted into one (corner masks of 16 and up; ShapeElement.tabMask and bubbleMask). The quad's box is
+// the whole of both.
+// 16 to 79: a panel under a tab (bkclient's joined HUD headers): the tab is centred on the top, shape.w wide and
+//   (mask - 16) / 2 tall; the panel starts 16/18 of the tab's height down and they melt over 8/18 of it.
+// 80 to 126: the island's pill with a bubble at its right end (bkclient's Dynamic Dock): the pill is shape.w wide
+//   from the box's left, the bubble a circle as tall as the box at its right end; they melt over (mask - 80) / 4.
+float v1zirJoinedDistance(vec2 p, vec4 shape, int m) {
+	vec2 hs = shape.xy;
+	if (m < 80) {
+		float tabH = float(m - 16) * 0.5;
+		float bodyTop = tabH * (16.0 / 18.0);
+		vec2 bodyHalf = vec2(hs.x, max(hs.y - bodyTop * 0.5, 0.0));
+		float body = v1zirRoundBox(p - vec2(0.0, bodyTop * 0.5), bodyHalf, min(shape.z, min(bodyHalf.x, bodyHalf.y)));
+		if (tabH < 0.5) return body;
+		vec2 tabHalf = vec2(min(shape.w * 0.5, hs.x), tabH * 0.5);
+		float tab = v1zirRoundBox(p - vec2(0.0, tabHalf.y - hs.y), tabHalf, min(shape.z, min(tabHalf.x, tabHalf.y)));
+		return v1zirSmoothMin(body, tab, 8.0 * tabH / 18.0);
+	}
+	float r = hs.y;
+	vec2 pillHalf = vec2(clamp(shape.w * 0.5, r, hs.x), hs.y);
+	float pill = v1zirRoundBox(p - vec2(pillHalf.x - hs.x, 0.0), pillHalf, min(shape.z, pillHalf.y));
+	float bubble = length(p - vec2(hs.x - r, 0.0)) - r;
+	return v1zirSmoothMin(pill, bubble, float(m - 80) * 0.25);
+}
+
+// Distance to the shape described by the vertex data; corner mask bits: 1 TL, 2 TR, 4 BR, 8 BL (0 = all); 16 and up
+// are the melted shapes above.
 float v1zirShapeDistance(vec2 p, vec4 shape, float mask) {
 	vec2 halfSize = shape.xy;
 	float radius = min(shape.z, min(halfSize.x, halfSize.y));
 	int m = int(mask);
+	if (m >= 16) return v1zirJoinedDistance(p, shape, m);
 	vec4 rad = vec4(radius);
 	if (m != 0) {
 		rad = vec4(
@@ -25,6 +60,15 @@ float v1zirShapeDistance(vec2 p, vec4 shape, float mask) {
 			(m & 8) != 0 ? radius : 0.0);
 	}
 	return v1zirRoundBox(p, halfSize, v1zirCornerRadius(p, rad));
+}
+
+// The outward normal of any shape at p, from its distance field (for the melted shapes, which have no closed form).
+vec2 v1zirShapeNormal(vec2 p, vec4 shape, float mask) {
+	vec2 g = vec2(
+		v1zirShapeDistance(p + vec2(0.5, 0.0), shape, mask) - v1zirShapeDistance(p - vec2(0.5, 0.0), shape, mask),
+		v1zirShapeDistance(p + vec2(0.0, 0.5), shape, mask) - v1zirShapeDistance(p - vec2(0.0, 0.5), shape, mask));
+	float l = length(g);
+	return l > 1e-5 ? g / l : vec2(0.0, -1.0);
 }
 
 // Mode flags on top of the shape kind in the low 3 bits (see ShapeElement).

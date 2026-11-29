@@ -1,8 +1,10 @@
 package dev.v1zir.visuals.module.impl.hud;
 
 import dev.v1zir.visuals.gui.clickgui.Label;
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
+import dev.v1zir.visuals.module.setting.NumberSetting;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
@@ -36,9 +38,15 @@ public final class ArmorModule extends HudModule {
 		for (int i = 0; i <= 100; i++) PERCENT[i] = i + "%";
 	}
 
-	public final ModeSetting layout = add(new ModeSetting("Layout", "Horizontal", "Horizontal", "Vertical"));
-	public final BoolSetting hands = add(new BoolSetting("Held items", true));
-	public final BoolSetting percent = add(new BoolSetting("Percent", true));
+	public final ModeSetting layout = add(new ModeSetting("Layout", "Horizontal", "Horizontal", "Vertical").visibleIf(() -> !BkHud.on()));
+	public final BoolSetting hands = add(new BoolSetting("Held items", true).visibleIf(() -> !BkHud.on()));
+	public final BoolSetting percent = add(new BoolSetting("Percent", true).visibleIf(() -> !BkHud.on()));
+	/** bkclient's look: a ring, the percentage, or both. */
+	public final ModeSetting wear = add(new ModeSetting("Durability", "Rings", "Rings", "Percent", "Rings and percent").visibleIf(BkHud::on));
+	public final BoolSetting horizontal = add(new BoolSetting("Horizontal", false).visibleIf(BkHud::on));
+	public final BoolSetting accentRings = add(new BoolSetting("Accent rings", false).visibleIf(BkHud::on));
+	public final NumberSetting spacing = add(new NumberSetting("Spacing", 4, 0, 10, 1).visibleIf(BkHud::on));
+	private final BkArmor bk = new BkArmor(this);
 
 	private final ItemStack[] stacks = new ItemStack[SLOTS.length];
 	private final String[] texts = new String[SLOTS.length];
@@ -66,11 +74,12 @@ public final class ArmorModule extends HudModule {
 	/** Sits centred over the hotbar by default and stays centred when the held items are hidden. */
 	@Override
 	protected boolean centered() {
-		return true;
+		return !BkHud.on();
 	}
 
 	@Override
 	public boolean hasContent() {
+		if (BkHud.on()) return bk.hasContent(editing());
 		if (mc.player == null) return false;
 		int n = hands.on() ? SLOTS.length : 4;
 		for (int i = 0; i < n; i++) if (!mc.player.getEquippedStack(SLOTS[i]).isEmpty()) return true;
@@ -79,6 +88,12 @@ public final class ArmorModule extends HudModule {
 
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
+		if (BkHud.on()) {
+			float[] size = bk.render(ctx, x, y, editing());
+			width = size[0];
+			height = size[1];
+			return;
+		}
 		if (mc.player == null) return;
 		int n = hands.on() ? SLOTS.length : 4;
 		// Pieces close to breaking pulse.

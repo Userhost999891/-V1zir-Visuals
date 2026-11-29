@@ -45,6 +45,22 @@ public record ShapeElement(
 	 */
 	public static final int FROSTED = 64;
 
+	/**
+	 * Corner mask of a panel under a tab tabHeight tall centred on its top, the two melted into one outline (bkclient's
+	 * joined HUD headers); the tab's width travels in softness and the box is the whole of both.
+	 */
+	public static int tabMask(float tabHeight) {
+		return 16 + Math.max(0, Math.min(63, Math.round(tabHeight * 2f)));
+	}
+
+	/**
+	 * Corner mask of the island's pill with a round bubble at its right end, melted together over merge pixels
+	 * (bkclient's Dynamic Dock); the pill's width travels in softness and the box reaches to the bubble's right edge.
+	 */
+	public static int bubbleMask(float merge) {
+		return 80 + Math.max(0, Math.min(46, Math.round(merge * 4f)));
+	}
+
 	/** How far the quad reaches past the shape: a shadow fades out exactly at its softness, edges need room to anti-alias. */
 	public static float padding(int mode, float softness) {
 		return (mode & 7) == SHADOW ? Math.max(softness, 0.5f) + 0.25f : 2f;

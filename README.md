@@ -104,6 +104,14 @@ Performance (FPS i wykres czasu klatki), Keystrokes (z CPS), Inventory, Armor, I
 powiadomienia (**Dynamic Island** u góry ekranu – włączanie modułów, otwarcie i zamknięcie menu,
 zmiana utworu – albo klasyczne dymki). Wszystko przesuwa się w edytorze HUD.
 
+Domyślnie HUD ma wygląd **bkclient** (Settings → Theme → HUD style; drugi to dawny Aesthetic): szklane
+panele z ciemnym wypełnieniem i miękką poświatą koloru motywu od lewej, nagłówek-zakładka zlany z panelem
+w jeden kształt (Keybinds, Potions, Cooldowns), wiersze z ikoną i wartością w kolorowej plakietce,
+elementy wskakują z lekkim odbiciem, a wiersze rozwijają się i zwijają. Armor to małe pigułki z pierścieniem
+wytrzymałości, a nowe moduły to **Cooldowns** (czas odnowienia przedmiotów z pierścieniem), **World Info**
+(koordynaty, serwer i TPS w jednej pigułce; przy otwartym czacie kliknięcie kopiuje) i **Player Info**
+(FPS i prędkość). Z bkclient wzięty jest tylko wygląd – napisy, font i ikony są nasze.
+
 **Browser** – mała przeglądarka Chromium na HUD z podglądem strony na żywo i skrótami do wyszukiwarki,
 YouTube i Discorda; jej rozmiar idzie za oknem gry (Width – procent szerokości ekranu, strona w 16:9),
 a strona ma w niej układ jak na komputerze, pomniejszony do okna (Page width, domyślnie 1280 px). Przy otwartym czacie kliknięcie w okno powiększa je na cały ekran, gdzie się w nim

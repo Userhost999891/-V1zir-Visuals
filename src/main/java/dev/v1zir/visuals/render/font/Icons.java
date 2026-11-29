@@ -155,6 +155,7 @@ public final class Icons {
 	public static final int SMILE = 0xe164;
 	public static final int ARROW_LEFT = 0xe048;
 	public static final int CIRCLE_USER = 0xe461;
+	public static final int COPY = 0xe09e;
 
 	private static final Int2ObjectOpenHashMap<String> STRINGS = new Int2ObjectOpenHashMap<>();
 

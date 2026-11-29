@@ -37,13 +37,15 @@ void main() {
 		// rounded at the corners at least as much as it is wide, so it bends evenly round them instead of creasing
 		// along their diagonals.
 		bool edge = (flags & V1ZIR_MATTE) != 0;
+		// The melted shapes (a panel with its tab, the island with its bubble) take their edge from their own outline.
+		bool joined = int(style.z) >= 16;
 		vec2 hs = shape.xy;
 		float side = min(hs.x, hs.y);
-		float bevel = clamp(side * 0.8, 2.0, 9.0);
+		float bevel = joined ? clamp(min(side, shape.z) * 0.8, 2.0, 6.0) : clamp(side * 0.8, 2.0, 9.0);
 		float corner = min(max(min(shape.z, side), bevel), side);
-		float t = edge ? clamp(1.0 + v1zirRoundBox(localPos, hs, corner) / bevel, 0.0, 1.0) : 0.0;
+		float t = edge ? clamp(1.0 + (joined ? d : v1zirRoundBox(localPos, hs, corner)) / bevel, 0.0, 1.0) : 0.0;
 		float bend = t * t * t;
-		vec2 n = roundBoxNormal(localPos, hs, corner);
+		vec2 n = joined ? v1zirShapeNormal(localPos, shape, style.z) : roundBoxNormal(localPos, hs, corner);
 		// The rounded edge bends the light like a lens: the world is drawn in from further inside, more towards the rim,
 		// its colours split a little there as thick glass splits them.
 		vec2 shift = vec2(-n.x, n.y) * bend * bevel * (clear ? 0.6 : 0.85) * GuiTime.y;

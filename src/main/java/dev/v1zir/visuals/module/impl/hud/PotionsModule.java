@@ -1,5 +1,9 @@
 package dev.v1zir.visuals.module.impl.hud;
 
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
+import dev.v1zir.visuals.module.setting.BoolSetting;
+import dev.v1zir.visuals.module.setting.ModeSetting;
+import dev.v1zir.visuals.module.setting.NumberSetting;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
@@ -16,8 +20,17 @@ import net.minecraft.util.Identifier;
 
 import java.util.Arrays;
 
-/** Active status effects with their vanilla icon, level and remaining time. */
+/** Active status effects with their vanilla icon, level and remaining time; in bkclient's look by default (BkEffects). */
 public final class PotionsModule extends HudModule {
+	/** bkclient's look: the level after the name. */
+	public final BoolSetting level = add(new BoolSetting("Level", true).visibleIf(BkHud::on));
+	public final ModeSetting sort = add(new ModeSetting("Sort", "Name", "Name", "Time").visibleIf(BkHud::on));
+	/** Effects about to run out turn red. */
+	public final BoolSetting warn = add(new BoolSetting("Warn expiring", false).visibleIf(BkHud::on));
+	public final NumberSetting warnSeconds = add(new NumberSetting("Warning seconds", 10, 1, 30, 1).suffix("s").visibleIf(() -> BkHud.on() && warn.on()));
+	/** Its header stays while no effect runs. */
+	public final BoolSetting always = add(new BoolSetting("Always display", false).visibleIf(BkHud::on));
+	private final BkEffects bk = new BkEffects(this);
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
 	/** Icon size in GUI pixels: half the 18 px sprite, so it maps onto whole screen pixels at the usual GUI scales. */
 	private static final int ICON = 9;
@@ -36,6 +49,7 @@ public final class PotionsModule extends HudModule {
 
 	@Override
 	public boolean hasContent() {
+		if (BkHud.on()) return bk.hasContent(editing());
 		if (mc.player == null || mc.player.getStatusEffects().isEmpty()) return false;
 		for (StatusEffectInstance effect : mc.player.getStatusEffects()) if (effect.shouldShowIcon()) return true;
 		return false;
@@ -43,6 +57,12 @@ public final class PotionsModule extends HudModule {
 
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
+		if (BkHud.on()) {
+			float[] size = bk.render(ctx, x, y, editing());
+			width = size[0];
+			height = size[1];
+			return;
+		}
 		if (mc.player == null) return;
 		SdfFont font = Fonts.medium();
 		SdfFont timeFont = Fonts.semibold();
