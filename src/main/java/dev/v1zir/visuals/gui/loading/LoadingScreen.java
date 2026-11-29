@@ -307,16 +307,19 @@ public final class LoadingScreen {
 	}
 
 	/**
-	 * The image made size x size pixels (it is square), each new pixel the average of the old ones it covers, weighted
-	 * by their cover, colours by their opacity (no dark fringe), so it shows sharp and smooth drawn pixel for pixel.
+	 * The image made size pixels on its longer side (keeping its shape), each new pixel the average of the old ones it
+	 * covers, weighted by their cover, colours by their opacity (no dark fringe), so it shows sharp and smooth drawn
+	 * pixel for pixel.
 	 */
 	private static NativeImage shrink(NativeImage source, int size) {
 		int sw = source.getWidth(), sh = source.getHeight();
-		NativeImage out = new NativeImage(NativeImage.Format.RGBA, size, size, false);
-		for (int y = 0; y < size; y++) {
-			float y0 = (float) y * sh / size, y1 = (float) (y + 1) * sh / size;
-			for (int x = 0; x < size; x++) {
-				float x0 = (float) x * sw / size, x1 = (float) (x + 1) * sw / size;
+		int ow = sw >= sh ? size : Math.max(1, Math.round((float) size * sw / sh));
+		int oh = sh >= sw ? size : Math.max(1, Math.round((float) size * sh / sw));
+		NativeImage out = new NativeImage(NativeImage.Format.RGBA, ow, oh, false);
+		for (int y = 0; y < oh; y++) {
+			float y0 = (float) y * sh / oh, y1 = (float) (y + 1) * sh / oh;
+			for (int x = 0; x < ow; x++) {
+				float x0 = (float) x * sw / ow, x1 = (float) (x + 1) * sw / ow;
 				double a = 0, r = 0, g = 0, b = 0, weight = 0;
 				for (int sy = (int) y0; sy < Math.min(sh, (int) Math.ceil(y1)); sy++) {
 					float wy = Math.min(y1, sy + 1) - Math.max(y0, sy);

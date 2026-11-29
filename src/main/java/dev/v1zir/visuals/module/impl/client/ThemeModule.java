@@ -33,13 +33,8 @@ public final class ThemeModule extends Module {
 	public final NumberSetting blurStrength = add(new NumberSetting("Blur strength", 0.75, 0.0, 1.0, 0.05).visibleIf(() -> !style.is(Theme.Style.NORMAL.title())));
 	/** Set once Glass, which took the place of Blur, Matte glass and Glassmorphism, was turned on for this config; Normal can be chosen again after. */
 	private final BoolSetting glassGiven = add(new BoolSetting("Glass given", false).visibleIf(() -> false));
-	/**
-	 * The look of the HUD: bkclient's (its panels, joined headers, rows, badges, animations and island; gui/hud/bk) or
-	 * this mod's own earlier one (Aesthetic).
-	 */
-	public final ModeSetting hudStyle = add(new ModeSetting("HUD style", "bkclient", "bkclient", "Aesthetic"));
-	/** bkclient's soft light of the accent colour from the left edge of the HUD's panels. */
-	public final BoolSetting hudGlow = add(new BoolSetting("HUD accent glow", true).visibleIf(() -> hudStyle.is("bkclient")));
+	/** The soft light of the accent colour from the left edge of the HUD's panels (bkclient's design, gui/hud/bk). */
+	public final BoolSetting hudGlow = add(new BoolSetting("HUD accent glow", true));
 	public final ModeSetting font = add(new ModeSetting("Font", "Inter", "Inter", "Montserrat", "Rubik", "Nunito", "Comfortaa"));
 	public final BoolSetting textShadow = add(new BoolSetting("Text shadow", true));
 	/** The game's loading screen (at start and when the resource packs reload) in the client's style instead of Mojang's. */

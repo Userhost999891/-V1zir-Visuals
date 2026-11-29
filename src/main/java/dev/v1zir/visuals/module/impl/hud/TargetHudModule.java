@@ -1,6 +1,5 @@
 package dev.v1zir.visuals.module.impl.hud;
 
-import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.render.font.Fonts;
@@ -24,21 +23,21 @@ import net.minecraft.item.ItemStack;
 import java.util.Locale;
 
 /**
- * Panel with the head, name, health and distance of the current target, in one of three styles: Aesthetic (the
- * client's own), and Classic and Card, whose layouts and animations (contents sliding in from the panel's edges with
- * a small overshoot, health and absorption easing, the armour sliding out from under the panel, a food item pulsing
- * while it is eaten) are adapted from bkclient's Target HUD (Copyright (c) 2026 bkclient, see THIRD_PARTY_NOTICES.md).
+ * Panel with the head, name and health of the current target, in bkclient's Classic or Card style, whose layouts and
+ * animations (contents sliding in from the panel's edges with a small overshoot, health and absorption easing, the
+ * armour sliding out from under the panel, a food item pulsing while it is eaten) are adapted from bkclient's Target
+ * HUD (Copyright (c) 2026 bkclient, see THIRD_PARTY_NOTICES.md).
  */
 public final class TargetHudModule extends HudModule {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
 	private static final EquipmentSlot[] CARD_ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-	public final ModeSetting style = add(new ModeSetting("Style", "Aesthetic", "Aesthetic", "Classic", "Card"));
+	public final ModeSetting style = add(new ModeSetting("Style", "Classic", "Classic", "Card"));
 	/** Classic: the armour under the panel, with its durability, as icons, or not at all. */
-	public final ModeSetting armor = add(new ModeSetting("Armor", "Number", "None", "Number", "Icon").visibleIf(() -> look().equals("Classic")));
-	public final BoolSetting cardArmor = add(new BoolSetting("Card armor", true).visibleIf(() -> look().equals("Card")));
-	public final ModeSetting headSide = add(new ModeSetting("Head side", "Left", "Left", "Right").visibleIf(() -> look().equals("Card")));
-	public final ModeSetting hpBadge = add(new ModeSetting("HP badge", "HP", "HP", "Heart").visibleIf(() -> look().equals("Card")));
+	public final ModeSetting armor = add(new ModeSetting("Armor", "Number", "None", "Number", "Icon").visibleIf(() -> style.is("Classic")));
+	public final BoolSetting cardArmor = add(new BoolSetting("Card armor", true).visibleIf(() -> style.is("Card")));
+	public final ModeSetting headSide = add(new ModeSetting("Head side", "Left", "Left", "Right").visibleIf(() -> style.is("Card")));
+	public final ModeSetting hpBadge = add(new ModeSetting("HP badge", "HP", "HP", "Heart").visibleIf(() -> style.is("Card")));
 
 	// Classic and Card: their tweens (bkclient's timings and curves).
 	private final Tween content = new Tween(300, 0f, Tween.SIZE);
@@ -49,20 +48,8 @@ public final class TargetHudModule extends HudModule {
 	private final Tween eating = new Tween(150, 0f, Tween.SNAPPY);
 	private final Tween[] items = {new Tween(300, 0f, Tween.SNAPPY), new Tween(300, 0f, Tween.SNAPPY),
 		new Tween(300, 0f, Tween.SNAPPY), new Tween(300, 0f, Tween.SNAPPY)};
-	/** Multiplied into a player's face at the height of a hit. */
-	private static final int HURT_TINT = 0xFFFF7A7A;
-	private final Anim health = new Anim(1f, 8f);
-	private final Anim healthLag = new Anim(1f, 2.5f);
 	private final Anim appear = new Anim(0f, 10f);
 	private LivingEntity last;
-	/** Texts rebuilt only when their value changes, not every frame. */
-	private final NumberText info = new NumberText(1, " HP");
-	private final NumberText distance = new NumberText(1, "m");
-	private LivingEntity nameOf;
-	private int nameSecond;
-	private SdfFont nameFont;
-	private float nameMax;
-	private String name = "";
 
 	public TargetHudModule() {
 		super("Target Hud", "Information about your opponent", 0.56f, 0.6f);
@@ -81,10 +68,6 @@ public final class TargetHudModule extends HudModule {
 		return appear.get() > 0.01f;
 	}
 
-	/** The style drawn: with the HUD in bkclient's look (Theme, HUD style) its Classic stands in for Aesthetic. */
-	private String look() {
-		return BkHud.on() && style.is("Aesthetic") ? "Classic" : style.get();
-	}
 
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
@@ -93,98 +76,18 @@ public final class TargetHudModule extends HudModule {
 		if (target != null) last = target;
 		if (last == null) return;
 		LivingEntity e = last;
-		String look = look();
-		if (!look.equals("Aesthetic")) {
-			float a = appear.value();
-			Render2D.setAlpha(a);
-			// The contents come in once the panel is all there, and go before it.
-			content.update(a >= 0.99f);
-			float max = Math.max(1f, e.getMaxHealth());
-			float hp = Math.max(0f, e.getHealth());
-			healthTween.update(Math.min(1f, hp / max));
-			golden.update(Math.min(1f, e.getAbsorptionAmount() / 20f));
-			number.update(hp);
-			eating.update(e.isUsingItem() && e.getActiveItem().contains(DataComponentTypes.FOOD));
-			if (look.equals("Card")) card(ctx, e, x, y, hp, max);
-			else classic(ctx, e, tickDelta, x, y);
-			Render2D.setAlpha(1f);
-			return;
-		}
-
-		SdfFont bold = Fonts.semibold();
-		SdfFont font = Fonts.medium();
-		float w = 128f;
-		float h = 38f;
-		width = w;
-		height = h;
 		float a = appear.value();
 		Render2D.setAlpha(a);
-
+		// The contents come in once the panel is all there, and go before it.
+		content.update(a >= 0.99f);
 		float max = Math.max(1f, e.getMaxHealth());
 		float hp = Math.max(0f, e.getHealth());
-		float absorption = e.getAbsorptionAmount();
-		health.target(Math.min(1f, hp / max));
-		healthLag.target(Math.min(1f, hp / max));
-		float hpFrac = health.get();
-		float lagFrac = healthLag.get();
-
-		panel(ctx, x, y, w, h, 7f);
-		// Hurt flash.
-		if (e.hurtTime > 0) {
-			Render2D.round(ctx, x, y, w, h, 7f, ColorUtil.withAlpha(0xFF3B4F, Math.round(e.hurtTime * 7f)));
-		}
-		float avatar = 26f;
-		float ax = x + 6f;
-		float ay = y + 6f;
-		Render2D.shadow(ctx, ax, ay, avatar, avatar, 5f, 6f, ColorUtil.withAlpha(Theme.accent(), 90));
-		// The face goes through the panel's own drawing (same fade and transform); a hit squashes and reddens it for a
-		// moment. Players show their skin's face, other entities the face cut from their own texture, or an icon.
-		float hurt = Math.min(1f, Math.max(0f, e.hurtTime - tickDelta) / 10f);
-		float squash = 1f - hurt * 0.12f;
-		float s = avatar * squash;
-		float o = (avatar - s) / 2f;
-		int tint = ColorUtil.lerp(0xFFFFFFFF, HURT_TINT, hurt);
-		SkinTextures skin = Heads.skinOf(e);
-		if (skin != null) {
-			Heads.skin(ctx, skin, ax + o, ay + o, s, 5f * squash, tint);
-		} else if (!Heads.face(ctx, e, tickDelta, ax + o, ay + o, s, 5f * squash, tint)) {
-			Render2D.round(ctx, ax, ay, avatar, avatar, 5f, ColorUtil.withAlpha(Theme.accent(), 45));
-			Render2D.icon(ctx, e instanceof PlayerEntity ? Icons.USER : Icons.SKULL, ax + avatar / 2f, ay + avatar / 2f, 14f, Theme.accent());
-		}
-		Render2D.outline(ctx, ax, ay, avatar, avatar, 5f, 1f, ColorUtil.withAlpha(0xFFFFFF, 30));
-
-		float tx = ax + avatar + 6f;
-		float tw = x + w - 6f - tx;
-		// Checked again every second, so a renamed entity still updates.
-		if (e != nameOf || e.age / 20 != nameSecond || bold != nameFont || tw != nameMax) {
-			nameOf = e;
-			nameSecond = e.age / 20;
-			nameFont = bold;
-			nameMax = tw;
-			name = bold.trim(e.getName().getString(), 8f, tw);
-		}
-		Render2D.text(ctx, bold, name, tx, y + 5f, 8f, Theme.text());
-		String info = this.info.set(hp + absorption);
-		String dist = mc.player != null ? distance.set(e.distanceTo(mc.player)) : "";
-		Render2D.text(ctx, font, info, tx, y + 15.5f, 6.5f, Theme.textDim());
-		float dw = mc.player != null ? distance.width(font, 6.5f) : 0f;
-		Render2D.text(ctx, font, dist, x + w - 6f - dw, y + 15.5f, 6.5f, Theme.textFaint());
-
-		// Health bar: trailing "damage" part, then the animated gradient fill.
-		float bx = tx;
-		float by = y + h - 10f;
-		float bw = tw;
-		float bh = 4f;
-		Render2D.round(ctx, bx, by, bw, bh, 2f, ColorUtil.withAlpha(0xFFFFFF, 20));
-		if (lagFrac > hpFrac) Render2D.round(ctx, bx, by, bw * lagFrac, bh, 2f, ColorUtil.withAlpha(0xFFFFFF, 70));
-		int accent = Theme.accent();
-		int accent2 = Theme.accent2();
-		Render2D.glow(ctx, bx, by, bw * hpFrac, bh, 2f, 5f, ColorUtil.withAlpha(accent, 90), ColorUtil.withAlpha(accent2, 90));
-		Render2D.gradientH(ctx, bx, by, bw * hpFrac, bh, 2f, accent, accent2);
-		if (absorption > 0) {
-			float af = Math.min(1f, absorption / max);
-			Render2D.round(ctx, bx, by - 2.5f, bw * af, 1.5f, 0.75f, 0xFFFFD34D);
-		}
+		healthTween.update(Math.min(1f, hp / max));
+		golden.update(Math.min(1f, e.getAbsorptionAmount() / 20f));
+		number.update(hp);
+		eating.update(e.isUsingItem() && e.getActiveItem().contains(DataComponentTypes.FOOD));
+		if (style.is("Card")) card(ctx, e, x, y, hp, max);
+		else classic(ctx, e, tickDelta, x, y);
 		Render2D.setAlpha(1f);
 	}
 

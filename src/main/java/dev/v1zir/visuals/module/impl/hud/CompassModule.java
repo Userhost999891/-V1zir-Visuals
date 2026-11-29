@@ -91,8 +91,6 @@ public final class CompassModule extends HudModule {
 			degrees.set(bearing);
 			dw = degrees.width(bold, 7f);
 			pw = dw + 3f + directionWidths[direction] + 12f;
-			// The heading pill hangs just below the ribbon: its shadow goes first so it does not shade the ribbon.
-			shadow(ctx, cx - pw / 2f, py, pw, 12f, 6f);
 		}
 		panel(ctx, x, y, w, RIBBON_H, RIBBON_H / 2f);
 

@@ -1905,7 +1905,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	/** Nametags on your own player in third person (the only player in the test world), as others see it over you. */
 	/**
 	 * Nametags on the player seen from behind, in enchanted armour with a sword and a totem: bkclient's pill (with the
-	 * main hand shown too), then the Classic plates.
+	 * main hand shown too).
 	 */
 	private static void nametags(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		String[] gear = {
@@ -1924,15 +1924,11 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(12);
 		context.takeScreenshot("nametags-self");
-		context.runOnClient(client -> ModuleManager.get(NametagsModule.class).style.set("Classic"));
-		context.waitTicks(8);
-		context.takeScreenshot("nametags-classic");
 		context.runOnClient(client -> {
 			NametagsModule tags = ModuleManager.get(NametagsModule.class);
 			tags.setEnabled(false, false);
 			tags.self.reset();
 			tags.rightHand.reset();
-			tags.style.reset();
 			client.options.setPerspective(Perspective.FIRST_PERSON);
 		});
 		for (String slot : new String[]{"armor.head", "armor.chest", "armor.legs", "weapon.offhand", "weapon.mainhand"}) {

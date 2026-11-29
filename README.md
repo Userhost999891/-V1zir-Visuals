@@ -74,8 +74,8 @@ rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk, Scatter – c
 Gravity – drobinki podskakują i spadają, odbijając się od bloków, Dismember – głowa, tułów, ręce i nogi
 odpadają i koziołkują po ziemi; dla twoich zabójstw albo każdej śmierci w pobliżu), Pop Chams (duch gracza
 albo Cubes – ciało rozpryskuje się na wirujące kostki), Totem Animation, Crystal Chams, Trajectories (łuk, kusza,
-trójząb, perły, mikstury…), Damage Tint, **Nametags** (domyślnie jak w bkclient: czarna pigułka z przedrostkiem,
-nickiem, kolorowym HP i ikonami przedmiotów z zaklęciami i wytrzymałością; albo nasze plakietki Classic), Health Indicator (dokładne zdrowie w sercach
+trójząb, perły, mikstury…), Damage Tint, **Nametags** (jak w bkclient: czarna pigułka z przedrostkiem,
+nickiem, kolorowym HP i ikonami przedmiotów z zaklęciami i wytrzymałością), Health Indicator (dokładne zdrowie w sercach
 nad graczami, z połówkami i złotymi sercami absorpcji), Entity Glow.
 
 ### Shaders
@@ -97,27 +97,26 @@ chrzęst kroków w śniegu, świąteczne niebo, zimny odcień, lampki choinkowe 
 
 ### Hud
 Watermark (z logo), Array List, Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta
-z jego tekstury; style Aesthetic, Classic i Card – w dwóch ostatnich treść wjeżdża z lekkim
-odbiciem, pancerz wysuwa się spod panelu, a jedzone jedzenie pulsuje), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia
+z jego tekstury; style Classic i Card – treść wjeżdża z lekkim odbiciem, pancerz wysuwa się spod panelu,
+a jedzone jedzenie pulsuje), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia
 z liczbami zamiast ikon), Coordinates, Compass, Clock, Speed, Server Info (ping, TPS),
 Performance (FPS i wykres czasu klatki), Keystrokes (z CPS), Inventory, Armor, Item Counter,
-powiadomienia (**Dynamic Island** u góry ekranu – włączanie modułów, otwarcie i zamknięcie menu,
-zmiana utworu – albo klasyczne dymki). Wszystko przesuwa się w edytorze HUD.
+powiadomienia (**Dynamic Island** u góry ekranu albo klasyczne dymki). Wszystko przesuwa się w edytorze HUD.
 
-Domyślnie HUD ma wygląd **bkclient** (Settings → Theme → HUD style; drugi to dawny Aesthetic): szklane
+Cały HUD ma wygląd **bkclient**: szklane
 panele z ciemnym wypełnieniem i miękką poświatą koloru motywu od lewej, nagłówek-zakładka zlany z panelem
 w jeden kształt (Keybinds, Potions, Cooldowns), wiersze z ikoną i wartością w kolorowej plakietce,
 elementy wskakują z lekkim odbiciem, a wiersze rozwijają się i zwijają. Armor to małe pigułki z pierścieniem
 wytrzymałości, a nowe moduły to **Cooldowns** (czas odnowienia przedmiotów z pierścieniem), **World Info**
 (koordynaty, serwer i TPS w jednej pigułce; przy otwartym czacie kliknięcie kopiuje) i **Player Info**
 (FPS i prędkość) oraz **Radar** (gracze wokół ciebie z twarzami, paskiem zdrowia, nickiem i odległością,
-obracający się razem z tobą). Dynamic Island w tym stylu to mała pigułka z zegarem po lewej i paskami połączenia
+obracający się razem z tobą). Dynamic Island to mała pigułka z zegarem po lewej i paskami połączenia
 po prawej: na co dzień logo i nazwa, przy powiadomieniu pierścień czasu, kreska i tekst na tle jego koloru,
 przy muzyce okładka, tytuł wjeżdżający słowo po słowie i korektor; gdy pokazuje coś innego niż nazwę,
 z jej prawego końca wypływa i odrywa się „bańka” z logo. Z bkclient wzięty jest tylko wygląd – napisy,
 font i ikony są nasze. Pozostałe elementy HUD (Watermark, Coordinates, Compass, Clock, Speed, Server Info,
-Performance, Inventory, Item Counter, Custom Indicators, Target HUD) dostają te same panele; widżety Spotify
-zostają w swoim wyglądzie.
+Performance, Inventory, Item Counter, Custom Indicators, Target HUD) mają te same panele; widżety Spotify
+zostają w swoim wyglądzie. Miękką poświatę koloru motywu wyłącza Settings → Theme → HUD accent glow.
 
 **Browser** – mała przeglądarka Chromium na HUD z podglądem strony na żywo i skrótami do wyszukiwarki,
 YouTube i Discorda; jej rozmiar idzie za oknem gry (Width – procent szerokości ekranu, strona w 16:9),

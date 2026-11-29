@@ -76,6 +76,18 @@ final class BkNametags {
 		slots.clear();
 	}
 
+	/**
+	 * How far above a player's top their pill reaches, in blocks at a distance: it hangs from half a block over the
+	 * head and reaches 16 of bkclient's units above that point on the screen.
+	 */
+	float top(float distance) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		float scale = settings.scale.f() * UNIT * MathHelper.clamp(1.25f - distance / 48f, 0.55f, 1f);
+		double fov = Math.toRadians(mc.options.getFov().getValue());
+		float perPixel = (float) (distance * 2.0 * Math.tan(fov / 2.0) / Math.max(1, mc.getWindow().getScaledHeight()));
+		return 0.5f + 16f * scale * perPixel;
+	}
+
 	/** The items each tag shows, eased in and out. */
 	private static final class Slots {
 		final Anim left = new Anim(0f, 14f);

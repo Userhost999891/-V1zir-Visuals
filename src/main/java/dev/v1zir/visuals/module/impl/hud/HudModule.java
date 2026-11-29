@@ -120,46 +120,25 @@ public abstract class HudModule extends Module {
 	private static final int BAD = 0xFFFF5A5A;
 
 	protected static void panel(DrawContext ctx, float x, float y, float w, float h) {
-		panel(ctx, x, y, w, h, RADIUS);
+		BkHud.panel(ctx, x, y, w, h);
 	}
 
-	/** A panel: with the HUD in bkclient's style (Theme, HUD style) bkclient's (BkHud.panel), else this mod's own. */
+	/** A panel in bkclient's design (BkHud.panel); the radius is its own. */
 	protected static void panel(DrawContext ctx, float x, float y, float w, float h, float radius) {
-		if (BkHud.on()) {
-			BkHud.panel(ctx, x, y, w, h);
-			return;
-		}
-		legacyPanel(ctx, x, y, w, h, radius);
+		BkHud.panel(ctx, x, y, w, h);
 	}
 
-	/** This mod's own panel in any HUD style (the Spotify widgets keep it). */
+	/** This mod's own earlier panel, with its shadow (the Spotify widgets keep it). */
 	protected static void legacyPanel(DrawContext ctx, float x, float y, float w, float h, float radius) {
 		Render2D.panelShadow(ctx, x, y + 1f, w, h, radius, 8f, 0x55000000, x, y, w, h);
 		Render2D.panel(ctx, x, y, w, h, radius);
 	}
 
-	/** A panel's soft drop shadow, drawn first on its own where stacked panels must not shade each other. */
-	protected static void shadow(DrawContext ctx, float x, float y, float w, float h, float radius) {
-		if (BkHud.on()) return;
-		Render2D.shadow(ctx, x, y + 1f, w, h, radius, 8f, 0x55000000);
-	}
-
-	/** Panel with a header strip carrying an icon and a title. Returns the y where content starts. */
+	/** A panel with bkclient's plain header: the title at the left, its icon at the right edge. Returns where content starts. */
 	protected static float headerPanel(DrawContext ctx, float x, float y, float w, float h, int icon, String title) {
-		if (BkHud.on()) {
-			// bkclient's plain header: the title at the left, its icon at the right edge.
-			BkHud.panel(ctx, x, y, w, h);
-			BkHud.header(ctx, x, y, w, title, icon, BkHud.white(1f));
-			return y + 19f;
-		}
-		panel(ctx, x, y, w, h);
-		float headerH = 15f;
-		Render2D.round(ctx, x, y, w, headerH, RADIUS, Render2D.CORNERS_TOP, ColorUtil.withAlpha(0xFFFFFF, 8));
-		Render2D.gradientH(ctx, x + 6f, y + headerH - 0.5f, w - 12f, 1f, 0.5f,
-			ColorUtil.withAlpha(Theme.accent(), 200), ColorUtil.withAlpha(Theme.accent2(), 0));
-		Render2D.icon(ctx, icon, x + 10f, y + headerH / 2f, 8.5f, Theme.accent());
-		Render2D.textMiddle(ctx, dev.v1zir.visuals.render.font.Fonts.semibold(), title, x + 18f, y + headerH / 2f, 7.5f, Theme.text());
-		return y + headerH + 3f;
+		BkHud.panel(ctx, x, y, w, h);
+		BkHud.header(ctx, x, y, w, title, icon, BkHud.white(1f));
+		return y + 19f;
 	}
 
 	/** Green when t is 0 (good), through yellow, to red at 1: ping, tick rate, durability. */

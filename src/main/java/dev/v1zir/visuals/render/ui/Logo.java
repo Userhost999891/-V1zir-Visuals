@@ -26,9 +26,9 @@ import java.util.Optional;
  * Fully transparent pixels take the colour of their neighbours on load, so linear filtering pulls no dark fringe in.
  */
 public final class Logo {
-	/** 256x256 PNG with alpha. */
+	/** PNG with alpha (the glass "AV", 512 wide), fitted into the box it is drawn in. */
 	public static final Identifier TEXTURE = V1zir.id("textures/gui/logo.png");
-	/** 64x64 copy of the same logo for marks of about 32 physical pixels or less. */
+	/** A 64 wide copy of the same logo for marks of about 32 physical pixels or less. */
 	public static final Identifier TEXTURE_SMALL = V1zir.id("textures/gui/logo_small.png");
 	private static final float SMALL_PIXELS = 32f;
 

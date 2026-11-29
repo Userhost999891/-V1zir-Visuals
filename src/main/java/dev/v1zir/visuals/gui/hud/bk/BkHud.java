@@ -59,12 +59,6 @@ public final class BkHud {
 		return theme;
 	}
 
-	/** Whether the HUD is drawn in bkclient's look (Theme, HUD style). */
-	public static boolean on() {
-		ThemeModule t = theme();
-		return t == null || t.hudStyle.is("bkclient");
-	}
-
 	private static boolean glow() {
 		ThemeModule t = theme();
 		return t == null || t.hudGlow.on();

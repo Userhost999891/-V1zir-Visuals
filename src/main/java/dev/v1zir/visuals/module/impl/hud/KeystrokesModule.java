@@ -118,10 +118,9 @@ public final class KeystrokesModule extends HudModule {
 		if (mouse.on()) row += KEY + GAP;
 		place(JUMP, x, row, space.on() ? W : 0f, SPACE_H);
 
-		// Shadows and the glow of held keys go first, so no key shades or lights up its neighbours.
+		// The glow of held keys goes first, so no key lights up its neighbours.
 		for (int i = 0; i <= JUMP; i++) {
 			if (keyW[i] <= 0f) continue;
-			shadow(ctx, keyX[i], keyY[i], keyW[i], keyH[i], 5f);
 			float p = pressed[i];
 			if (p > 0.01f) {
 				Render2D.glow(ctx, keyX[i], keyY[i], keyW[i], keyH[i], 5f, 7f, ColorUtil.withAlpha(Theme.accent(), Math.round(100 * p)),

@@ -2,7 +2,6 @@ package dev.v1zir.visuals.gui.hud;
 
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
-import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.gui.hud.bk.BkIsland;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
@@ -20,8 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Module toggles and other messages: on the {@link DynamicIsland} at the top centre, or as toasts in the bottom
- * right corner (the Notifications module's style). The island also shows the click GUI opening and closing.
+ * Module toggles and other messages: on the island at the top centre (BkIsland), or as toasts in the bottom right
+ * corner (the Notifications module's style). The island also shows the click GUI opening and closing.
  */
 public final class Notifications {
 	private static final List<Toast> TOASTS = new ArrayList<>();
@@ -32,10 +31,7 @@ public final class Notifications {
 
 	public static void moduleToggled(Module module) {
 		NotificationsModule settings = settings();
-		if (settings != null && settings.island()) {
-			DynamicIsland.moduleToggled(module);
-			BkIsland.toggled(module.name(), module.isEnabled());
-		}
+		if (settings != null && settings.island()) BkIsland.toggled(module.name(), module.isEnabled());
 		else push(module.isEnabled() ? Icons.CHECK : Icons.X, module.name(), module.isEnabled() ? "Enabled" : "Disabled", module.isEnabled());
 	}
 
@@ -43,7 +39,6 @@ public final class Notifications {
 		NotificationsModule settings = settings();
 		if (settings == null) return;
 		if (settings.island()) {
-			DynamicIsland.message(icon, title, text, positive);
 			BkIsland.notify(title, text, positive ? Theme.accent() : 0xFFEF4444, 2.4f);
 			return;
 		}
@@ -57,7 +52,6 @@ public final class Notifications {
 		NotificationsModule settings = settings();
 		if (settings == null || !settings.island() || !settings.menu.on()) return;
 		String title = editor ? (opened ? "HUD editor" : "Layout saved") : opened ? "Menu opened" : "Menu closed";
-		DynamicIsland.message(editor ? Icons.MOVE : Icons.LAYOUT_DASHBOARD, title, "", opened);
 		BkIsland.notify(title, "", opened ? Theme.accent() : 0xFFEF4444, 1.6f);
 	}
 
@@ -116,10 +110,9 @@ public final class Notifications {
 		island(ctx, screenWidth, screenHeight, settings);
 	}
 
-	/** The island in the HUD's style: bkclient's Dynamic Dock (BkIsland) or this mod's own. */
+	/** The island: bkclient's Dynamic Dock design (BkIsland). */
 	private static void island(DrawContext ctx, int screenWidth, int screenHeight, NotificationsModule settings) {
-		if (BkHud.on()) BkIsland.render(ctx, screenWidth, screenHeight, settings);
-		else DynamicIsland.render(ctx, screenWidth, screenHeight, settings);
+		BkIsland.render(ctx, screenWidth, screenHeight, settings);
 	}
 
 	private static final class Toast {
