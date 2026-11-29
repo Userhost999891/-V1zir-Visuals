@@ -101,6 +101,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.hud.DebugHud;
 import net.minecraft.client.gui.screen.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
@@ -1383,6 +1384,17 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.setScreen(ClickGuiScreen::hudEditor);
 		context.waitTicks(30);
 		context.takeScreenshot("hud-bk-editor");
+		context.setScreen(() -> null);
+		// The chat as bubbles: the server's and a coloured message at the left, yours at the right; then open, with
+		// the input as a pill.
+		singleplayer.getServer().runCommand("say The server says hello");
+		singleplayer.getServer().runCommand("tellraw @a [{\"text\":\"Gold \",\"color\":\"gold\"},{\"text\":\"and aqua\",\"color\":\"aqua\"}]");
+		context.runOnClient(client -> client.player.networkHandler.sendChatMessage("hi, a bubble of my own"));
+		context.waitTicks(20);
+		context.takeScreenshot("chat-bubbles");
+		context.setScreen(() -> new ChatScreen("typing...", false));
+		context.waitTicks(20);
+		context.takeScreenshot("chat-open");
 		context.setScreen(() -> null);
 		context.runOnClient(client -> {
 			for (Class<? extends Module> type : elements) ModuleManager.get(type).setEnabled(false, false);

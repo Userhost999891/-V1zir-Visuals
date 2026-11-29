@@ -17,6 +17,10 @@ public final class Tween {
 	public static final Curve EASE_IN_OUT = new Curve(0.42f, 0f, 0.58f, 1f);
 	/** Pulls back a little before it goes: HUD elements leaving. */
 	public static final Curve BACK = new Curve(0.62f, -0.16f, 0.8f, 0.37f);
+	/** Fast start, gentle stop: chat bubbles coming in. */
+	public static final Curve OUT_CUBIC = new Curve(0.33f, 1f, 0.68f, 1f);
+	/** A little past the end and back: the chat's input coming up. */
+	public static final Curve BACK_OUT = new Curve(0.34f, 1.56f, 0.64f, 1f);
 
 	private final long durationMs;
 	private Curve curve;

@@ -1,6 +1,6 @@
 package dev.v1zir.visuals.module.impl.hud;
 
-import dev.v1zir.visuals.gui.custom.CustomUi;
+import dev.v1zir.visuals.gui.hud.bk.BkMotion;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
@@ -16,9 +16,10 @@ import net.minecraft.item.ItemStack;
 import java.util.Arrays;
 
 /**
- * The 27 main inventory slots in a compact grid. A slot whose stack changes flashes in the accent
- * colour. Every pass (wells, flashes, items, counts) is drawn in one go, so the GUI renderer can
- * batch each pass into a single layer.
+ * The 27 main inventory slots in a compact grid, in bkclient's design: its panel with the plain header, the slots as
+ * soft dark squares, the counts in white, and the panel popping in and out as the other elements do. A slot whose
+ * stack changes flashes in the accent colour. Every pass (cells, flashes, items, counts) is drawn in one go, so the
+ * GUI renderer can batch each pass into a single layer.
  */
 public final class InventoryModule extends HudModule {
 	private static final int SLOTS = 27;
@@ -37,6 +38,7 @@ public final class InventoryModule extends HudModule {
 	private final float[] countWidth = new float[SLOTS];
 	private SdfFont countFont;
 	private boolean primed;
+	private final BkMotion motion = new BkMotion();
 
 	public InventoryModule() {
 		super("Inventory", "Your inventory at a glance", 0.995f, 0.66f);
@@ -58,8 +60,10 @@ public final class InventoryModule extends HudModule {
 
 	@Override
 	public boolean hasContent() {
-		for (Item item : items) if (item != null) return true;
-		return false;
+		boolean any = editing();
+		for (Item item : items) any |= item != null;
+		motion.update(any);
+		return motion.visible();
 	}
 
 	@Override
@@ -85,11 +89,12 @@ public final class InventoryModule extends HudModule {
 
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
-		if (mc.player == null) return;
+		if (mc.player == null || !motion.push(ctx, x, y, W, H, 1f)) return;
 		float top = headerPanel(ctx, x, y, W, H, Icons.BOX, "Inventory");
 		float left = x + PAD;
 
-		for (int i = 0; i < SLOTS; i++) CustomUi.well(ctx, cellX(left, i), cellY(top, i), CELL, CELL, 4f);
+		int cell = ColorUtil.withAlpha(0x0C0C0C, 110);
+		for (int i = 0; i < SLOTS; i++) Render2D.round(ctx, cellX(left, i), cellY(top, i), CELL, CELL, 4f, cell);
 		int accent = Theme.accent();
 		for (int i = 0; i < SLOTS; i++) {
 			float f = flash[i].get();
@@ -108,17 +113,18 @@ public final class InventoryModule extends HudModule {
 			Render2D.round(ctx, bx, by, 13f, 1.5f, 0.75f, 0xB0000000);
 			Render2D.round(ctx, bx, by, stack.getItemBarStep(), 1.5f, 0.75f, ColorUtil.rgb(stack.getItemBarColor()));
 		}
-		SdfFont bold = Fonts.semibold();
-		if (bold != countFont) {
-			countFont = bold;
+		SdfFont font = Fonts.medium();
+		if (font != countFont) {
+			countFont = font;
 			Arrays.fill(countWidth, -1f);
 		}
 		for (int i = 0; i < SLOTS; i++) {
 			String text = countText[i];
 			if (text == null) continue;
-			if (countWidth[i] < 0f) countWidth[i] = bold.width(text, 6.5f);
-			Render2D.textMiddle(ctx, bold, text, cellX(left, i) + CELL - 1.5f - countWidth[i], cellY(top, i) + CELL - 4.5f, 6.5f, COUNT);
+			if (countWidth[i] < 0f) countWidth[i] = font.width(text, 6.5f);
+			Render2D.textMiddle(ctx, font, text, cellX(left, i) + CELL - 1.5f - countWidth[i], cellY(top, i) + CELL - 4.5f, 6.5f, COUNT);
 		}
+		motion.pop(ctx);
 	}
 
 	private static float cellX(float left, int slot) {

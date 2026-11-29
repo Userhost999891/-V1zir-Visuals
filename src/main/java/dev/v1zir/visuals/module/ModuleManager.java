@@ -28,6 +28,7 @@ import dev.v1zir.visuals.module.impl.effects.TotemAnimationModule;
 import dev.v1zir.visuals.module.impl.effects.TrailsModule;
 import dev.v1zir.visuals.module.impl.hud.ArmorModule;
 import dev.v1zir.visuals.module.impl.hud.ArrayListModule;
+import dev.v1zir.visuals.module.impl.hud.ChatModule;
 import dev.v1zir.visuals.module.impl.hud.ClockModule;
 import dev.v1zir.visuals.module.impl.hud.CompassModule;
 import dev.v1zir.visuals.module.impl.hud.CooldownsModule;
@@ -194,6 +195,7 @@ public final class ModuleManager {
 		register(new WorldInfoModule());
 		register(new PlayerInfoModule());
 		register(new RadarModule());
+		register(new ChatModule());
 		register(new ItemCounterModule());
 		register(new NotificationsModule());
 		register(new SpotifyModule());

@@ -3,6 +3,7 @@ package dev.v1zir.visuals.gui.hud;
 import dev.v1zir.visuals.render.winter.WinterGui;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.hud.bk.BkChat;
 import dev.v1zir.visuals.gui.messages.MessageBanners;
 import dev.v1zir.visuals.gui.custom.CustomHotbar;
 import dev.v1zir.visuals.gui.custom.CustomUi;
@@ -59,10 +60,22 @@ public final class HudRenderer {
 			KillEffectsModule kills = ModuleManager.get(KillEffectsModule.class);
 			if (kills != null && kills.isEnabled()) kills.renderFlash(ctx);
 		});
-		// With the chat open, HUD elements can be clicked (the Spotify buttons).
+		// The chat as bubbles (the Chat module) in place of the game's own.
+		HudElementRegistry.replaceElement(VanillaHudElements.CHAT, vanilla -> (ctx, tickCounter) -> {
+			if (BkChat.on()) BkChat.render(ctx, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
+			else vanilla.render(ctx, tickCounter);
+		});
+		// With the chat open, HUD elements can be clicked (the Spotify buttons), and the bubbles' links and Send.
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-			if (screen instanceof ChatScreen) {
-				ScreenMouseEvents.allowMouseClick(screen).register((s, click) -> !click(click.x(), click.y(), click.button()));
+			if (screen instanceof ChatScreen chat) {
+				ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
+					!(BkChat.on() && BkChat.click(chat, click.x(), click.y(), click.button())) && !click(click.x(), click.y(), click.button()));
+				ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
+					!(BkChat.on() && BkChat.scroll(mouseX, mouseY, vertical)));
+				if (BkChat.on()) BkChat.layoutField(chat);
+				ScreenEvents.beforeRender(screen).register((s, ctx, mouseX, mouseY, delta) -> {
+					if (BkChat.on()) BkChat.renderInput(ctx, chat);
+				});
 			}
 			// The island shows the click GUI opening and closing, drawn over it while it is open. Screen events
 			// are renewed on every init (a resize too), so only the first init of a screen counts as opening.

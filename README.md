@@ -120,6 +120,12 @@ font i ikony są nasze. Pozostałe elementy HUD (Watermark, Coordinates, Compass
 Performance, Inventory, Item Counter, Custom Indicators, Target HUD) mają te same panele; widżety Spotify
 zostają w swoim wyglądzie. Miękką poświatę koloru motywu wyłącza Settings → Theme → HUD accent glow.
 
+**Chat** (domyślnie włączony) – czat jak w bkclient: każda wiadomość to zaokrąglony dymek, twoje po prawej
+w kolorze motywu, cudze po lewej w ciemnym szkle (z kolorami z wiadomości), wjeżdżają ze swojej strony
+z lekkim odbiciem i bledną u góry; przy otwartym czacie wszystkie, płynnie przewijane, a pole wpisywania
+to szklana pigułka z przyciskiem wysyłania. Linki i komendy klika się na dymku. Zamknięty czat pokazuje
+tylko ostatnie 10 sekund, jak zwykły. Szerokość, wysokość i wielkość tekstu ustawia się w module.
+
 **Browser** – mała przeglądarka Chromium na HUD z podglądem strony na żywo i skrótami do wyszukiwarki,
 YouTube i Discorda; jej rozmiar idzie za oknem gry (Width – procent szerokości ekranu, strona w 16:9),
 a strona ma w niej układ jak na komputerze, pomniejszony do okna (Page width, domyślnie 1280 px). Przy otwartym czacie kliknięcie w okno powiększa je na cały ekran, gdzie się w nim
