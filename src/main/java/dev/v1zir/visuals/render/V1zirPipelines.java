@@ -211,6 +211,20 @@ public final class V1zirPipelines {
 		.build();
 
 	/** The blurred bloom added onto the frame. */
+	/** Kill Effects' Frag scan: a shell of light over the world on screen, from the depth buffer, added onto the frame (render/FragScan). */
+	public static final RenderPipeline FRAG_SCAN = RenderPipeline.builder()
+		.withLocation(V1zir.id("pipeline/frag_scan"))
+		.withVertexShader(V1zir.id("core/fullscreen"))
+		.withFragmentShader(V1zir.id("core/frag_scan"))
+		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.TRIANGLES)
+		.withSampler("Sampler0")
+		.withUniform("FragParams", UniformType.UNIFORM_BUFFER)
+		.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+		.withDepthWrite(false)
+		.withBlend(ADDITIVE)
+		.withCull(false)
+		.build();
+
 	public static final RenderPipeline BLOOM_COMPOSITE = RenderPipeline.builder()
 		.withLocation(V1zir.id("pipeline/bloom_composite"))
 		.withVertexShader(V1zir.id("core/fullscreen"))
@@ -562,6 +576,7 @@ public final class V1zirPipelines {
 		RenderPipelines.register(MOTION_BLUR);
 		RenderPipelines.register(BLOOM_BRIGHT);
 		RenderPipelines.register(BLOOM_COMPOSITE);
+		RenderPipelines.register(FRAG_SCAN);
 		RenderPipelines.register(REFLECT_TRACE);
 		RenderPipelines.register(REFLECT_COMPOSITE);
 		RenderPipelines.register(SNOW_COVER);

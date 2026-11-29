@@ -48,6 +48,7 @@ public final class FrameUniforms {
 		ColorGrade.flip();
 		MotionBlur.flip();
 		Bloom.flip();
+		FragScan.flip();
 		PostFx.flip();
 		HandFx.flip();
 		Reflections.flip();

@@ -9,6 +9,7 @@ import dev.v1zir.visuals.module.setting.ColorSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.module.setting.NumberSetting;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.FragScan;
 import dev.v1zir.visuals.render.world.DeathMotes;
 import dev.v1zir.visuals.render.world.DeathPieces;
 import dev.v1zir.visuals.render.world.Draw3D;
@@ -72,8 +73,16 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	private static final int SCATTER = 7;
 	private static final int GRAVITY = 8;
 	private static final int DISMEMBER = 9;
+	/** bkclient's own Lightning: a jagged column of light up to the sky. */
+	private static final int BK_LIGHTNING = 10;
+	/** bkclient's Frag: a scan wave over the world, a burst of sparks and a vignette. */
+	private static final int FRAG = 11;
+	private static final int FRAG_SPARKS = 22;
+	/** Floats per Frag spark: position, motion (a tick's), lifetime (s), brightness, size. */
+	private static final int FRAG_SPARK = 9;
+	private static final int COLUMN = 200;
 	/** Lifetime of each mode in seconds at Duration 1. */
-	private static final float[] LIFE = {2.8f, 1.9f, 3.2f, 3.0f, 0.6f, 2.8f, 4.2f, 3.1f, 3.2f, 4.0f};
+	private static final float[] LIFE = {2.8f, 1.9f, 3.2f, 3.0f, 0.6f, 2.8f, 4.2f, 3.1f, 3.2f, 4.0f, 1.0f, 5.2f};
 	/** The most cells a ghost is cut into: a whole player skin, every pixel of both layers. */
 	private static final int GHOST_CELLS = 3600;
 	/** Cells of the body the light pillar takes up: fewer, as they only rise and go out. */
@@ -121,8 +130,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	/** How long after a death the game may still take its body away (its puff of smoke), in nanoseconds. */
 	private static final long CLAIM = 8_000_000_000L;
 
-	public final ModeSetting mode = add(new ModeSetting("Mode", "Ghost", "Light Pillar", "Lightning", "Shatter", "Soul", "Blood Burst", "Firework", "Ghost",
-		"Scatter", "Gravity", "Dismember"));
+	public final ModeSetting mode = add(new ModeSetting("Mode", "Frag", "Light Pillar", "Forked Lightning", "Shatter", "Soul", "Blood Burst", "Firework",
+		"Ghost", "Scatter", "Gravity", "Dismember", "Lightning", "Frag"));
 	public final ModeSetting trigger = add(new ModeSetting("Trigger", "Your kills", "Your kills", "All deaths"));
 	public final ModeSetting victims = add(new ModeSetting("Victims", "Everything", "Everything", "Players only"));
 	/** Ghost: how high the body is lifted, and how much of its skin's own colours it keeps (the rest is the effect's colour). */
@@ -137,6 +146,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	public final BoolSetting sound = add(new BoolSetting("Sound", false));
 
 	private final List<Kill> kills = new ArrayList<>();
+	/** Frag's sounds waiting for their moment. */
+	private final List<Queued> queued = new ArrayList<>();
 	private final List<Puff> puffs = new ArrayList<>();
 	/** Bodies whose death played an effect, and when (System.nanoTime): the game's puff of smoke for them is replaced. */
 	private final Map<Entity, Long> claimed = new WeakHashMap<>();
@@ -168,6 +179,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	@Override
 	protected void onDisable() {
 		kills.clear();
+		queued.clear();
+		FragScan.clear();
 		puffs.clear();
 		claimed.clear();
 		blood.clear();
@@ -229,10 +242,16 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 		if (Double.isNaN(ground)) ground = entity.getY();
 		Kill kill = new Kill(type, entity, entity.getX(), entity.getY(), entity.getZ(), ground, entity.getWidth(), h, s,
 			LIFE[type] * duration.f(), random.nextFloat() * 100f, System.nanoTime());
-		if (type != BLOOD) kill.sparks = impactSparks(random, s);
+		if (type != BLOOD && type != FRAG && type != BK_LIGHTNING) kill.sparks = impactSparks(random, s);
 		switch (type) {
 			case PILLAR, GHOST -> kill.data = motes(random, s);
 			case LIGHTNING -> kill.data = bolt(random, s);
+			case BK_LIGHTNING -> kill.data = column(random, entity.getX(), entity.getY(), entity.getZ());
+			case FRAG -> {
+				FragScan.ping(entity.getEyePos(), 1f / Math.max(0.25f, duration.f()), themeColor.on() ? Theme.accent() : color.argb());
+				kill.data = fragSparks(random, entity.getEyePos());
+				if (sound.on()) fragSounds(entity.getX(), entity.getY(), entity.getZ());
+			}
 			case FIREWORK -> {
 				kill.data = fireworkSparks(random);
 				int base = themeColor.on() ? Theme.accent() : color.argb();
@@ -251,8 +270,9 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 		kills.add(kill);
 		claim(entity, kill.born);
 		effectFlash(kill, type);
-		if (sound.on() && mc.world != null) {
-			mc.world.playSoundClient(entity.getX(), entity.getY(), entity.getZ(), sound(type), type == LIGHTNING ? SoundCategory.WEATHER : SoundCategory.PLAYERS,
+		if (sound.on() && mc.world != null && type != FRAG) {
+			mc.world.playSoundClient(entity.getX(), entity.getY(), entity.getZ(), sound(type),
+				type == LIGHTNING || type == BK_LIGHTNING ? SoundCategory.WEATHER : SoundCategory.PLAYERS,
 				0.85f, 0.9f + random.nextFloat() * 0.2f, false);
 		}
 	}
@@ -268,7 +288,7 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 	private static SoundEvent sound(int type) {
 		return switch (type) {
 			case PILLAR -> SoundEvents.BLOCK_BEACON_ACTIVATE;
-			case LIGHTNING -> SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT;
+			case LIGHTNING, BK_LIGHTNING -> SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT;
 			case SHATTER -> SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK;
 			case SOUL, GHOST -> SoundEvents.BLOCK_AMETHYST_BLOCK_RESONATE;
 			case SCATTER, GRAVITY -> SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK;
@@ -280,7 +300,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 
 	/** A soft flash at the screen edges in the effect's colour, weaker the farther away the death was. */
 	private void effectFlash(Kill kill, int type) {
-		if (!flash.on() || mc.gameRenderer == null) return;
+		// Frag has its own vignette (renderFlash).
+		if (!flash.on() || mc.gameRenderer == null || type == FRAG) return;
 		Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
 		double dx = kill.x - cam.x, dy = kill.y - cam.y, dz = kill.z - cam.z;
 		float near = 1f - Anim.clamp01((float) Math.sqrt(dx * dx + dy * dy + dz * dz) / 32f);
@@ -294,6 +315,7 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 
 	/** Drawn with the screen overlays, below the rest of the HUD (HudRenderer). */
 	public void renderFlash(DrawContext ctx) {
+		fragVignette(ctx);
 		float amount = flashAmount.get();
 		if (amount < 0.004f) return;
 		float w = ctx.getScaledWindowWidth();
@@ -315,6 +337,7 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 		float dt = Math.min((now - lastFrame) / 1.0e9f, 0.05f);
 		lastFrame = now;
 		blood.render(dt, bloodColor.argb(), 6f * duration.f());
+		playQueued();
 		renderPuffs(now);
 		if (kills.isEmpty()) return;
 		int a1 = themeColor.on() ? Theme.accent() : color.argb();
@@ -330,6 +353,8 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 			switch (kill.type) {
 				case PILLAR -> pillar(kill, age, tickDelta, a1, a2);
 				case LIGHTNING -> lightning(kill, age, a1, a2);
+				case BK_LIGHTNING -> bkLightning(kill, age, a1);
+				case FRAG -> fragSparks(kill, age, dt, a1);
 				case SHATTER -> {
 					shatter(kill, age, dt, tickDelta, a1, a2);
 					impact(kill, age, middle, 1f, a1, a2);
@@ -1231,6 +1256,158 @@ public final class KillEffectsModule extends Module implements WorldEffect {
 			glow.orb(x, y, z, m[o + 4] * 2.2f, ColorUtil.fade(i % 3 == 0 ? a2 : a1, 0.5f * alpha));
 			glow.orb(x, y, z, m[o + 4] * 0.65f, ColorUtil.fade(light, 0.9f * alpha));
 		}
+	}
+
+	// ------------------------------------------------------------------ lightning and frag (bkclient's)
+
+	/** bkclient's Lightning: 200 points walking up from the body to 50 blocks over it, jittering sideways. */
+	private static float[] column(ThreadLocalRandom random, double x, double y, double z) {
+		float[] d = new float[COLUMN * 3];
+		double px = x, py = y, pz = z;
+		for (int i = 0; i < COLUMN; i++) {
+			px += random.nextFloat() * 0.8f - 0.4f;
+			py += 0.25;
+			pz += random.nextFloat() * 0.8f - 0.4f;
+			d[i * 3] = (float) (px - x);
+			d[i * 3 + 1] = (float) (py - y);
+			d[i * 3 + 2] = (float) (pz - z);
+		}
+		return d;
+	}
+
+	/** Each point a large soft light, larger higher up; the column bounces in over half a second and out again. */
+	private void bkLightning(Kill k, float age, int a1) {
+		float t = age / Math.max(0.05f, k.life);
+		float a = t < 0.5f ? bounceIn(t * 2f) : 1f - bounceIn((t - 0.5f) * 2f);
+		if (a <= 0.004f) return;
+		WorldEffectRenderer.Mesh glow = WorldEffectRenderer.glow();
+		int color = ColorUtil.fade(a1, 0.4f * a);
+		float[] d = k.data;
+		for (int i = 0; i < COLUMN; i++) {
+			float dy = d[i * 3 + 1];
+			float size = 2f + 5f * dy / 50f;
+			glow.orb(k.x + d[i * 3], k.y + dy, k.z + d[i * 3 + 2], size * 0.5f * k.size, color);
+		}
+	}
+
+	private static float bounceOut(float x) {
+		float n = 7.5625f, d = 2.75f;
+		if (x < 1f / d) return n * x * x;
+		if (x < 2f / d) return n * (x -= 1.5f / d) * x + 0.75f;
+		if (x < 2.5f / d) return n * (x -= 2.25f / d) * x + 0.9375f;
+		return n * (x -= 2.625f / d) * x + 0.984375f;
+	}
+
+	private static float bounceIn(float x) {
+		return 1f - bounceOut(1f - Anim.clamp01(x));
+	}
+
+	/** bkclient's Frag sparks: 22 thrown out from the eyes, mostly sideways, falling a little, for half a second to 0.9 s. */
+	private static float[] fragSparks(ThreadLocalRandom random, Vec3d at) {
+		float[] d = new float[FRAG_SPARKS * FRAG_SPARK];
+		// Motion per tick for the shortest life (480 ms, 9.6 ticks) to fly at most 1.9 blocks.
+		float xz = 1.9f / 9.6f * 1.12f;
+		float up = 1.9f / 9.6f * 0.31f;
+		for (int i = 0; i < FRAG_SPARKS; i++) {
+			int o = i * FRAG_SPARK;
+			d[o] = (float) at.x;
+			d[o + 1] = (float) at.y;
+			d[o + 2] = (float) at.z;
+			d[o + 3] = (random.nextFloat() * 2f - 1f) * xz;
+			d[o + 4] = -up / 4f + random.nextFloat() * (up * 1.25f);
+			d[o + 5] = (random.nextFloat() * 2f - 1f) * xz;
+			d[o + 6] = 0.48f + random.nextFloat() * 0.42f;
+			d[o + 7] = expoInOut(random.nextFloat());
+			d[o + 8] = 0.035f + random.nextFloat() * 0.045f;
+		}
+		return d;
+	}
+
+	private static float expoInOut(float t) {
+		if (t <= 0f) return 0f;
+		if (t >= 1f) return 1f;
+		return t < 0.5f ? (float) Math.pow(2.0, 20.0 * t - 10.0) / 2f : (2f - (float) Math.pow(2.0, -20.0 * t + 10.0)) / 2f;
+	}
+
+	/** The sparks fly on (bkclient's per tick damping and gravity, scaled to the frame), each a small light in a glow. */
+	private void fragSparks(Kill k, float age, float dt, int a1) {
+		float[] d = k.data;
+		float ticks = dt * 20f;
+		WorldEffectRenderer.Mesh glow = WorldEffectRenderer.glow();
+		for (int i = 0; i < FRAG_SPARKS; i++) {
+			int o = i * FRAG_SPARK;
+			float life = d[o + 6];
+			if (age >= life) continue;
+			d[o] += d[o + 3] * ticks;
+			d[o + 1] += d[o + 4] * ticks;
+			d[o + 2] += d[o + 5] * ticks;
+			float keep = (float) Math.pow(0.99, ticks);
+			d[o + 3] *= keep;
+			d[o + 5] *= keep;
+			d[o + 4] = (d[o + 4] - 0.012f * ticks) * (float) Math.pow(0.994, ticks);
+			float alpha = 1f - age / life;
+			float shade = 0.35f + d[o + 7] * 0.65f;
+			int tint = ColorUtil.argb(255, Math.round(ColorUtil.red(a1) * shade), Math.round(ColorUtil.green(a1) * shade), Math.round(ColorUtil.blue(a1) * shade));
+			float size = d[o + 8] * k.size;
+			glow.orb(d[o], d[o + 1], d[o + 2], size * 1.5f, ColorUtil.fade(tint, alpha * 0.38f));
+			glow.orb(d[o], d[o + 1], d[o + 2], size * 0.33f, ColorUtil.fade(tint, alpha * 0.9f));
+		}
+	}
+
+	/** bkclient's Frag sounds, one after another 150 ms apart: a pulse, a knock, sparks and an echo (the game's own sounds). */
+	private void fragSounds(double x, double y, double z) {
+		long now = System.nanoTime();
+		long step = (long) (150_000_000L * duration.f());
+		queued.add(new Queued(now, SoundEvents.BLOCK_BEACON_POWER_SELECT, 1f, 1.4f, x, y, z));
+		queued.add(new Queued(now + step, SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.8f, x, y, z));
+		queued.add(new Queued(now + step * 2, SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 0.2f, 1.2f, x, y, z));
+		queued.add(new Queued(now + step * 3, SoundEvents.BLOCK_AMETHYST_BLOCK_RESONATE, 0.6f, 0.8f, x, y, z));
+	}
+
+	private void playQueued() {
+		if (queued.isEmpty() || mc.world == null) return;
+		long now = System.nanoTime();
+		for (int i = queued.size() - 1; i >= 0; i--) {
+			Queued q = queued.get(i);
+			if (now < q.at) continue;
+			queued.remove(i);
+			mc.world.playSoundClient(q.x, q.y, q.z, q.sound, SoundCategory.PLAYERS, q.volume, q.pitch, false);
+		}
+	}
+
+	private record Queued(long at, SoundEvent sound, float volume, float pitch, double x, double y, double z) {
+	}
+
+	/**
+	 * bkclient's Frag vignette, over the whole screen: it comes in from outside the screen and goes back out, in the
+	 * effect's colour paling to white, for the newest Frag kill.
+	 */
+	private void fragVignette(DrawContext ctx) {
+		Kill frag = null;
+		for (int i = 0; i < kills.size(); i++) if (kills.get(i).type == FRAG) frag = kills.get(i);
+		if (frag == null || !flash.on()) return;
+		float seconds = (System.nanoTime() - frag.born) / 1.0e9f;
+		float total = frag.life;
+		float progress = Anim.clamp01(seconds / total);
+		float attack = 0.38f * duration.f();
+		float release = 1.1f * duration.f();
+		float envelope = seconds < attack ? (float) Math.sin(seconds / attack * Math.PI / 2.0)
+			: seconds > total - release ? 1f - smooth((seconds - (total - release)) / release) : 1f;
+		if (envelope <= 0.004f) return;
+		float t = 1f - progress;
+		float anim = 1f - t * t * t * t * t;
+		float scale = Math.min((anim > 0.5f ? 1f - anim : anim) * 4.25f, 1f);
+		int base = themeColor.on() ? Theme.accent() : color.argb();
+		int r = ColorUtil.red(base), g = ColorUtil.green(base), b = ColorUtil.blue(base);
+		int light = ColorUtil.argb(255, Math.round(r + (255 - r) * 0.22f), Math.round(g + (255 - g) * 0.22f), Math.round(b + (255 - b) * 0.22f));
+		int tint = ColorUtil.withAlpha(ColorUtil.lerp(light, 0xFFFFFFFF, progress), Math.round(80f * envelope * 2.2f));
+		float w = ctx.getScaledWindowWidth();
+		float h = ctx.getScaledWindowHeight();
+		float reach = Math.min(w, h) * (0.08f + 0.3f * scale);
+		Render2D.shadow(ctx, -reach, -reach, reach, h + reach * 2f, 0f, reach, tint);
+		Render2D.shadow(ctx, w, -reach, reach, h + reach * 2f, 0f, reach, tint);
+		Render2D.shadow(ctx, 0f, -reach, w, reach, 0f, reach, tint);
+		Render2D.shadow(ctx, 0f, h, w, reach, 0f, reach, tint);
 	}
 
 	// ------------------------------------------------------------------ scatter, gravity, dismember (bkclient's)

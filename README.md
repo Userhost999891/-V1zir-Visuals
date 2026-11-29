@@ -67,7 +67,9 @@ sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty
 sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z paskiem zdrowia),
 Target ESP (tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring,
 Cubes i Gravity), Hit Particles, **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
-Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (słup światła z nieba, rozgałęziony piorun,
+Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (domyślnie Frag z bkclient – fala skanu przechodząca
+po terenie aż po horyzont, wybuch iskier i winieta – oraz ich Lightning, świetlna kolumna aż do nieba; dalej słup
+światła z nieba, rozgałęziony piorun,
 rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk, Scatter – ciało rozsypuje się w świecące drobinki,
 Gravity – drobinki podskakują i spadają, odbijając się od bloków, Dismember – głowa, tułów, ręce i nogi
 odpadają i koziołkują po ziemi; dla twoich zabójstw albo każdej śmierci w pobliżu), Pop Chams (duch gracza

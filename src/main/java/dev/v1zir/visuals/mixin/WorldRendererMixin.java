@@ -6,6 +6,7 @@ import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.world.BlockHighlightModule;
 import dev.v1zir.visuals.module.impl.world.BreakEffectsModule;
 import dev.v1zir.visuals.optimize.GpuTimer;
+import dev.v1zir.visuals.render.FragScan;
 import dev.v1zir.visuals.render.Reflections;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
 import dev.v1zir.visuals.render.sky.SkyRenderer;
@@ -63,6 +64,7 @@ public abstract class WorldRendererMixin {
 		GpuTimer.begin(GpuTimer.REFLECTIONS);
 		Reflections.render(tickDelta);
 		GpuTimer.end(GpuTimer.REFLECTIONS);
+		FragScan.render();
 		GpuTimer.begin(GpuTimer.WORLD);
 		WorldEffectRenderer.render(tickDelta);
 		GpuTimer.end(GpuTimer.WORLD);

@@ -1612,7 +1612,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			kills.setEnabled(true, false);
 			return on;
 		});
-		for (String mode : List.of("Light Pillar", "Lightning", "Shatter", "Firework")) {
+		for (String mode : List.of("Light Pillar", "Forked Lightning", "Lightning", "Shatter", "Firework", "Frag")) {
 			context.runOnClient(client -> ModuleManager.get(KillEffectsModule.class).mode.set(mode));
 			singleplayer.getServer().runCommand("execute as @a at @s rotated ~ 0 run summon minecraft:husk ^ ^ ^5 "
 				+ "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"v1zir_kill\"],DeathLootTable:\"minecraft:empty\"}");
