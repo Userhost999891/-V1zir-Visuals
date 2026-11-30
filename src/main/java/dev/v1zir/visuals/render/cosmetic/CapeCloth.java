@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.render.cosmetic;
 
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
@@ -11,8 +12,10 @@ import org.joml.Vector3f;
  * The points live in the wearer's body space (the cape mesh's space: pixels, x to the wearer's right, y up, z back,
  * the neck at the origin). Between frames they are carried over by how the body moved and turned in the world, so
  * they keep their place there: the cloth trails behind a run, swings out when the wearer turns, lifts in a fall and
- * settles when they stop. Air drag acts against the cloth's motion through the world, which is what lifts it when
- * running; gravity and the wind are turned into body space each frame. Written for V1zir.
+ * settles when they stop. The body's move over a frame is shared out over the frame's steps, so the cloth moves the
+ * same however fast the game draws. Air drag acts against the cloth's motion through the world and grows with its
+ * speed (as air's does), which is what lifts it when running; its swinging against the body dies away over a moment,
+ * as a heavy cloth's does; gravity and the wind are turned into body space each frame. Written for V1zir.
  */
 public final class CapeCloth {
 	static final int COLS = 11;
@@ -24,13 +27,20 @@ public final class CapeCloth {
 	static final float PX_PER_BLOCK = 16f / 0.9375f;
 
 	private static final float GRAVITY = 150f;
-	/** Air drag per second, against the cloth's speed through the world. */
-	private static final float DRAG = 1.5f;
+	/**
+	 * Air drag against the cloth's speed through the world: per second, plus per second for every pixel a second it
+	 * moves (so a walk lifts it a little, a sprint more, a fall or a dive most).
+	 */
+	private static final float DRAG = 0.4f;
+	private static final float DRAG_PER_SPEED = 0.009f;
+	/** How fast its swinging against the body dies away, per second. */
+	private static final float SETTLE = 2.6f;
 	private static final float STEP = 1f / 120f;
-	private static final int MAX_STEPS = 5;
+	/** Steps a frame at most; a slower frame takes longer steps rather than losing time. */
+	private static final int MAX_STEPS = 12;
 	private static final int ITERATIONS = 8;
-	/** How far above the shoulders' level the cloth may lift, per row down it (a little past level at most). */
-	private static final float LIFT_LIMIT = 0.18f;
+	/** How far above the shoulders' level the cloth may lift, per row down it (not quite level at the hem). */
+	private static final float LIFT_LIMIT = 0.12f;
 
 	// Current and previous positions, body space.
 	final float[] pos = new float[COUNT * 3];
@@ -53,6 +63,11 @@ public final class CapeCloth {
 
 	private final Matrix4f lastToWorld = new Matrix4f();
 	private final Matrix4f carry = new Matrix4f();
+	/** One step's share of the frame's carry. */
+	private final Matrix4f stepCarry = new Matrix4f();
+	private final Quaternionf turn = new Quaternionf();
+	private final Quaternionf stepTurn = new Quaternionf();
+	private final Vector3f shift = new Vector3f();
 	private final Matrix4f toBody = new Matrix4f();
 	private final Vector3f v = new Vector3f();
 	private final Vector3f gravity = new Vector3f();
@@ -88,7 +103,7 @@ public final class CapeCloth {
 				int i = r * COLS + c;
 				if (r + 1 < ROWS) k = link(k, i, i + COLS, 1f);
 				if (c + 1 < COLS) k = link(k, i, i + 1, 1f);
-				if (r + 2 < ROWS) k = link(k, i, i + 2 * COLS, 0.75f);
+				if (r + 2 < ROWS) k = link(k, i, i + 2 * COLS, 0.9f);
 				if (c + 2 < COLS) k = link(k, i, i + 2, 0.9f);
 				if (c == 0) k = link(k, i, i + COLS - 1, 1f);
 				if (r + 1 < ROWS && c + 1 < COLS) {
@@ -154,17 +169,6 @@ public final class CapeCloth {
 			lastToWorld.set(toWorld);
 			return;
 		}
-		for (int i = 0; i < COUNT; i++) {
-			int o = i * 3;
-			carry.transformPosition(v.set(pos[o], pos[o + 1], pos[o + 2]));
-			pos[o] = v.x;
-			pos[o + 1] = v.y;
-			pos[o + 2] = v.z;
-			carry.transformPosition(v.set(prev[o], prev[o + 1], prev[o + 2]));
-			prev[o] = v.x;
-			prev[o + 1] = v.y;
-			prev[o + 2] = v.z;
-		}
 		lastToWorld.set(toWorld);
 		// Gravity and a light, slowly changing wind, from the world into body space.
 		time += dt;
@@ -173,8 +177,32 @@ public final class CapeCloth {
 		toBody.transformDirection(wind.set((float) Math.sin(time * 0.9f) * 9f + (float) Math.sin(time * 2.3f) * 4f, 0f,
 			(float) Math.cos(time * 0.7f) * 7f + 3f).mul(gust));
 		int steps = Math.max(1, Math.min(MAX_STEPS, (int) Math.ceil(dt / STEP)));
-		float h = Math.min(dt, MAX_STEPS * STEP) / steps;
-		for (int s = 0; s < steps; s++) step(h);
+		float h = dt / steps;
+		// The frame's carry (a turn and a move of the body) shared out evenly over its steps: each takes its part of the
+		// turn and of the move, so the cloth feels the body move as it does, not all at once.
+		carry.getNormalizedRotation(turn);
+		carry.getTranslation(shift);
+		stepTurn.identity().slerp(turn, 1f / steps);
+		stepCarry.translationRotate(shift.x / steps, shift.y / steps, shift.z / steps, stepTurn);
+		for (int s = 0; s < steps; s++) {
+			carryPoints(stepCarry);
+			step(h, stepCarry);
+		}
+	}
+
+	/** Moves every point (and where it was) by a carry: they keep their place in the world as the body moves. */
+	private void carryPoints(Matrix4f by) {
+		for (int i = 0; i < COUNT; i++) {
+			int o = i * 3;
+			by.transformPosition(v.set(pos[o], pos[o + 1], pos[o + 2]));
+			pos[o] = v.x;
+			pos[o + 1] = v.y;
+			pos[o + 2] = v.z;
+			by.transformPosition(v.set(prev[o], prev[o + 1], prev[o + 2]));
+			prev[o] = v.x;
+			prev[o + 1] = v.y;
+			prev[o + 2] = v.z;
+		}
 	}
 
 	/** Whether the body turned more than about 100 degrees between frames (another view of the wearer): start over. */
@@ -184,19 +212,29 @@ public final class CapeCloth {
 		return trace < 1f + 2f * (float) Math.cos(Math.toRadians(100.0));
 	}
 
-	private void step(float h) {
+	/** One step of h seconds; by is this step's carry of the body (for the swinging against the body). */
+	private void step(float h, Matrix4f by) {
 		if (h <= 0f) return;
 		// Verlet with the time corrected for a changing step, damped by air drag against the motion through the world.
 		float ratio = h / lastStep;
-		float keep = (float) Math.exp(-DRAG * h);
+		float settle = 1f - (float) Math.exp(-SETTLE * h);
 		float ax = gravity.x + wind.x, ay = gravity.y + wind.y, az = gravity.z + wind.z;
 		float hh = h * (h + lastStep) * 0.5f;
 		for (int i = COLS; i < COUNT; i++) {
 			int o = i * 3;
 			float px = pos[o], py = pos[o + 1], pz = pos[o + 2];
-			pos[o] = px + (px - prev[o]) * ratio * keep + ax * hh;
-			pos[o + 1] = py + (py - prev[o + 1]) * ratio * keep + ay * hh;
-			pos[o + 2] = pz + (pz - prev[o + 2]) * ratio * keep + az * hh;
+			// Its swinging against the body dies away: where it was moves towards where it would have been had it
+			// been carried along with the body (its motion relative to the body shrinks; moving with the body does not).
+			by.transformPosition(v.set(px, py, pz));
+			prev[o] += (v.x - prev[o]) * settle;
+			prev[o + 1] += (v.y - prev[o + 1]) * settle;
+			prev[o + 2] += (v.z - prev[o + 2]) * settle;
+			float vx = px - prev[o], vy = py - prev[o + 1], vz = pz - prev[o + 2];
+			float speed = (float) Math.sqrt(vx * vx + vy * vy + vz * vz) / lastStep;
+			float keep = (float) Math.exp(-(DRAG + DRAG_PER_SPEED * speed) * h);
+			pos[o] = px + vx * ratio * keep + ax * hh;
+			pos[o + 1] = py + vy * ratio * keep + ay * hh;
+			pos[o + 2] = pz + vz * ratio * keep + az * hh;
 			prev[o] = px;
 			prev[o + 1] = py;
 			prev[o + 2] = pz;
