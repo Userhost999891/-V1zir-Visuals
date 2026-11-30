@@ -8,13 +8,17 @@ import dev.v1zir.visuals.module.impl.world.BreakEffectsModule;
 import dev.v1zir.visuals.optimize.GpuTimer;
 import dev.v1zir.visuals.render.FragScan;
 import dev.v1zir.visuals.render.Reflections;
+import dev.v1zir.visuals.render.SurfaceMap;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
 import dev.v1zir.visuals.render.sky.SkyRenderer;
 import dev.v1zir.visuals.render.world.SnowBuriedModel;
 import dev.v1zir.visuals.render.world.WorldEffectRenderer;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.render.state.WorldRenderState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.BlockView;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -91,6 +95,12 @@ public abstract class WorldRendererMixin {
 	@Inject(method = "drawBlockOutline", at = @At("HEAD"), cancellable = true)
 	private void v1zir$blockOutline(CallbackInfo ci) {
 		if (SnowBuriedModel.targetBuried() || BlockHighlightModule.replacesOutline()) ci.cancel();
+	}
+
+	/** Winter's snow and the reflections know of a block changing at once (SurfaceMap), not a moment later. */
+	@Inject(method = "updateBlock", at = @At("TAIL"))
+	private void v1zir$blockChanged(BlockView world, BlockPos pos, BlockState oldState, BlockState newState, int flags, CallbackInfo ci) {
+		SurfaceMap.blockChanged(pos, newState);
 	}
 
 	@Inject(method = "renderBlockDamage", at = @At("HEAD"), cancellable = true)

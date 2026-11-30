@@ -504,6 +504,37 @@ public final class SurfaceMap {
 		}
 	}
 
+	/**
+	 * A block changed (broken, placed, a door opened, leaves gone): its column, near and far, and its cell of the
+	 * material grid are written now instead of when the refreshes come round to them, so the snow never lies for a
+	 * moment where a block was (or under one just placed). Main thread, as the game's own change is.
+	 */
+	public static void blockChanged(BlockPos pos, BlockState state) {
+		if (!live || world == null || columns == null) return;
+		int x = pos.getX();
+		int y = pos.getY();
+		int z = pos.getZ();
+		int bottom = world.getBottomY();
+		int nx = x - lastX;
+		int nz = z - lastZ;
+		if (nx >= -COLUMNS / 2 && nx < COLUMNS / 2 && nz >= -COLUMNS / 2 && nz < COLUMNS / 2) {
+			nearColumn(((z & COLUMNS - 1) * COLUMNS + (x & COLUMNS - 1)) * 4, x, z, bottom);
+			dirtyBands |= 1 << ((z & COLUMNS - 1) / BAND);
+		}
+		if (farKept && nx >= -FAR / 2 && nx < FAR / 2 && nz >= -FAR / 2 && nz < FAR / 2) {
+			WorldChunk chunk = world.isChunkLoaded(x >> 4, z >> 4) ? world.getChunk(x >> 4, z >> 4) : null;
+			farColumn(((z & FAR - 1) * FAR + (x & FAR - 1)) * 4, chunk, x, z, bottom);
+			dirtyFar |= 1L << ((z & FAR - 1) / FAR_BAND);
+		}
+		int ny = y - lastY;
+		if (nx >= -GRID / 2 && nx < GRID / 2 && nz >= -GRID / 2 && nz < GRID / 2 && ny >= -LAYERS / 2 && ny < LAYERS / 2) {
+			int layer = y & LAYERS - 1;
+			POS.set(x, y, z);
+			grid.put((layer >> 2) * GRID * GRID * 4 + (layer & 3) + (z & GRID - 1) * GRID * 4 + (x & GRID - 1) * 4, classify(state));
+			dirtyTiles |= 1 << (layer >> 2);
+		}
+	}
+
 	private static void refreshLayers(int cx, int cy, int cz) {
 		int x0 = cx - GRID / 2;
 		int y0 = cy - LAYERS / 2;
