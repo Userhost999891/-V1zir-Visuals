@@ -14,6 +14,9 @@ import dev.v1zir.visuals.controller.Controller;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.gui.menu.AddAccountScreen;
 import dev.v1zir.visuals.gui.menu.BootScreen;
+import dev.v1zir.visuals.gui.loading.LoadingScreen;
+import dev.v1zir.visuals.render.world.ChunkAnimation;
+import dev.v1zir.visuals.module.impl.visuals.ChunkAnimatorModule;
 import dev.v1zir.visuals.gui.menu.ConsoleMenu;
 import dev.v1zir.visuals.gui.menu.LockScreen;
 import dev.v1zir.visuals.gui.menu.MainMenus;
@@ -227,6 +230,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			clickGuiFavourites(context);
 			messages(context);
 			controllerGui(context, singleplayer);
+			// Last in the world: it jumps far away to ground not yet loaded.
+			chunkAnimator(context, singleplayer, "");
 
 			// The test runner expects to end on the vanilla title screen.
 			context.runOnClient(client -> MainMenuModule.suspended = true);
@@ -787,6 +792,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	private static void loadingAndPs5(ClientGameTestContext context) {
+		intro(context);
 		reloadShot(context, "loading-screen");
 		context.runOnClient(client -> {
 			ServerList list = new ServerList(client);
@@ -936,6 +942,60 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Reloads the resource packs, shoots the loading screen once it has come in, then waits for the load to end. */
+	/**
+	 * The game's start: the logo forms out of specks of light (played here on a reload, as the start itself comes
+	 * before the test). Pictures as it forms, each with the moment of the intro it shows (V1ZIR-INTRO).
+	 */
+	private static void intro(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			LoadingScreen.introOnNextLoad();
+			client.reloadResources();
+		});
+		for (int i = 0; i < 200 && context.computeOnClient(client -> client.getOverlay() == null); i++) context.waitTick();
+		int[] at = {5, 9, 13, 18, 24, 32, 44};
+		int waited = 0;
+		for (int i = 0; i < at.length; i++) {
+			context.waitTicks(at[i] - waited);
+			waited = at[i];
+			float seconds = context.computeOnClient(client -> client.getOverlay() != null ? LoadingScreen.shownSeconds() : -1f);
+			context.takeScreenshot("loading-intro-" + (i + 1));
+			System.out.println("V1ZIR-INTRO loading-intro-" + (i + 1) + " at " + seconds + " s");
+		}
+		for (int i = 0; i < 3000 && context.computeOnClient(client -> client.getOverlay() != null); i++) context.waitTick();
+		context.waitTicks(5);
+	}
+
+	/**
+	 * Chunk Animator: just after a jump to ground not yet loaded, the new chunk sections come in rising from below
+	 * (slow here, for CI's low frame rate). Pictures as they rise and once they have settled, each with how many
+	 * sections the game's renderer moved in its last frame (V1ZIR-CHUNKS; Sodium moves them in its shader, uncounted).
+	 */
+	private static void chunkAnimator(ClientGameTestContext context, TestSingleplayerContext singleplayer, String prefix) {
+		context.runOnClient(client -> {
+			ChunkAnimatorModule module = ModuleManager.get(ChunkAnimatorModule.class);
+			module.setEnabled(true, false);
+			module.duration.set(2.0);
+			module.distance.set(24.0);
+			client.options.setPerspective(Perspective.FIRST_PERSON);
+		});
+		singleplayer.getServer().runCommand("execute as @a at @s positioned ~2400 ~ ~ positioned over world_surface run tp @s ~ ~2 ~ 30 12");
+		int[] at = {6, 12, 20, 30, 45, 160};
+		int waited = 0;
+		for (int i = 0; i < at.length; i++) {
+			context.waitTicks(at[i] - waited);
+			waited = at[i];
+			int moved = context.computeOnClient(client -> ChunkAnimation.movedLastFrame());
+			context.takeScreenshot(prefix + "chunk-animator-" + (i + 1));
+			System.out.println("V1ZIR-CHUNKS " + prefix + "chunk-animator-" + (i + 1) + " after " + at[i] + " ticks: " + moved + " sections moving");
+		}
+		context.runOnClient(client -> {
+			ChunkAnimatorModule module = ModuleManager.get(ChunkAnimatorModule.class);
+			module.duration.reset();
+			module.distance.reset();
+			module.setEnabled(false, false);
+		});
+	}
+
 	private static void reloadShot(ClientGameTestContext context, String name) {
 		context.runOnClient(client -> client.reloadResources());
 		for (int i = 0; i < 200 && context.computeOnClient(client -> client.getOverlay() == null); i++) context.waitTick();
@@ -2857,6 +2917,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			singleplayer.getServer().runCommand("weather clear 1000000");
 			singleplayer.getServer().runCommand("effect give @a minecraft:night_vision 9999 0 true");
 			cobwebs(context, singleplayer, "sodium-");
+			chunkAnimator(context, singleplayer, "sodium-");
 			context.runOnClient(client -> MainMenuModule.suspended = true);
 		}
 		context.runOnClient(client -> MainMenuModule.suspended = false);

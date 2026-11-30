@@ -27,6 +27,9 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   środka; sterowanie także klawiaturą (Tab / strzałki / Enter).
 - Ustawienia w module **Main Menu**: ekran blokady, blokada po wyjściu ze świata, widżety
   i powiadomienie ekranu blokady, styl zegara, 12/24 h, sekundy, powitanie.
+- **Ekran ładowania**: przy starcie gry logo AV układa się z drobinek światła, które zlatują się wirem
+  z całego ekranu (w kolorach motywu), po czym logo staje się ostre, a wokół krąży kilka drobinek;
+  każde późniejsze ładowanie ma zwykły, spokojny ekran.
 
 ### Click GUI (Right Shift)
 - Poziome okno w matowym stylu: u góry logo, nazwa, przycisk edytora HUD i wyszukiwarka
@@ -52,7 +55,10 @@ View Model, Swing Animations, Hand Chams (zabarwienie albo świecący obrys), Zo
 Jump Circles (tylko przy skoku), China Hat, Trails, Block Highlight, Break Effects, Item Physics,
 **Cobwebs** (półprzezroczyste pajęczyny z obrysem od fioletu u góry do czerni u dołu; działa też z Sodium),
 **TNT Timer** (czas do wybuchu nad zapalonym TNT i wagonikiem z TNT, z paskiem lontu; biały, potem bursztynowy
-i czerwony, a w ostatniej sekundzie pulsuje na czerwono; z bliska większy, z daleka mniejszy).
+i czerwony, a w ostatniej sekundzie pulsuje na czerwono; z bliska większy, z daleka mniejszy),
+**Chunk Animator** (nowe chunki wjeżdżają na swoje miejsce: wyrastają spod ziemi, opadają z góry albo dosuwają się
+z oddali; czas, odległość i wygładzenie: płynne, z odbiciem albo z lekkim przestrzeleniem; chunki tuż przy graczu stoją,
+więc ziemia pod nogami się nie rusza; działa w zwykłym rendererze gry i w Sodium).
 
 ### Cosmetics (osobna zakładka)
 **Cosmetics** (to, co nosi twoja postać; widzisz to tylko ty, a w ustawieniach można to pokazać też na innych

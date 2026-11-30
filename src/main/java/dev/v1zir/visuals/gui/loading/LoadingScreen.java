@@ -47,7 +47,7 @@ import java.util.List;
 public final class LoadingScreen {
 	private static final String NAME = "Aesthetic Visuals";
 	private static final String BOLD = "/assets/v1zir/fonts/inter_bold.ttf";
-	private static final String MARK_FILE = "/assets/v1zir/textures/gui/logo.png";
+	private static final String MARK_FILE = "/assets/v1zir/textures/gui/logo_gui.png";
 
 	/** The overlay being drawn, and when it first showed: a new one starts its intro again. */
 	private static Object overlay;
@@ -71,9 +71,26 @@ public final class LoadingScreen {
 	private static Sprite cap;
 	private static Sprite track;
 	private static Sprite rim;
+	/** The game's first start: the specks the logo forms out of, and the soft disc each one is. */
+	private static LogoParticles particles;
+	private static Sprite dot;
+	/** This loading screen plays the start's intro (the game's first load, or one a test asked for). */
+	private static boolean introOverlay;
+	/** Tests: the next loading screen plays the intro too. */
+	private static boolean introNext;
 	private static final List<Identifier> MADE = new ArrayList<>();
 
 	private LoadingScreen() {
+	}
+
+	/** Tests: the next loading screen plays the start's intro, the logo forming out of specks, as at the game's start. */
+	public static void introOnNextLoad() {
+		introNext = true;
+	}
+
+	/** Seconds since the loading screen being drawn showed (tests: which moment of the intro a picture is). */
+	public static float shownSeconds() {
+		return overlay == null ? -1f : (System.nanoTime() - shownAt) / 1.0e9f;
 	}
 
 	/** Whether the loading screen replaces the Mojang one (Theme, Loading screen). */
@@ -96,6 +113,10 @@ public final class LoadingScreen {
 			shownAt = now;
 			shown = 0f;
 			lastFrame = now;
+			introOverlay = !reloading || introNext;
+			introNext = false;
+			// The specks are made for this loading screen if it plays the intro.
+			if (introOverlay && particles == null) title = null;
 		}
 		float dt = Math.min((now - lastFrame) / 1.0e9f, 0.1f);
 		lastFrame = now;
@@ -131,7 +152,7 @@ public final class LoadingScreen {
 		int w = mc.getWindow().getFramebufferWidth();
 		int h = mc.getWindow().getFramebufferHeight();
 		if (!broken && (title == null || w != madeW || h != madeH)) make(w, h);
-		float t = (now - shownAt) / 1.0e9f * (reloading ? 1.6f : 1f);
+		float t = (now - shownAt) / 1.0e9f * (reloading && !introOverlay ? 1.6f : 1f);
 		float scale = (float) mc.getWindow().getScaleFactor();
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
@@ -157,19 +178,26 @@ public final class LoadingScreen {
 		float logoGap = logo != null ? titleH * LOGO_GAP : 0f;
 		float block = logoH + logoGap + titleH + titleH * 0.95f + barH + gap * 2f;
 		float top = h / 2f - block / 2f;
-		// The logo comes in first, rising a little, then the name under it, then the bar.
-		float logoIn = in(t, 0f, 0.7f) * cover;
+		// At the game's start the logo forms out of specks of light; at every later load it comes in rising a little.
+		// Then the name under it, then the bar.
+		boolean intro = introOverlay && particles != null && dot != null && logo != null;
+		float after = intro ? LogoParticles.FORMED : 0f;
+		float logoIn = (intro ? in(t, LogoParticles.FORMED - 0.2f, 0.7f) : in(t, 0f, 0.7f)) * cover;
 		if (logo != null && logoIn > 0.01f) {
-			sprite(ctx, logo, cx - logo.width / 2f, top + (1f - logoIn) * logoH * 0.12f, logo.width, logo.height, ColorUtil.fade(0xFFFFFFFF, logoIn));
+			float rise = intro ? 0f : (1f - logoIn) * logoH * 0.12f;
+			sprite(ctx, logo, cx - logo.width / 2f, top + rise, logo.width, logo.height, ColorUtil.fade(0xFFFFFFFF, logoIn));
+		}
+		if (intro && t < 60f) {
+			particles.draw(ctx, dot.id, dot.width, t, cx - logo.width / 2f, top, logo.width, logo.height, w, h, cover);
 		}
 		float nameTop = top + logoH + logoGap;
-		float nameIn = in(t, logo != null ? 0.15f : 0.05f, 0.6f) * cover;
+		float nameIn = in(t, after + (logo != null ? 0.15f : 0.05f), 0.6f) * cover;
 		if (title != null && nameIn > 0.01f) {
 			float width = title.width(NAME, title.size * 0.01f);
 			title.drawString(ctx, NAME, cx - width / 2f, nameTop + title.ascent + (1f - nameIn) * titleH * 0.25f, title.size * 0.01f,
 				ColorUtil.fade(0xFFFFFFFF, nameIn));
 		}
-		float barIn = in(t, logo != null ? 0.35f : 0.25f, 0.6f) * cover;
+		float barIn = in(t, after + (logo != null ? 0.35f : 0.25f), 0.6f) * cover;
 		float barY = nameTop + titleH + titleH * 0.95f + gap;
 		bar(ctx, cx - barW / 2f, barY, barW, barH, gap, barIn);
 		m.popMatrix();
@@ -260,6 +288,12 @@ public final class LoadingScreen {
 				float logoH = titleSize(unit) * LOGO_H;
 				int longer = Math.round(image.getWidth() >= image.getHeight() ? logoH * image.getWidth() / image.getHeight() : logoH);
 				logo = register(V1zir.id("loading/logo"), shrink(image, Math.max(16, longer)));
+				// The game's first start only: the specks the logo forms out of, more on a larger screen.
+				if (introOverlay) {
+					int count = Math.max(900, Math.min(3000, Math.round(logo.width * logo.height * 0.09f)));
+					particles = LogoParticles.of(image, count, Theme.accent(), Theme.accent2());
+					dot = register(V1zir.id("loading/dot"), LogoParticles.dot(32));
+				}
 			}
 		} catch (IOException | RuntimeException e) {
 			V1zir.LOGGER.warn("Could not make the loading screen; it shows without its text", e);
@@ -278,6 +312,8 @@ public final class LoadingScreen {
 		cap = null;
 		track = null;
 		rim = null;
+		particles = null;
+		dot = null;
 	}
 
 	private static Sprite register(Identifier id, NativeImage image) {

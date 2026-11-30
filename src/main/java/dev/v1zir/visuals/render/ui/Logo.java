@@ -20,28 +20,22 @@ import java.io.InputStream;
 import java.util.Optional;
 
 /**
- * The client's brand mark: {@link #TEXTURE} fitted into a box (any aspect ratio), or the accent bubble with
- * the sparkle icon when the file is missing. Small marks (the HUD watermark) use {@link #TEXTURE_SMALL}, a
- * pre-downsampled copy, so they stay sharp; gui_image.fsh box-filters whatever is minified further.
- * Fully transparent pixels take the colour of their neighbours on load, so linear filtering pulls no dark fringe in.
- * The click GUI and the HUD have a mark of their own ({@link #drawGui}: the white AV), the shared one where it is
- * missing; the menus keep the shared one.
+ * The client's brand mark, the white rounded AV: {@link #TEXTURE} fitted into a box (any aspect ratio), or the accent
+ * bubble with the sparkle icon when the file is missing. Small marks (the HUD watermark) use {@link #TEXTURE_SMALL},
+ * a pre-downsampled copy, so they stay sharp; gui_image.fsh box-filters whatever is minified further. Fully
+ * transparent pixels take the colour of their neighbours on load, so linear filtering pulls no dark fringe in. The
+ * same mark everywhere (the click GUI, the HUD, the menus, the loading screen); the mod's icon in mod lists is the
+ * glass AV.
  */
 public final class Logo {
-	/** PNG with alpha (the glass "AV", 512 wide), fitted into the box it is drawn in. */
-	public static final Identifier TEXTURE = V1zir.id("textures/gui/logo.png");
+	/** PNG with alpha (the white rounded "AV", 512 wide), fitted into the box it is drawn in. */
+	public static final Identifier TEXTURE = V1zir.id("textures/gui/logo_gui.png");
 	/** A 64 wide copy of the same logo for marks of about 32 physical pixels or less. */
-	public static final Identifier TEXTURE_SMALL = V1zir.id("textures/gui/logo_small.png");
+	public static final Identifier TEXTURE_SMALL = V1zir.id("textures/gui/logo_gui_small.png");
 	private static final float SMALL_PIXELS = 32f;
-
-	/** The click GUI's own mark (the white rounded AV), and its small copy. */
-	public static final Identifier TEXTURE_GUI = V1zir.id("textures/gui/logo_gui.png");
-	public static final Identifier TEXTURE_GUI_SMALL = V1zir.id("textures/gui/logo_gui_small.png");
 
 	private static final Image LARGE = new Image(TEXTURE);
 	private static final Image SMALL = new Image(TEXTURE_SMALL);
-	private static final Image GUI_LARGE = new Image(TEXTURE_GUI);
-	private static final Image GUI_SMALL = new Image(TEXTURE_GUI_SMALL);
 
 	private Logo() {
 	}
@@ -60,13 +54,9 @@ public final class Logo {
 		draw(ctx, x, y, size, LARGE, SMALL);
 	}
 
-	/** Draws the click GUI's and the HUD's mark fitted into the size x size box at (x, y) (the shared one if missing). */
+	/** The same mark (the click GUI's and the HUD's callers). */
 	public static void drawGui(DrawContext ctx, float x, float y, float size) {
-		if (GUI_LARGE.load() == null) {
-			draw(ctx, x, y, size);
-			return;
-		}
-		draw(ctx, x, y, size, GUI_LARGE, GUI_SMALL);
+		draw(ctx, x, y, size);
 	}
 
 	private static void draw(DrawContext ctx, float x, float y, float size, Image large, Image small) {

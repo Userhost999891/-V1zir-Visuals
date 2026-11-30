@@ -6,9 +6,11 @@
   "client": [
     "BipedEntityModelMixin",
     "BlockColorsAccessor",
+    "BuiltChunkMixin",
     "BlockColorsMixin",
     "CameraMixin",
     "ChatHudAccessor",
+    "ChunkAnimatorMixin",
     "ChatHudMixin",
     "ChatScreenAccessor",
     "ChatScreenMixin",

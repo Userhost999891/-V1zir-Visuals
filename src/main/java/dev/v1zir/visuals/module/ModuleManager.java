@@ -59,6 +59,7 @@ import dev.v1zir.visuals.module.impl.visuals.AmbienceModule;
 import dev.v1zir.visuals.module.impl.visuals.AspectRatioModule;
 import dev.v1zir.visuals.module.impl.visuals.BlockReflectionModule;
 import dev.v1zir.visuals.module.impl.visuals.BloomModule;
+import dev.v1zir.visuals.module.impl.visuals.ChunkAnimatorModule;
 import dev.v1zir.visuals.module.impl.visuals.CinematicModule;
 import dev.v1zir.visuals.module.impl.visuals.GodRaysModule;
 import dev.v1zir.visuals.module.impl.visuals.MistModule;
@@ -143,6 +144,7 @@ public final class ModuleManager {
 		register(new BlockReflectionModule());
 		register(new RainEffectsModule());
 		register(new WetWorldModule());
+		register(new ChunkAnimatorModule());
 		register(new EntityGlowModule());
 		register(new NametagsModule());
 		register(new PetsModule());
