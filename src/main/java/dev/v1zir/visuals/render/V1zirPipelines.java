@@ -360,6 +360,8 @@ public final class V1zirPipelines {
 	/** World-space sprites that show through walls. */
 	public static final RenderPipeline WORLD_SPRITE_SEE_THROUGH = worldTexturedPipeline("world_sprite_see_through", "world_sprite",
 		VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, false);
+	/** A whole image on a quad in the world (Window Screen's app window), smooth, its corners rounded, depth tested. */
+	public static final RenderPipeline WORLD_IMAGE = worldTexturedPipeline("world_image", "world_image", VertexFormats.POSITION_TEXTURE_COLOR, true);
 
 	/**
 	 * Knife models (render/knife) in the hand and in the world, drawn through an entity render layer: entity vertex
@@ -597,6 +599,7 @@ public final class V1zirPipelines {
 		RenderPipelines.register(WORLD_TEXT_SEE_THROUGH);
 		RenderPipelines.register(WORLD_SPRITE);
 		RenderPipelines.register(WORLD_SPRITE_SEE_THROUGH);
+		RenderPipelines.register(WORLD_IMAGE);
 		RenderPipelines.register(KNIFE);
 		RenderPipelines.register(KNIFE_PREVIEW);
 		RenderPipelines.register(COSMETIC);

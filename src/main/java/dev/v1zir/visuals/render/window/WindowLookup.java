@@ -1,0 +1,108 @@
+package dev.v1zir.visuals.render.window;
+
+import com.sun.jna.Native;
+import com.sun.jna.platform.win32.Kernel32Util;
+import com.sun.jna.platform.win32.User32;
+import com.sun.jna.platform.win32.WinDef;
+import com.sun.jna.ptr.IntByReference;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * The windows of the apps open on Windows (Window Screen): the largest visible, titled window of an app by its file
+ * name, the child that takes an app's input, and the apps there are. Windows only; elsewhere nothing is found.
+ */
+public final class WindowLookup {
+	/** Parts of Windows itself, never an app to show. */
+	private static final Set<String> SYSTEM = Set.of("explorer.exe", "textinputhost.exe", "applicationframehost.exe", "systemsettings.exe",
+		"shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "lockapp.exe", "searchapp.exe");
+	/** Child windows that draw but take no input. */
+	private static final Set<String> NO_INPUT = Set.of("Intermediate D3D Window");
+
+	private WindowLookup() {
+	}
+
+	public static boolean supported() {
+		return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+	}
+
+	/** The largest visible, titled window of the app whose file name is executable (e.g. Spotify.exe), or null. */
+	@Nullable
+	public static WinDef.HWND find(String executable) {
+		if (!supported() || executable == null || executable.isBlank()) return null;
+		String needle = executable.toLowerCase(Locale.ROOT);
+		WinDef.HWND[] best = {null};
+		long[] bestArea = {0L};
+		User32.INSTANCE.EnumWindows((hwnd, data) -> {
+			String image = image(hwnd);
+			if (image != null && image.toLowerCase(Locale.ROOT).equals(needle)) {
+				WinDef.RECT rect = new WinDef.RECT();
+				if (User32.INSTANCE.GetWindowRect(hwnd, rect)) {
+					long area = (long) (rect.right - rect.left) * (rect.bottom - rect.top);
+					if (area > bestArea[0]) {
+						bestArea[0] = area;
+						best[0] = hwnd;
+					}
+				}
+			}
+			return true;
+		}, null);
+		return best[0];
+	}
+
+	/** The apps with a window open, by file name, sorted (this game and parts of Windows left out). */
+	public static List<String> apps() {
+		if (!supported()) return List.of();
+		TreeSet<String> out = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		User32.INSTANCE.EnumWindows((hwnd, data) -> {
+			String image = image(hwnd);
+			if (image != null && !SYSTEM.contains(image.toLowerCase(Locale.ROOT))) out.add(image);
+			return true;
+		}, null);
+		return new ArrayList<>(out);
+	}
+
+	/** The file name of the app of a visible, titled top-level window (not this game), or null. */
+	@Nullable
+	private static String image(WinDef.HWND hwnd) {
+		if (!User32.INSTANCE.IsWindowVisible(hwnd) || User32.INSTANCE.GetWindowTextLength(hwnd) == 0) return null;
+		IntByReference pid = new IntByReference();
+		User32.INSTANCE.GetWindowThreadProcessId(hwnd, pid);
+		if (pid.getValue() == 0 || pid.getValue() == ProcessHandle.current().pid()) return null;
+		try {
+			String path = Kernel32Util.QueryFullProcessImageName(pid.getValue(), 0);
+			if (path == null) return null;
+			return path.substring(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1);
+		} catch (RuntimeException e) {
+			// An app run as administrator does not say what it is.
+			return null;
+		}
+	}
+
+	/** The window of an app that takes its mouse: Chromium's render widget (Spotify, Discord), else its first child that takes input. */
+	public static WinDef.HWND inputOf(WinDef.HWND frame) {
+		WinDef.HWND widget = User32.INSTANCE.FindWindowEx(frame, null, "Chrome_RenderWidgetHostHWND", null);
+		if (widget != null) return widget;
+		WinDef.HWND[] found = {null};
+		User32.INSTANCE.EnumChildWindows(frame, (child, data) -> {
+			char[] name = new char[256];
+			User32.INSTANCE.GetClassName(child, name, name.length);
+			if (NO_INPUT.contains(Native.toString(name))) return true;
+			found[0] = child;
+			return false;
+		}, null);
+		return found[0] != null ? found[0] : frame;
+	}
+
+	/** The title of a window. */
+	public static String title(WinDef.HWND window) {
+		char[] title = new char[512];
+		User32.INSTANCE.GetWindowText(window, title, title.length);
+		return Native.toString(title);
+	}
+}

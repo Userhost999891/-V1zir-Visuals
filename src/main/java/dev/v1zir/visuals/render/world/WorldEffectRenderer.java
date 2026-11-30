@@ -141,7 +141,7 @@ public final class WorldEffectRenderer {
 			}
 		}
 		if (GLOW.quads == 0 && TRANSLUCENT.quads == 0 && GLOW_THROUGH.quads == 0 && TRANSLUCENT_THROUGH.quads == 0
-			&& WorldSprites.isEmpty() && WorldText.isEmpty()) return;
+			&& WorldSprites.isEmpty() && WorldText.isEmpty() && WorldImages.isEmpty()) return;
 
 		if (storage == null) storage = new DynamicUniformStorage<>("V1zir world effects UBO", UBO_SIZE, 4);
 		DATA.time = V1zir.time();
@@ -152,6 +152,7 @@ public final class WorldEffectRenderer {
 		draw(V1zirPipelines.WORLD_GLOW, GLOW, params);
 		draw(V1zirPipelines.WORLD_TRANSLUCENT_SEE_THROUGH, TRANSLUCENT_THROUGH, params);
 		draw(V1zirPipelines.WORLD_GLOW_SEE_THROUGH, GLOW_THROUGH, params);
+		WorldImages.flush(params);
 		WorldSprites.flush(params);
 		WorldText.flush(params);
 	}

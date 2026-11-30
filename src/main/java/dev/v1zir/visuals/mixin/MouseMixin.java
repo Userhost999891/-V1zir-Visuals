@@ -4,7 +4,9 @@ import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.CameraTweaksModule;
 import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
 import net.minecraft.client.MinecraftClient;
+import dev.v1zir.visuals.module.impl.hud.WindowScreenModule;
 import net.minecraft.client.Mouse;
+import net.minecraft.client.input.MouseInput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,5 +25,11 @@ public abstract class MouseMixin {
 			|| tweaks != null && tweaks.isEnabled() && tweaks.onScroll(vertical)) {
 			ci.cancel();
 		}
+	}
+
+	/** Window Screen: a click with the crosshair on the app's panel goes to the app, not to the game. */
+	@Inject(method = "onMouseButton", at = @At("HEAD"), cancellable = true)
+	private void v1zir$windowScreenClick(long window, MouseInput input, int action, CallbackInfo ci) {
+		if (WindowScreenModule.click(input.button(), action)) ci.cancel();
 	}
 }

@@ -178,6 +178,11 @@ a przycisk Discord w oknie przeglądarki pokazuje liczbę nieprzeczytanych. Bez 
 w tle w przeglądarce moda, zalogowany raz na twoje konto, a mod pokazuje powiadomienia, które Discord i tak by
 wyświetlił (wiadomości prywatne i wzmianki, według twoich ustawień powiadomień w Discordzie).
 
+**Window Screen** (z bkclient) – aplikacja otwarta na Windowsie (Spotify, Discord, przeglądarka…) wisi w świecie
+jako okno na żywo, w ciemnej szklanej ramce z obwódką w kolorach motywu. Aplikację wybiera się z listy otwartych
+(App); okno zawisa przed tobą, a klawisz Place przenosi je tam, gdzie patrzysz. Celujesz w nie i klikasz: klik
+trafia do aplikacji, a z Move cursor kursor aplikacji idzie za twoim celownikiem. Tylko na Windowsie.
+
 ### Messages – emotki
 W naszym czacie (Messages) emotki jak na Discordzie: `:sob:`, `:skull:`, `:heart:` i reszta nazw z Discorda
 (ok. 1900 emotek). Dwukropek i dwie litery otwierają nad polem pisania listę pasujących emotek (strzałki
