@@ -57,6 +57,8 @@ final class Sidebar {
 	/** Tab height and gap of this frame: squeezed when the window is short (see render). */
 	private float tabH = TAB_H;
 	private float tabGap = TAB_GAP;
+	/** The tabs' names and icons, scaled down a little when the tabs are squeezed hard. */
+	private float textScale = 1f;
 	/** Whether the footer was drawn (only in a world). */
 	private boolean footer;
 
@@ -83,9 +85,11 @@ final class Sidebar {
 		// never overlap: everything between the top inset and the footer must fit.
 		int listed = TABS.length - 1;
 		float room = h - FOOTER - 8f - TABS_TOP;
-		float scale = Math.max(0.6f, Math.min(1f, room / ((listed + 1) * TAB_H + (listed + 2) * TAB_GAP)));
+		float scale = Math.max(0.4f, Math.min(1f, room / ((listed + 1) * TAB_H + (listed + 2) * TAB_GAP)));
 		tabH = TAB_H * scale;
 		tabGap = TAB_GAP * scale;
+		// Squeezed hard, the names and icons get a little smaller too, so they keep inside their rows.
+		textScale = Math.max(0.8f, Math.min(1f, scale / 0.6f));
 		float barInset = Math.min(6f, tabH * 0.28f);
 		int accent = Theme.accent();
 		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
@@ -119,8 +123,8 @@ final class Sidebar {
 			if (hv > 0.01f) Render2D.matte(ctx, tx, ry, tw, tabH, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(9 * hv)), Ui.LIT);
 			float light = Math.max(near, hv * 0.7f);
 			int iconColor = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hv), accent, near);
-			Render2D.icon(ctx, TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON, iconColor);
-			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 22f, ry + tabH / 2f, 6.8f, ColorUtil.lerp(Theme.textDim(), Theme.text(), light));
+			Render2D.icon(ctx, TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON * textScale, iconColor);
+			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 22f, ry + tabH / 2f, 6.8f * textScale, ColorUtil.lerp(Theme.textDim(), Theme.text(), light));
 			if (enabled[i] > 0 && TABS[i] != Category.SETTINGS) {
 				if (enabled[i] != counts[i]) {
 					counts[i] = enabled[i];
