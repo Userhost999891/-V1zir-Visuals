@@ -295,8 +295,8 @@ public final class LoadingScreen {
 					int count = Math.max(900, Math.min(3000, Math.round(logo.width * logo.height * 0.09f)));
 					particles = LogoParticles.of(image, count, Theme.accent(), Theme.accent2());
 					for (int i = 0; i < DOTS.length; i++) {
-						int size = LogoParticles.DOT_SIZES[i];
-						DOTS[i] = register(V1zir.id("loading/dot_" + size), LogoParticles.dot(size)).id;
+						int dotSize = LogoParticles.DOT_SIZES[i];
+						DOTS[i] = register(V1zir.id("loading/dot_" + dotSize), LogoParticles.dot(dotSize)).id;
 					}
 					// The glow round the logo, made at the size it shows at.
 					int haloH = Math.min(1024, Math.round(logo.height * 3.2f));
