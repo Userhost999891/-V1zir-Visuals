@@ -13,9 +13,9 @@ import net.minecraft.client.util.math.MatrixStack;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The characters you can turn into, and drawing one in place of your player: the character's model stands where you
@@ -69,7 +69,7 @@ public final class Characters {
 		new Entry("bribribicusdicusdebicusdedicus", "Bri Bri Bicus Dicus"),
 		new Entry("skibiditoilet", "Skibidi Toilet"));
 
-	private static final Map<ModelAsset, CharacterPose.Fit> FITS = new HashMap<>();
+	private static final Map<ModelAsset, CharacterPose.Fit> FITS = new ConcurrentHashMap<>();
 
 	private Characters() {
 	}

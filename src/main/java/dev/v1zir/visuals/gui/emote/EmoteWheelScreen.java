@@ -151,8 +151,15 @@ public final class EmoteWheelScreen extends Screen {
 			if (g > 0.01f) Render2D.shadow(ctx, x, y, w, h, 12f, 10f, ColorUtil.withAlpha(accent, Math.round(80 * g)));
 			Render2D.round(ctx, x, y, w, h, 12f, plate);
 			Render2D.outline(ctx, x, y, w, h, 12f, 1f, hot || active ? ColorUtil.withAlpha(accent, 210) : 0x24FFFFFF);
-			// The player doing it (each tile at its own point of the loop); its name under it, and a small icon.
-			preview(ctx, slot, emote, seconds + slot * 0.37f, x + 3f, y + 2f, w - 6f, h - 13f, 20f);
+			// The player doing it (each tile at its own point of the loop), coming in round the wheel one tile after
+			// another as it opens; its name under it, and a small icon.
+			float in = Math.clamp((seconds - 0.05f - slot * 0.035f) / 0.22f, 0f, 1f);
+			in = in * in * (3f - 2f * in);
+			if (in > 0f) {
+				float iw = (w - 6f) * 0.1f * (1f - in);
+				float ih = (h - 13f) * 0.1f * (1f - in);
+				preview(ctx, slot, emote, seconds + slot * 0.37f, x + 3f + iw, y + 2f + ih + 2.5f * (1f - in), w - 6f - 2f * iw, h - 13f - 2f * ih, 20f);
+			}
 			SdfFont small = Fonts.semibold();
 			float nw = small.width(emote.title, 5.5f);
 			Render2D.text(ctx, small, emote.title, tx - nw / 2f, y + h - 9.5f, 5.5f, hot || active ? Theme.text() : Theme.textDim());

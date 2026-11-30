@@ -2,6 +2,7 @@ package dev.v1zir.visuals.mixin;
 
 import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.model.ModelAsset;
+import dev.v1zir.visuals.render.model.Wearable;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,6 +21,8 @@ public abstract class EntityRenderStateMixin implements MarkedRenderState {
 	private ModelAsset v1zir$model;
 	@Unique
 	private boolean v1zir$plain;
+	@Unique
+	private Wearable v1zir$wearable;
 
 	@Override
 	public int v1zir$chams() {
@@ -69,5 +72,15 @@ public abstract class EntityRenderStateMixin implements MarkedRenderState {
 	@Override
 	public void v1zir$setPlain(boolean plain) {
 		v1zir$plain = plain;
+	}
+
+	@Override
+	public Wearable v1zir$wearable() {
+		return v1zir$wearable;
+	}
+
+	@Override
+	public void v1zir$setWearable(Wearable wearable) {
+		v1zir$wearable = wearable;
 	}
 }

@@ -3,6 +3,8 @@ package dev.v1zir.visuals;
 import dev.v1zir.visuals.browser.BrowserCheck;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
 import dev.v1zir.visuals.render.model.ModelPets;
+import dev.v1zir.visuals.render.model.ModelWarmup;
+import dev.v1zir.visuals.render.model.WearablesFeature;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.entity.EntityType;
@@ -47,6 +49,8 @@ public final class V1zirClient implements ClientModInitializer {
 		V1zirPipelines.register();
 		ModuleManager.init();
 		ConfigManager.load();
+		// The library tabs' and the cosmetics' models, read on a thread of their own while the game loads.
+		ModelWarmup.start();
 		// Before the first resource load, so the textures picked in the Packs tab show from the start.
 		PackMixer.load();
 		Optimizations.logCompatibility();
@@ -70,6 +74,7 @@ public final class V1zirClient implements ClientModInitializer {
 			if (entityType == EntityType.PLAYER && renderer instanceof PlayerEntityRenderer<?> players) {
 				helper.register(new CosmeticsFeature(players));
 				helper.register(new ModelPets.Feature(players));
+				helper.register(new WearablesFeature(players));
 			}
 		});
 

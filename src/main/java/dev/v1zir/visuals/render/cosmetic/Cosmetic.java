@@ -45,7 +45,7 @@ public enum Cosmetic {
 	private final String title;
 	private final Supplier<CosmeticMesh> model;
 	final Motion motion;
-	private CosmeticMesh mesh;
+	private volatile CosmeticMesh mesh;
 
 	Cosmetic(Slot slot, String title, Supplier<CosmeticMesh> model, Motion motion) {
 		this.slot = slot;
@@ -60,8 +60,13 @@ public enum Cosmetic {
 
 	/** The model, built the first time it is needed. */
 	public CosmeticMesh mesh() {
-		if (mesh == null) mesh = model.get();
-		return mesh;
+		CosmeticMesh built = mesh;
+		if (built != null) return built;
+		// Built one at a time, by whichever thread asks first (ModelWarmup or the render thread).
+		synchronized (Cosmetic.class) {
+			if (mesh == null) mesh = model.get();
+			return mesh;
+		}
 	}
 
 	/** Every item of a slot. */

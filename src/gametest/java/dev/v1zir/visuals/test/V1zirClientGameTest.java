@@ -213,6 +213,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			handChams(context, singleplayer);
 			knives(context, singleplayer);
 			cosmetics(context, singleplayer);
+			wearables(context, singleplayer);
 			pets(context, singleplayer);
 			characters(context, singleplayer);
 			popChams(context);
@@ -2249,6 +2250,76 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 	}
 
+	/**
+	 * bkclient's cosmetics on the player (the view narrowed, front and back): a chef's hat with white angel wings;
+	 * cat ears, tail, paws and pink striped stockings; a fox head with phoenix wings and a Labubu on the back; an angel
+	 * halo with blue dragon wings and a mage's staff. Then the Cosmetics tab's Wings, Ears and Heads shelves.
+	 */
+	private static void wearables(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		singleplayer.getServer().runCommand("execute as @a at @s positioned over world_surface run tp @s ~ ~ ~");
+		look(singleplayer, 30f, 8f);
+		boolean wasOn = context.computeOnClient(client -> {
+			CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
+			boolean on = cosmetics.isEnabled();
+			cosmetics.setEnabled(true, false);
+			return on;
+		});
+		int fov = context.computeOnClient(client -> {
+			int was = client.options.getFov().getValue();
+			client.options.getFov().setValue(30);
+			return was;
+		});
+		// hat, wings, back, ears, tail, paws, stockings, head
+		String[][] sets = {
+			{"Chef's hat", "Angel (White)", "None", "None", "None", "None", "None", "None"},
+			{"None", "None", "None", "Cat ears", "Cat tail", "Cat paws", "Pink stripes", "None"},
+			{"None", "Phoenix", "Labubu", "None", "None", "None", "None", "Fox head"},
+			{"Angel Halo", "Dragon Wings (Blue)", "Mage Staff", "None", "None", "None", "None", "None"},
+		};
+		for (int i = 0; i < sets.length; i++) {
+			String[] set = sets[i];
+			context.runOnClient(client -> {
+				CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
+				cosmetics.settings().forEach(Setting::reset);
+				cosmetics.hat.set(set[0]);
+				cosmetics.wings.set(set[1]);
+				cosmetics.back.set(set[2]);
+				cosmetics.ears.set(set[3]);
+				cosmetics.tail.set(set[4]);
+				cosmetics.paws.set(set[5]);
+				cosmetics.stockings.set(set[6]);
+				cosmetics.head.set(set[7]);
+				client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+			});
+			context.waitTicks(15);
+			context.takeScreenshot("wearables-" + (i + 1) + "-front");
+			context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+			context.waitTicks(15);
+			context.takeScreenshot("wearables-" + (i + 1) + "-back");
+		}
+		context.runOnClient(client -> {
+			client.options.getFov().setValue(fov);
+			client.options.setPerspective(Perspective.FIRST_PERSON);
+			setStatic(ClickGuiScreen.class, "tab", Category.COSMETICS.ordinal());
+		});
+		int[] shelves = {1, 4, 8};
+		String[] names = {"wings", "ears", "heads"};
+		for (int i = 0; i < shelves.length; i++) {
+			int shelf = shelves[i];
+			context.runOnClient(client -> setStatic(cosmeticsPage(), "shelf", shelf));
+			context.setScreen(ClickGuiScreen::new);
+			context.waitTicks(30);
+			context.takeScreenshot("clickgui-cosmetics-" + names[i]);
+			context.setScreen(() -> null);
+		}
+		context.runOnClient(client -> {
+			setStatic(cosmeticsPage(), "shelf", 0);
+			CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
+			cosmetics.settings().forEach(Setting::reset);
+			cosmetics.setEnabled(wasOn, false);
+		});
+	}
+
 	/** The emote wheel, then four emotes on the player seen from the front: a wave, a dance, a bow halfway down and a spin. */
 	/**
 	 * Characters: your player turned into one (third person, from the front), standing and then walking, and another
@@ -2384,6 +2455,13 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("pets-capybara");
+		// The two that came with bkclient's cosmetics: a little dragon and an owl.
+		context.runOnClient(client -> ModuleManager.get(PetsModule.class).animal.set("Dragon"));
+		context.waitTicks(20);
+		context.takeScreenshot("pets-dragon");
+		context.runOnClient(client -> ModuleManager.get(PetsModule.class).animal.set("Owl"));
+		context.waitTicks(20);
+		context.takeScreenshot("pets-owl");
 		context.runOnClient(client -> {
 			PetsModule pets = ModuleManager.get(PetsModule.class);
 			pets.setEnabled(wasOn, false);
@@ -3070,6 +3148,15 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			field.setFloat(target, value);
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError("Cannot write " + owner.getSimpleName() + "." + name, e);
+		}
+	}
+
+	/** The click GUI's Cosmetics tab (package private there). */
+	private static Class<?> cosmeticsPage() {
+		try {
+			return Class.forName("dev.v1zir.visuals.gui.clickgui.CosmeticsPage");
+		} catch (ClassNotFoundException e) {
+			throw new AssertionError(e);
 		}
 	}
 

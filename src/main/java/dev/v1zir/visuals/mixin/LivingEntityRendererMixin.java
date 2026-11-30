@@ -7,6 +7,7 @@ import dev.v1zir.visuals.module.impl.effects.ChamsModule;
 import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.model.Characters;
 import dev.v1zir.visuals.render.model.ModelAsset;
+import dev.v1zir.visuals.render.model.WearablesFeature;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.render.RenderLayer;
@@ -29,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Kill Effects: a body that shattered is not drawn at all (no model, armour or held items). Chams: the
  * body model is captured as it is submitted, and the styles that replace the body skip vanilla's draw. Characters:
  * your player turned into one is drawn as the character's model instead, without its features (armour, held items,
- * cape, cosmetics).
+ * cape, cosmetics). Cosmetics tab cards: a picture of one of bkclient's cosmetics draws only that, not the player.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
@@ -55,6 +56,7 @@ public abstract class LivingEntityRendererMixin {
 								 int overlay, int tint, Sprite sprite, int outlineColor, ModelCommandRenderer.CrumblingOverlayCommand crumbling,
 								 Operation<Void> original) {
 		if (state instanceof PlayerEntityRenderState player) {
+			if (((MarkedRenderState) player).v1zir$wearable() != null) return;
 			ModelAsset character = Characters.shown(player);
 			if (character != null) {
 				Characters.submit(character, player, matrices, queue, light, overlay, tint);
@@ -71,6 +73,9 @@ public abstract class LivingEntityRendererMixin {
 	@WrapWithCondition(method = RENDER, at = @At(value = "INVOKE", target = FEATURE_RENDER))
 	private boolean v1zir$characterFeatures(FeatureRenderer<?, ?> feature, MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
 											EntityRenderState state, float limbAngle, float limbDistance) {
-		return !(state instanceof PlayerEntityRenderState player) || Characters.shown(player) == null;
+		if (!(state instanceof PlayerEntityRenderState player)) return true;
+		// A cosmetic's picture: that cosmetic alone.
+		if (((MarkedRenderState) player).v1zir$wearable() != null) return feature instanceof WearablesFeature;
+		return Characters.shown(player) == null;
 	}
 }

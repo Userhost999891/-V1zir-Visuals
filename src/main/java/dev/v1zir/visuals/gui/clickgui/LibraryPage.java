@@ -10,6 +10,7 @@ import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Arrays;
 import java.util.function.Consumer;
 
 /**
@@ -17,6 +18,9 @@ import java.util.function.Consumer;
  * left (it sways gently and turns when dragged), with the page's own buttons under it, a grid of cards on the right
  * (each a small live picture of an item with its name; the chosen one wears the accent), and the module's switch and
  * settings in the header. The pages say what the items are and how they are drawn.
+ * <p>
+ * The cards' pictures come in one after another (Appear), a few a frame, each growing into place, rather than all at
+ * once.
  */
 abstract class LibraryPage {
 	static final float GAP = 10f;
@@ -30,6 +34,7 @@ abstract class LibraryPage {
 	private final Scroller scroller = new Scroller();
 	private Anim[] cardHover = new Anim[0];
 	private Anim[] cardSelect = new Anim[0];
+	private final Appear appear = new Appear();
 	private final Anim power = new Anim(0f, 18f);
 	private final Anim powerHover = new Anim(0f, 22f);
 	private final Anim gearHover = new Anim(0f, 22f);
@@ -113,6 +118,7 @@ abstract class LibraryPage {
 
 	void reset() {
 		scroller.reset();
+		appear.restart();
 	}
 
 	// ------------------------------------------------------------------ header
@@ -152,6 +158,7 @@ abstract class LibraryPage {
 		lastFrame = now;
 		clock += dt;
 		ensureAnims();
+		appear.frame(count(), dt);
 		double hx = mouseFree ? mx : -1000;
 		double hy = mouseFree ? my : -1000;
 		float panelW = Math.max(170f, Math.min(270f, w * 0.42f));
@@ -238,9 +245,11 @@ abstract class LibraryPage {
 				ColorUtil.withAlpha(Theme.accent(), 210), sel), Ui.LIT);
 			float iw = cardW - 8f;
 			float ih = CARD_H - 22f;
-			// The pictures are clipped to the grid as the cards are (they do not fade at its edges).
-			if (!drawCard(ctx, i, cx + 4f, top + 4f, iw, ih, hv)) {
-				Render2D.icon(ctx, icon(), cx + cardW / 2f, top + 4f + ih / 2f, 12f, Theme.textFaint());
+			// The pictures are clipped to the grid as the cards are (they do not fade at its edges); each grows in.
+			float in = appear.of(i);
+			if (in <= 0f || !drawCard(ctx, i, cx + 4f + Appear.inset(iw, in), top + 4f + Appear.inset(ih, in) + Appear.rise(in),
+				iw - 2f * Appear.inset(iw, in), ih - 2f * Appear.inset(ih, in), hv)) {
+				Render2D.icon(ctx, icon(), cx + cardW / 2f, top + 4f + ih / 2f, 12f, ColorUtil.fade(Theme.textFaint(), 1f - 0.6f * in));
 			}
 			Render2D.textMiddle(ctx, Fonts.semibold(), fit(title(i), cardW - 26f), cx + 8f, top + CARD_H - 10f, Ui.SMALL,
 				ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(hv, sel)));

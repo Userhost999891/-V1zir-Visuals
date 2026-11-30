@@ -54,6 +54,16 @@ Jump Circles (tylko przy skoku), China Hat, Trails, Block Highlight, Break Effec
 **TNT Timer** (czas do wybuchu nad zapalonym TNT i wagonikiem z TNT, z paskiem lontu; biały, potem bursztynowy
 i czerwony, a w ostatniej sekundzie pulsuje na czerwono; z bliska większy, z daleka mniejszy).
 
+### Cosmetics (osobna zakładka)
+**Cosmetics** (to, co nosi twoja postać; widzisz to tylko ty, a w ustawieniach można to pokazać też na innych
+graczach): kosmetyki z bkclient – 40 czapek, 20 par skrzydeł (anielskie, demoniczne i smocze machają same, szybciej
+w locie, a na elytrze szybują), na plecy Labubu, Snoopy i laska maga, 16 par uszu, 16 ogonów, 16 par łapek, 12 par
+pończoch i 16 zwierzęcych głów – oraz nasze własne czapki, skrzydła i peleryny z fizyką materiału. Każda rzecz rusza
+się razem z ciałem i ma swoją animację; czapki, głowy i uszy chowają się pod hełmem, a plecak ustępuje elytrze.
+Zakładka: twoja postać w tym, co ma na sobie (obracana myszą), półki Hats, Wings, Capes, Back, Ears, Tails, Paws,
+Stockings i Heads oraz karta każdej rzeczy z żywym podglądem tego, jak leży na postaci. Modele z zakładek Cosmetics,
+Characters i Pets wczytują się w tle zaraz po starcie gry, a karty pojawiają się płynnie, jedna po drugiej.
+
 ### Characters (osobna zakładka)
 **Characters** (zamień się w postać: 32 postacie, m.in. Tralalero Tralala, Tung Tung Tung Sahur, Bombardino
 Coccodrillo, Ballerina Cappuccina czy Brr Brr Patapim; postać stoi tam, gdzie ty, jest wysoka jak gracz i ma swoje
@@ -66,8 +76,8 @@ postaci z jej żywym podglądem.
 nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
 fruwają niżej, a kot i pies potrafią usiąść, a gdy chwilę stoisz, siadają same; chodzą jak zwierzęta – ruszają, gdy
 zostaną trochę w tyle, chodzą po terenie, wskakują na stopień, a głowę obracają tylko tak, jak pozwala szyja, i patrzą
-ci w twarz; albo pet z bkclient – Big Cat, Capybara, Guinea Pig, Bamboo Panda, Perch
-lub Piggy – który unosi się przy twoim ramieniu i ma swoją animację; widzisz go tylko ty). Zakładka jak Knives: duży
+ci w twarz; albo pet z bkclient – Big Cat, Capybara, Guinea Pig, Bamboo Panda, Perch, Piggy, Dragon
+lub Owl – który unosi się przy twoim ramieniu i ma swoją animację; widzisz go tylko ty). Zakładka jak Knives: duży
 podgląd i karta każdego peta.
 
 ### Emotes (osobna zakładka)
@@ -232,6 +242,6 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
 - **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
   licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
   Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember, Emotes
-  (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient, Characters i pety z modelami (z jego
-  modelami, teksturami i animacjami postaci i petów).
+  (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient, Characters, pety z modelami i kosmetyki
+  z bkclient (z jego modelami, teksturami i animacjami postaci, petów i kosmetyków).
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

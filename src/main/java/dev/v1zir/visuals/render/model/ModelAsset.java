@@ -11,20 +11,20 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A model of the mod's own (a pet or a character): its Bedrock geometry and animations from the mod's files
  * (assets/v1zir/bedrock/&lt;kind&gt;/&lt;id&gt;.geo.json and .animation.json) and its texture
- * (v1zir:textures/&lt;kind&gt;/&lt;id&gt;.png). Loaded the first time it is asked for, kept from then on; one that
- * cannot be read is logged once and then left out.
+ * (v1zir:textures/&lt;kind&gt;/&lt;id&gt;.png). Loaded the first time it is asked for (ModelWarmup asks for them all
+ * off the render thread soon after the game starts), kept from then on; one that cannot be read is logged once and
+ * then left out.
  */
 public final class ModelAsset {
-	private static final Map<String, ModelAsset> LOADED = new HashMap<>();
-	private static final Set<String> FAILED = new HashSet<>();
+	private static final Map<String, ModelAsset> LOADED = new ConcurrentHashMap<>();
+	private static final Set<String> FAILED = ConcurrentHashMap.newKeySet();
 
 	public final String id;
 	public final BedrockModel model;
@@ -48,8 +48,8 @@ public final class ModelAsset {
 			BedrockModel model = BedrockModel.parse(json("/assets/v1zir/bedrock/" + key + ".geo.json"));
 			Map<String, BedrockAnimation.Clip> clips = BedrockAnimation.parse(json("/assets/v1zir/bedrock/" + key + ".animation.json"));
 			known = new ModelAsset(key, model, clips, V1zir.id("textures/" + key + ".png"));
-			LOADED.put(key, known);
-			return known;
+			ModelAsset first = LOADED.putIfAbsent(key, known);
+			return first != null ? first : known;
 		} catch (IOException | RuntimeException e) {
 			FAILED.add(key);
 			V1zir.LOGGER.warn("Could not load the model {}", key, e);

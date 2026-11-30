@@ -7,6 +7,8 @@ import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
 import dev.v1zir.visuals.render.cosmetic.CosmeticMotion;
 import dev.v1zir.visuals.render.cosmetic.CosmeticPreview;
+import dev.v1zir.visuals.render.model.Wearable;
+import dev.v1zir.visuals.render.model.Wearables;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
@@ -25,18 +27,35 @@ import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
  * The Cosmetics tab: your own player on the left wearing the current selection (drag to turn it round, it sways
- * gently on its own), and on the right the slot chips (hats, wings, capes) with a card per item, each a small 3D
- * preview of it moving as it would when worn; clicking a card puts the item on or takes it off. The module's switch
- * and settings sit in the header.
+ * gently on its own), and on the right the shelves (hats, wings, capes, back, ears, tails, paws, stockings, heads)
+ * with a card per item, each a small live picture of it moving as it would when worn: bkclient's cosmetics first,
+ * as your player wears them, then this mod's own. Clicking a card puts the item on or takes it off. The module's
+ * switch and settings sit in the header.
  */
 final class CosmeticsPage {
-	private static final Cosmetic.Slot[] SLOTS = Cosmetic.Slot.values();
-	private static final String SUBTITLE = Cosmetic.values().length + " items, all client side";
+	private static final Shelf[] SLOTS = Shelf.values();
+	/** Every card of every shelf, bkclient's cosmetics first, then this mod's own; and each one's place. */
+	private static final List<Object> ALL = new ArrayList<>();
+	private static final Map<Object, Integer> INDEX = new IdentityHashMap<>();
+
+	static {
+		for (Shelf shelf : SLOTS) {
+			for (Object item : shelf.items()) {
+				INDEX.put(item, ALL.size());
+				ALL.add(item);
+			}
+		}
+	}
+
+	private static final String SUBTITLE = ALL.size() + " items, all client side";
 	private static final float DEG = (float) (Math.PI / 180.0);
 	private static final float GAP = 10f;
 	private static final float PAD = 12f;
@@ -63,15 +82,18 @@ final class CosmeticsPage {
 	private final Scroller scroller = new Scroller();
 	private final Anim[] chipHover = new Anim[SLOTS.length];
 	private final Anim[] chipActive = new Anim[SLOTS.length];
-	private final Anim[] cardHover = new Anim[Cosmetic.values().length];
-	private final Anim[] cardOn = new Anim[Cosmetic.values().length];
+	private final Anim[] cardHover = new Anim[ALL.size()];
+	private final Anim[] cardOn = new Anim[ALL.size()];
 	private final Anim power = new Anim(0f, 18f);
 	private final Anim powerHover = new Anim(0f, 22f);
 	private final Anim gearHover = new Anim(0f, 22f);
 	private final Anim idle = new Anim(1f, 4f);
+	private final Appear appear = new Appear();
 	private final Label stateWidth = new Label();
 	private final Label[] chipWidth = new Label[SLOTS.length];
-	private Cosmetic.Slot slot = Cosmetic.Slot.HAT;
+	/** The shelf shown, kept while the GUI is closed and opened again. */
+	private static int shelf;
+	private Shelf slot = SLOTS[Math.clamp(shelf, 0, SLOTS.length - 1)];
 	// Layout of the last frame.
 	private float viewX;
 	private float viewY;
@@ -90,7 +112,10 @@ final class CosmeticsPage {
 	private float scroll;
 	private final float[] chipX = new float[SLOTS.length];
 	private final float[] chipW = new float[SLOTS.length];
+	private final float[] chipRowY = new float[SLOTS.length];
 	private float chipY;
+	/** How tall the chips are, in rows as wide as the grid. */
+	private float chipsH = CHIP_H;
 	private float powerX;
 	private float powerY;
 	private float powerW;
@@ -108,7 +133,7 @@ final class CosmeticsPage {
 		this.openSettings = openSettings;
 		for (int i = 0; i < SLOTS.length; i++) {
 			chipHover[i] = new Anim(0f, 22f);
-			chipActive[i] = new Anim(i == 0 ? 1f : 0f, 16f);
+			chipActive[i] = new Anim(i == slot.ordinal() ? 1f : 0f, 16f);
 			chipWidth[i] = new Label();
 		}
 		for (int i = 0; i < cardHover.length; i++) {
@@ -121,6 +146,7 @@ final class CosmeticsPage {
 
 	void reset() {
 		scroller.reset();
+		appear.restart();
 	}
 
 	// ------------------------------------------------------------------ header
@@ -161,17 +187,18 @@ final class CosmeticsPage {
 		float dt = lastFrame == 0L ? 0f : Math.min(0.1f, (now - lastFrame) / 1.0e9f);
 		lastFrame = now;
 		clock += dt;
+		appear.frame(slot.items().size(), dt);
 		double hx = mouseFree ? mx : -1000;
 		double hy = mouseFree ? my : -1000;
 		float panelW = Math.max(150f, Math.min(230f, w * 0.36f));
 		renderPlayer(ctx, module, x, y, panelW, h, hx, hy);
 		float rx = x + panelW + GAP;
 		float rw = w - panelW - GAP;
-		renderChips(ctx, module, rx, y, hx, hy);
+		renderChips(ctx, module, rx, y, rw, hx, hy);
 		gridX = rx;
-		gridY = y + CHIP_H + 10f;
+		gridY = y + chipsH + 10f;
 		gridW = rw;
-		gridH = h - CHIP_H - 10f;
+		gridH = h - chipsH - 10f;
 		renderGrid(ctx, module, hx, hy, pixelScale() * SUPERSAMPLE);
 	}
 
@@ -191,14 +218,25 @@ final class CosmeticsPage {
 		if (Ui.inside(mx, my, previewX, previewY, previewW, previewH) && !dragging) {
 			Render2D.icon(ctx, Icons.ROTATE_CCW, previewX + previewW - 10f, previewY + 8f, 7f, ColorUtil.withAlpha(Theme.textDim(), 160));
 		}
-		// What is worn, slot by slot.
+		// What is worn: up to three shelves, and how many more.
 		float ly = y + h - 38f;
-		for (int i = 0; i < SLOTS.length; i++) {
-			Cosmetic worn = module.item(SLOTS[i]);
-			float rowY = ly + i * 11f;
-			Render2D.textMiddle(ctx, Fonts.medium(), SLOTS[i].title, x + PAD, rowY, Ui.TINY, Theme.textFaint());
-			Render2D.textMiddle(ctx, Fonts.semibold(), worn == null ? "None" : worn.title(), x + PAD + 42f, rowY, Ui.TINY,
-				worn == null ? Theme.textDim() : Theme.text());
+		int shown = 0;
+		int more = 0;
+		for (Shelf shelf : SLOTS) {
+			String worn = shelf.worn(module);
+			if (worn == null) continue;
+			if (shown == 3) {
+				more++;
+				continue;
+			}
+			float rowY = ly + shown * 11f;
+			Render2D.textMiddle(ctx, Fonts.medium(), shelf.title, x + PAD, rowY, Ui.TINY, Theme.textFaint());
+			Render2D.textMiddle(ctx, Fonts.semibold(), worn, x + PAD + 46f, rowY, Ui.TINY, Theme.text());
+			shown++;
+		}
+		if (shown == 0) Render2D.textMiddle(ctx, Fonts.medium(), "Nothing worn", x + PAD, ly, Ui.TINY, Theme.textDim());
+		if (more > 0) {
+			Render2D.textMiddle(ctx, Fonts.medium(), "+" + more + " more", x + w - PAD - 40f, ly + 22f, Ui.TINY, Theme.textFaint());
 		}
 	}
 
@@ -238,33 +276,41 @@ final class CosmeticsPage {
 			(int) Math.ceil(CORNER_B.y));
 	}
 
-	/** Chips for the slots, with how many items each has. */
-	private void renderChips(DrawContext ctx, CosmeticsModule module, float x, float y, double mx, double my) {
+	/** Chips for the shelves, a dot on those with something worn; as many rows of them as the width needs. */
+	private void renderChips(DrawContext ctx, CosmeticsModule module, float x, float y, float width, double mx, double my) {
 		chipY = y;
 		float cx = x;
+		float rowY = y;
 		for (int i = 0; i < SLOTS.length; i++) {
-			Cosmetic.Slot s = SLOTS[i];
+			Shelf s = SLOTS[i];
 			String label = s.title;
 			float tw = chipWidth[i].width(Fonts.semibold(), label, Ui.SMALL);
-			boolean worn = module.item(s) != null;
+			boolean worn = s.worn(module) != null;
 			chipW[i] = tw + (worn ? 30f : 22f);
+			if (cx > x && cx + chipW[i] > x + width) {
+				cx = x;
+				rowY += CHIP_H + 6f;
+			}
 			chipX[i] = cx;
-			float hv = chipHover[i].target(Ui.inside(mx, my, cx, y, chipW[i], CHIP_H) ? 1f : 0f).get();
+			chipRowY[i] = rowY;
+			float hv = chipHover[i].target(Ui.inside(mx, my, cx, rowY, chipW[i], CHIP_H) ? 1f : 0f).get();
 			float on = chipActive[i].target(s == slot ? 1f : 0f).get();
-			Render2D.matte(ctx, cx, y, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 10 * hv)),
+			Render2D.matte(ctx, cx, rowY, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 10 * hv)),
 				ColorUtil.withAlpha(Theme.accent(), 60), on), Ui.LIT);
-			Render2D.rim(ctx, cx, y, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 + 16 * hv)),
+			Render2D.rim(ctx, cx, rowY, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 + 16 * hv)),
 				ColorUtil.withAlpha(Theme.accent(), 180), on), Ui.LIT);
-			Render2D.textMiddle(ctx, Fonts.semibold(), label, cx + 11f, y + CHIP_H / 2f, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(on, hv)));
-			// A dot when something of this slot is worn.
-			if (worn) Render2D.circle(ctx, cx + chipW[i] - 11f, y + CHIP_H / 2f, 2.2f, Theme.accent());
+			Render2D.textMiddle(ctx, Fonts.semibold(), label, cx + 11f, rowY + CHIP_H / 2f, Ui.SMALL,
+				ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(on, hv)));
+			// A dot when something of this shelf is worn.
+			if (worn) Render2D.circle(ctx, cx + chipW[i] - 11f, rowY + CHIP_H / 2f, 2.2f, Theme.accent());
 			cx += chipW[i] + 6f;
 		}
+		chipsH = rowY + CHIP_H - y;
 	}
 
-	/** The selected slot's items: a card each, with a live preview, its name, and the accent when worn. */
+	/** The selected shelf's items: a card each, with a live picture, its name, and the accent when worn. */
 	private void renderGrid(DrawContext ctx, CosmeticsModule module, double mx, double my, float pixels) {
-		List<Cosmetic> items = Cosmetic.of(slot);
+		List<Object> items = slot.items();
 		cols = gridW >= 360f ? 4 : gridW >= 250f ? 3 : 2;
 		cardW = (gridW - CARD_GAP * (cols - 1)) / cols;
 		int rows = (items.size() + cols - 1) / cols;
@@ -277,13 +323,14 @@ final class CosmeticsPage {
 		ctx.enableScissor((int) Math.floor(gridX - 4f), (int) Math.floor(gridY), (int) Math.ceil(gridX + gridW + 4f), (int) Math.ceil(gridY + gridH));
 		float alpha = Render2D.alpha();
 		for (int i = 0; i < items.size(); i++) {
-			Cosmetic item = items.get(i);
-			int id = item.ordinal();
+			Object item = items.get(i);
+			int id = INDEX.get(item);
 			float cx = gridX + (i % cols) * (cardW + CARD_GAP);
 			float cy = gridY + (i / cols) * (CARD_H + CARD_GAP) - scroll;
 			boolean hovered = Ui.inside(cmx, cmy, cx, cy, cardW, CARD_H);
 			float hv = cardHover[id].target(hovered ? 1f : 0f).get();
-			float on = cardOn[id].target(module.item(slot) == item ? 1f : 0f).get();
+			boolean worn = item instanceof Wearable w ? module.wears(w) : module.item(((Cosmetic) item).slot) == item;
+			float on = cardOn[id].target(worn ? 1f : 0f).get();
 			if (cy + CARD_H < gridY || cy > gridY + gridH) continue;
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + CARD_H, gridY, gridY + gridH));
 			float top = cy - hv * 1.5f;
@@ -294,21 +341,55 @@ final class CosmeticsPage {
 			float iw = cardW - 8f;
 			float ih = CARD_H - 22f;
 			float turn = (float) Math.sin(clock * 0.8f + i) * (10f + 14f * hv);
-			float yaw = switch (slot) {
-				case HAT -> 205f;
-				case WINGS -> 12f;
-				case CAPE -> 18f;
-			} + turn;
-			TextureSetup image = CARDS[id].render(item, Math.round(iw * pixels), Math.round(ih * pixels), 0.86f, yaw, 14f, motion);
-			if (image != null) Render2D.image(ctx, image, cx + 4f, top + 4f, iw, ih, 0f, 0xFFFFFFFF, 0f, 1f, 1f, 0f, 0);
-			else Render2D.icon(ctx, Icons.SHIRT, cx + cardW / 2f, top + 4f + ih / 2f, 12f, Theme.textFaint());
-			Render2D.textMiddle(ctx, Fonts.semibold(), item.title(), cx + 8f, top + CARD_H - 10f, Ui.SMALL,
+			// Each picture grows into place in its turn.
+			float in = appear.of(i);
+			float px = cx + 4f + Appear.inset(iw, in);
+			float py = top + 4f + Appear.inset(ih, in) + Appear.rise(in);
+			float pw = iw - 2f * Appear.inset(iw, in);
+			float ph = ih - 2f * Appear.inset(ih, in);
+			String title;
+			boolean drawn = false;
+			if (item instanceof Wearable wearable) {
+				title = wearable.title();
+				// As your player wears it: worn on the back seen from behind, a tail from the side, the rest from the front.
+				float yaw = switch (wearable.slot()) {
+					case WINGS, BACKPACK -> 160f;
+					case TAIL -> 120f;
+					default -> 25f;
+				} + turn;
+				if (in > 0f) drawn = Previews.wearable(ctx, px, py, pw, ph, yaw, 10f, 0.92f, wearable, clock * 20f);
+			} else {
+				Cosmetic cosmetic = (Cosmetic) item;
+				title = cosmetic.title();
+				float yaw = switch (cosmetic.slot) {
+					case HAT -> 205f;
+					case WINGS -> 12f;
+					case CAPE -> 18f;
+				} + turn;
+				if (in > 0f) {
+					TextureSetup image = CARDS[cosmetic.ordinal()].render(cosmetic, Math.round(iw * pixels), Math.round(ih * pixels), 0.86f, yaw, 14f, motion);
+					int tint = Math.round(255f * in) << 24 | 0xFFFFFF;
+					if (image != null) Render2D.image(ctx, image, px, py, pw, ph, 0f, tint, 0f, 1f, 1f, 0f, 0);
+					drawn = image != null;
+				}
+			}
+			if (!drawn) Render2D.icon(ctx, Icons.SHIRT, cx + cardW / 2f, top + 4f + ih / 2f, 12f, Theme.textFaint());
+			else if (in < 1f) Render2D.icon(ctx, Icons.SHIRT, cx + cardW / 2f, top + 4f + ih / 2f, 12f, ColorUtil.fade(Theme.textFaint(), 1f - in));
+			Render2D.textMiddle(ctx, Fonts.semibold(), fit(title, cardW - 26f), cx + 8f, top + CARD_H - 10f, Ui.SMALL,
 				ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(hv, on)));
 			if (on > 0.01f) Render2D.icon(ctx, Icons.CHECK, cx + cardW - 10f, top + CARD_H - 10f, 6.5f, ColorUtil.fade(Theme.accent(), on));
 		}
 		Render2D.setAlpha(alpha);
 		ctx.disableScissor();
 		scroller.drawBar(ctx, gridX + gridW + 3f, gridY, gridH, content, inView);
+	}
+
+	/** The name cut to fit the card, with an ellipsis. */
+	private static String fit(String text, float width) {
+		if (Fonts.semibold().width(text, Ui.SMALL) <= width) return text;
+		String cut = text;
+		while (cut.length() > 1 && Fonts.semibold().width(cut + "…", Ui.SMALL) > width) cut = cut.substring(0, cut.length() - 1);
+		return cut.stripTrailing() + "…";
 	}
 
 	private static float pixelScale() {
@@ -332,10 +413,12 @@ final class CosmeticsPage {
 		}
 		if (!Ui.inside(mx, my, viewX, viewY, viewW, viewH)) return false;
 		for (int i = 0; i < SLOTS.length; i++) {
-			if (Ui.inside(mx, my, chipX[i], chipY, chipW[i], CHIP_H)) {
+			if (Ui.inside(mx, my, chipX[i], chipRowY[i], chipW[i], CHIP_H)) {
 				if (slot != SLOTS[i]) {
 					slot = SLOTS[i];
+					shelf = i;
 					scroller.reset();
+					appear.restart();
 				}
 				return true;
 			}
@@ -347,16 +430,18 @@ final class CosmeticsPage {
 			return true;
 		}
 		if (Ui.inside(mx, my, gridX, gridY, gridW, gridH)) {
-			List<Cosmetic> items = Cosmetic.of(slot);
+			List<Object> items = slot.items();
 			for (int i = 0; i < items.size(); i++) {
 				float cx = gridX + (i % cols) * (cardW + CARD_GAP);
 				float cy = gridY + (i / cols) * (CARD_H + CARD_GAP) - scroll;
 				if (!Ui.inside(mx, my, cx, cy, cardW, CARD_H)) continue;
 				if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) openSettings.accept(module);
 				else {
-					module.toggle(items.get(i));
+					Object item = items.get(i);
+					if (item instanceof Wearable wearable) module.toggle(wearable);
+					else module.toggle((Cosmetic) item);
 					// Putting something on with the module off turns it on, so the choice shows.
-					if (!module.isEnabled() && module.item(slot) != null) module.toggle();
+					if (!module.isEnabled() && slot.worn(module) != null) module.toggle();
 				}
 				return true;
 			}
@@ -378,5 +463,53 @@ final class CosmeticsPage {
 
 	void scroll(double amount) {
 		scroller.scroll(amount);
+	}
+
+	/** A shelf of the tab: bkclient's cosmetics of a slot and this mod's own of the matching slot. */
+	private enum Shelf {
+		HATS("Hats", Cosmetic.Slot.HAT, Wearable.Slot.HAT),
+		WINGS("Wings", Cosmetic.Slot.WINGS, Wearable.Slot.WINGS),
+		CAPES("Capes", Cosmetic.Slot.CAPE, null),
+		BACK("Back", null, Wearable.Slot.BACKPACK),
+		EARS("Ears", null, Wearable.Slot.EARS),
+		TAILS("Tails", null, Wearable.Slot.TAIL),
+		PAWS("Paws", null, Wearable.Slot.PAWS),
+		STOCKINGS("Stockings", null, Wearable.Slot.STOCKINGS),
+		HEADS("Heads", null, Wearable.Slot.HEAD);
+
+		final String title;
+		private final Cosmetic.Slot ours;
+		private final Wearable.Slot theirs;
+		private List<Object> items;
+
+		Shelf(String title, Cosmetic.Slot ours, Wearable.Slot theirs) {
+			this.title = title;
+			this.ours = ours;
+			this.theirs = theirs;
+		}
+
+		/** Its cards: bkclient's first, then this mod's own. */
+		List<Object> items() {
+			if (items == null) {
+				List<Object> out = new ArrayList<>();
+				if (theirs != null) out.addAll(Wearables.of(theirs));
+				if (ours != null) out.addAll(Cosmetic.of(ours));
+				items = List.copyOf(out);
+			}
+			return items;
+		}
+
+		/** The name of what is worn on it, or null. */
+		String worn(CosmeticsModule module) {
+			if (theirs != null) {
+				Wearable w = module.wearable(theirs);
+				if (w != null) return w.title();
+			}
+			if (ours != null) {
+				Cosmetic c = module.item(ours);
+				if (c != null) return c.title();
+			}
+			return null;
+		}
 	}
 }

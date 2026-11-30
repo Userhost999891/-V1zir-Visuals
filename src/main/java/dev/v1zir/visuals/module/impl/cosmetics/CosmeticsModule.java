@@ -5,24 +5,53 @@ import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
+import dev.v1zir.visuals.render.model.Wearable;
+import dev.v1zir.visuals.render.model.Wearables;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Cosmetics: a hat, wings and a cape on your player, drawn client side (others see nothing; you can also show
- * your choice on other players). The Cosmetics tab of the click GUI is this module's page.
+ * Cosmetics: what your player wears, drawn client side (others see nothing; you can also show your choice on other
+ * players): bkclient's hats, wings, backpacks, ears, tails, paws, stockings and animal heads (Wearables), and this
+ * mod's own hats, wings and capes. One item per slot; a hat or wings setting holds either kind. The Cosmetics tab of
+ * the click GUI is this module's page.
  */
 public final class CosmeticsModule extends Module {
-	public final ModeSetting hat = add(new ModeSetting("Hat", Cosmetic.NONE, Cosmetic.titles(Cosmetic.Slot.HAT)));
-	public final ModeSetting wings = add(new ModeSetting("Wings", Cosmetic.NONE, Cosmetic.titles(Cosmetic.Slot.WINGS)));
+	public final ModeSetting hat = add(new ModeSetting("Hat", Cosmetic.NONE, titles(Cosmetic.Slot.HAT, Wearable.Slot.HAT)));
+	public final ModeSetting wings = add(new ModeSetting("Wings", Cosmetic.NONE, titles(Cosmetic.Slot.WINGS, Wearable.Slot.WINGS)));
 	public final ModeSetting cape = add(new ModeSetting("Cape", Cosmetic.NONE, Cosmetic.titles(Cosmetic.Slot.CAPE)));
+	public final ModeSetting back = add(new ModeSetting("Back", Cosmetic.NONE, titles(null, Wearable.Slot.BACKPACK)));
+	public final ModeSetting ears = add(new ModeSetting("Ears", Cosmetic.NONE, titles(null, Wearable.Slot.EARS)));
+	public final ModeSetting tail = add(new ModeSetting("Tail", Cosmetic.NONE, titles(null, Wearable.Slot.TAIL)));
+	public final ModeSetting paws = add(new ModeSetting("Paws", Cosmetic.NONE, titles(null, Wearable.Slot.PAWS)));
+	public final ModeSetting stockings = add(new ModeSetting("Stockings", Cosmetic.NONE, titles(null, Wearable.Slot.STOCKINGS)));
+	public final ModeSetting head = add(new ModeSetting("Head", Cosmetic.NONE, titles(null, Wearable.Slot.HEAD)));
 	public final BoolSetting others = add(new BoolSetting("Other players", false));
+	/** Hats, animal heads and ears give way to a helmet. */
 	public final BoolSetting hideUnderHelmet = add(new BoolSetting("Hide hat under helmet", true));
 
 	// The selection as items, resolved again only when a setting's text changes.
 	private final String[] resolvedFor = new String[Cosmetic.Slot.values().length];
 	private final Cosmetic[] resolved = new Cosmetic[Cosmetic.Slot.values().length];
+	private final String[] wornFor = new String[Wearable.Slot.values().length];
+	private final Wearable[] worn = new Wearable[Wearable.Slot.values().length];
 
 	public CosmeticsModule() {
-		super("Cosmetics", "Hats, wings and capes on your player", Category.COSMETICS);
+		super("Cosmetics", "Hats, wings, capes and more on your player", Category.COSMETICS);
+	}
+
+	/** "None", then bkclient's cosmetics of the slot, then this mod's own. */
+	private static String[] titles(@Nullable Cosmetic.Slot ours, Wearable.Slot theirs) {
+		List<String> out = new ArrayList<>();
+		out.add(Cosmetic.NONE);
+		out.addAll(Wearables.titles(theirs));
+		if (ours != null) {
+			String[] own = Cosmetic.titles(ours);
+			for (int i = 1; i < own.length; i++) out.add(own[i]);
+		}
+		return out.toArray(new String[0]);
 	}
 
 	public ModeSetting setting(Cosmetic.Slot slot) {
@@ -33,7 +62,21 @@ public final class CosmeticsModule extends Module {
 		};
 	}
 
-	/** The item worn in a slot, or null. */
+	public ModeSetting setting(Wearable.Slot slot) {
+		return switch (slot) {
+			case HAT -> hat;
+			case WINGS -> wings;
+			case BACKPACK -> back;
+			case EARS -> ears;
+			case TAIL -> tail;
+			case PAWS -> paws;
+			case STOCKINGS -> stockings;
+			case HEAD -> head;
+		};
+	}
+
+	/** This mod's own item worn in a slot, or null (nothing, or one of bkclient's). */
+	@Nullable
 	public Cosmetic item(Cosmetic.Slot slot) {
 		String title = setting(slot).get();
 		int i = slot.ordinal();
@@ -44,16 +87,40 @@ public final class CosmeticsModule extends Module {
 		return resolved[i];
 	}
 
+	/** bkclient's cosmetic worn in a slot, or null (nothing, or one of this mod's own). */
+	@Nullable
+	public Wearable wearable(Wearable.Slot slot) {
+		String title = setting(slot).get();
+		int i = slot.ordinal();
+		if (!title.equals(wornFor[i])) {
+			wornFor[i] = title;
+			worn[i] = Wearables.byTitle(slot, title);
+		}
+		return worn[i];
+	}
+
 	/** Puts an item on, or takes it off if it is already worn. */
 	public void toggle(Cosmetic item) {
 		ModeSetting setting = setting(item.slot);
 		setting.set(setting.is(item.title()) ? Cosmetic.NONE : item.title());
 	}
 
+	/** Puts one of bkclient's cosmetics on, or takes it off if it is already worn. */
+	public void toggle(Wearable item) {
+		ModeSetting setting = setting(item.slot());
+		setting.set(setting.is(item.title()) ? Cosmetic.NONE : item.title());
+	}
+
+	/** True if this item is worn. */
+	public boolean wears(Wearable item) {
+		return setting(item.slot()).is(item.title());
+	}
+
 	@Override
 	public String suffix() {
-		int worn = 0;
-		for (Cosmetic.Slot slot : Cosmetic.Slot.values()) if (item(slot) != null) worn++;
-		return worn == 0 ? null : worn + " on";
+		int count = 0;
+		for (Cosmetic.Slot slot : Cosmetic.Slot.values()) if (item(slot) != null) count++;
+		for (Wearable.Slot slot : Wearable.Slot.values()) if (wearable(slot) != null) count++;
+		return count == 0 ? null : count + " on";
 	}
 }

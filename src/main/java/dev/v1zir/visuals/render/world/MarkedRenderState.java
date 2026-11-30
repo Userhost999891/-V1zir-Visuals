@@ -2,6 +2,7 @@ package dev.v1zir.visuals.render.world;
 
 import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.model.ModelAsset;
+import dev.v1zir.visuals.render.model.Wearable;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -35,4 +36,10 @@ public interface MarkedRenderState {
 	boolean v1zir$plain();
 
 	void v1zir$setPlain(boolean plain);
+
+	/** A picture of one of bkclient's cosmetics (a card in the Cosmetics tab): only it is drawn, not the player. */
+	@Nullable
+	Wearable v1zir$wearable();
+
+	void v1zir$setWearable(@Nullable Wearable wearable);
 }
