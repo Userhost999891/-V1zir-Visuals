@@ -12,6 +12,7 @@ in vec3 vRel;
 in vec3 vNormal;
 in float vLight;
 in float vShade;
+in float vLeaves;
 
 out vec4 fragColor;
 
@@ -41,10 +42,13 @@ void main() {
 	// In the rain: slush, as the flat cover further off has it (snow_cover.fsh).
 	float wet = clamp(Weather.z, 0.0, 1.0);
 	if (wet > 0.0) {
-		float mud = 1.0 - smoothstep(0.32, 0.62, fNoise(vWorld.xz * 0.55 + 17.0) * 0.65 + fNoise(vWorld.xz * 2.3) * 0.35);
-		vec3 slush = vec3(0.6, 0.6, 0.62) * lightRgb;
+		bool leaves = vLeaves > 0.5;
+		// On leaves no mud: the wet snow melts off them in patches (as the flat cover has it), the rest grey-white.
+		if (leaves && smoothstep(0.34, 0.6, fNoise(vWorld.xz * 1.3 + 9.0) * 0.7 + fNoise(vWorld.xz * 4.1) * 0.3) < wet * 0.6) discard;
+		float mud = leaves ? 0.0 : 1.0 - smoothstep(0.32, 0.62, fNoise(vWorld.xz * 0.55 + 17.0) * 0.65 + fNoise(vWorld.xz * 2.3) * 0.35);
+		vec3 slush = (leaves ? vec3(0.78, 0.79, 0.81) : vec3(0.6, 0.6, 0.62)) * lightRgb;
 		vec3 dirt = vec3(0.3, 0.24, 0.18) * lightRgb;
-		color = mix(color, mix(slush, dirt, mud * 0.75), wet * 0.8);
+		color = mix(color, mix(slush, dirt, mud * 0.75), wet * (leaves ? 0.6 : 0.8));
 		float graze = pow(1.0 - clamp(dot(-vRel / max(dist, 0.001), n), 0.0, 1.0), 4.0);
 		color += vec3(0.75, 0.8, 0.88) * SnowCover.z * graze * wet * 0.35;
 	}

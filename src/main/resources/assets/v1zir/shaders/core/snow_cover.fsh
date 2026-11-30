@@ -106,10 +106,14 @@ void main() {
 	// sheen of the sky's light where it is seen at a slant.
 	float wet = clamp(Weather.z, 0.0, 1.0);
 	if (wet > 0.0) {
-		float mud = 1.0 - smoothstep(0.32, 0.62, sNoise(world.xz * 0.55 + 17.0) * 0.65 + sNoise(world.xz * 2.3) * 0.35);
-		vec3 slush = vec3(0.6, 0.6, 0.62) * light;
+		bool leaves = material == FOLIAGE;
+		// On the ground mud shows through in places; on leaves there is none: the wet snow melts off them in patches
+		// (the leaves showing between), what is left grey-white and soaked.
+		float mud = leaves ? 0.0 : 1.0 - smoothstep(0.32, 0.62, sNoise(world.xz * 0.55 + 17.0) * 0.65 + sNoise(world.xz * 2.3) * 0.35);
+		if (leaves) cover *= mix(1.0, smoothstep(0.34, 0.6, sNoise(world.xz * 1.3 + 9.0) * 0.7 + sNoise(world.xz * 4.1) * 0.3), wet * 0.75);
+		vec3 slush = (leaves ? vec3(0.78, 0.79, 0.81) : vec3(0.6, 0.6, 0.62)) * light;
 		vec3 dirt = vec3(0.3, 0.24, 0.18) * light;
-		color = mix(color, mix(slush, dirt, mud * 0.75), wet * 0.8);
+		color = mix(color, mix(slush, dirt, mud * 0.75), wet * (leaves ? 0.6 : 0.8));
 		float graze = pow(1.0 - clamp(dot(-pos / max(dist, 0.001), n), 0.0, 1.0), 4.0);
 		color += vec3(0.75, 0.8, 0.88) * SnowCover.z * graze * wet * 0.35;
 	}

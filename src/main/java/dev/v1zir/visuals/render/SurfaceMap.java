@@ -115,6 +115,11 @@ public final class SurfaceMap {
 	/** Far bands refreshed since the far map was last cleared (it fills faster until all are). */
 	private static int farFilled;
 	private static long dirtyFar;
+	/** Texel columns of the far map written whole since the last upload (the strips the camera moved into along x). */
+	private static final long[] dirtyFarColumns = new long[FAR / 64];
+	/** Far columns gathered for an upload of a strip of them; up to FAR_STRIP wide. */
+	private static ByteBuffer farStrip;
+	private static final int FAR_STRIP = 32;
 	/** The far map holds anything (it is cleared once when Block Reflection is turned off). */
 	private static boolean farKept;
 
@@ -148,7 +153,12 @@ public final class SurfaceMap {
 		}
 		// The columns that came into the window as the camera moved are written at once, not when the rolling refresh
 		// reaches their rows: nothing at the window's edge is ever stale or unknown while you walk, run or fly.
-		if (!fresh && (x != lastX || z != lastZ)) revealColumns(lastX, lastZ, x, z);
+		if (!fresh && (x != lastX || z != lastZ)) {
+			revealColumns(lastX, lastZ, x, z);
+			// The far map too: flying fast, the trees and ground ahead have their snow as soon as they are in reach,
+			// instead of when the far refresh comes round to them (seconds later).
+			if (farKept) revealFar(lastX, lastZ, x, z);
+		}
 		lastX = x;
 		lastY = y;
 		lastZ = z;
@@ -227,7 +237,7 @@ public final class SurfaceMap {
 			dirtyTiles = (1 << LAYERS / 4) - 1;
 			dirtyFar = -1L;
 		}
-		if ((dirtyBands | dirtyTiles) == 0 && dirtyFar == 0L) return true;
+		if ((dirtyBands | dirtyTiles) == 0 && dirtyFar == 0L && !farColumnsDirty()) return true;
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 		// Each band and tile is contiguous in its buffer, so the buffer window is moved instead of slicing it.
 		for (int band = 0; dirtyBands != 0; band++) {
@@ -251,6 +261,8 @@ public final class SurfaceMap {
 			encoder.writeToTexture(gridTexture, grid, NativeImage.Format.RGBA, 0, 0, 0, tile * GRID, GRID, GRID);
 		}
 		grid.clear();
+		// Every band written whole this frame already carries the columns.
+		boolean allBands = dirtyFar == -1L;
 		for (int band = 0; dirtyFar != 0L; band++) {
 			if ((dirtyFar & 1L << band) == 0L) continue;
 			dirtyFar &= ~(1L << band);
@@ -259,7 +271,40 @@ public final class SurfaceMap {
 			encoder.writeToTexture(farTexture, far, NativeImage.Format.RGBA, 0, 0, 0, band * FAR_BAND, FAR, FAR_BAND);
 		}
 		far.clear();
+		if (farColumnsDirty()) {
+			if (!allBands) uploadFarColumns(encoder);
+			java.util.Arrays.fill(dirtyFarColumns, 0L);
+		}
 		return true;
+	}
+
+	private static boolean farColumnsDirty() {
+		for (long bits : dirtyFarColumns) if (bits != 0L) return true;
+		return false;
+	}
+
+	/** The far texel columns written whole (strips the camera moved into along x), a run of them at a time. */
+	private static void uploadFarColumns(CommandEncoder encoder) {
+		if (farStrip == null) farStrip = MemoryUtil.memAlloc(FAR_STRIP * FAR * 4);
+		int column = 0;
+		while (column < FAR) {
+			if ((dirtyFarColumns[column >> 6] & 1L << (column & 63)) == 0L) {
+				column++;
+				continue;
+			}
+			int start = column;
+			while (column < FAR && column - start < FAR_STRIP && (dirtyFarColumns[column >> 6] & 1L << (column & 63)) != 0L) column++;
+			int width = column - start;
+			farStrip.clear();
+			for (int row = 0; row < FAR; row++) {
+				int from = (row * FAR + start) * 4;
+				far.limit(from + width * 4).position(from);
+				farStrip.put(far);
+			}
+			far.clear();
+			farStrip.flip();
+			encoder.writeToTexture(farTexture, farStrip, NativeImage.Format.RGBA, 0, 0, start, 0, width, FAR);
+		}
 	}
 
 	private static void refreshColumns(int cx, int cz) {
@@ -298,6 +343,46 @@ public final class SurfaceMap {
 			for (int bz = from; bz < to; bz++) {
 				for (int bx = x - half; bx < x + half; bx++) nearColumn(((bz & COLUMNS - 1) * COLUMNS + (bx & COLUMNS - 1)) * 4, bx, bz, bottom);
 				dirtyBands |= 1 << ((bz & COLUMNS - 1) / BAND);
+			}
+		}
+	}
+
+	/** The far columns that are in the window around (x, z) and were not in the one around (ox, oz), written now. */
+	private static void revealFar(int ox, int oz, int x, int z) {
+		int bottom = world.getBottomY();
+		int half = FAR / 2;
+		if (x != ox) {
+			// A strip along the side the camera moved to, the window's whole depth; uploaded as columns of texels.
+			int from = x > ox ? Math.max(ox + half, x - half) : x - half;
+			int to = x > ox ? x + half : Math.min(ox - half, x + half);
+			for (int bx = from; bx < to; bx++) {
+				int chunkZ = Integer.MIN_VALUE;
+				WorldChunk chunk = null;
+				for (int bz = z - half; bz < z + half; bz++) {
+					if (bz >> 4 != chunkZ) {
+						chunkZ = bz >> 4;
+						chunk = world.isChunkLoaded(bx >> 4, chunkZ) ? world.getChunk(bx >> 4, chunkZ) : null;
+					}
+					farColumn(((bz & FAR - 1) * FAR + (bx & FAR - 1)) * 4, chunk, bx, bz, bottom);
+				}
+				int column = bx & FAR - 1;
+				dirtyFarColumns[column >> 6] |= 1L << (column & 63);
+			}
+		}
+		if (z != oz) {
+			int from = z > oz ? Math.max(oz + half, z - half) : z - half;
+			int to = z > oz ? z + half : Math.min(oz - half, z + half);
+			for (int bz = from; bz < to; bz++) {
+				int chunkX = Integer.MIN_VALUE;
+				WorldChunk chunk = null;
+				for (int bx = x - half; bx < x + half; bx++) {
+					if (bx >> 4 != chunkX) {
+						chunkX = bx >> 4;
+						chunk = world.isChunkLoaded(chunkX, bz >> 4) ? world.getChunk(chunkX, bz >> 4) : null;
+					}
+					farColumn(((bz & FAR - 1) * FAR + (bx & FAR - 1)) * 4, chunk, bx, bz, bottom);
+				}
+				dirtyFar |= 1L << ((bz & FAR - 1) / FAR_BAND);
 			}
 		}
 	}

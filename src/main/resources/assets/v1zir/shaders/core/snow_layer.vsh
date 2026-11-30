@@ -24,6 +24,8 @@ out vec3 vRel;
 out vec3 vNormal;
 out float vLight;
 out float vShade;
+// 1 for snow lying on leaves.
+out float vLeaves;
 
 const int HALF = 24;
 // How far in from an open edge the surface starts to round off, and how far the snow hangs over the edge.
@@ -90,6 +92,7 @@ void cull() {
 	vNormal = vec3(0.0, 1.0, 0.0);
 	vLight = 0.0;
 	vShade = 1.0;
+	vLeaves = 0.0;
 }
 
 void main() {
@@ -144,5 +147,6 @@ void main() {
 	vWorld = CameraPos.xyz + rel;
 	vNormal = normal;
 	vLight = own.y;
+	vLeaves = own.z;
 	gl_Position = ViewProj * vec4(rel, 1.0);
 }
