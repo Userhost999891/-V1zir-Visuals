@@ -26,33 +26,39 @@ import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The emote wheel: eight emotes round a circle, each tile showing your own player doing it over and over, the one the
- * mouse points at (from the middle outwards) lit, grown and played large in the middle with its name. Letting go of
- * the wheel's key plays it, as does a click; choosing the emote that is playing stops it; a right click or Escape
- * closes the wheel. The mouse wheel turns the pages when there are more than eight. It shrinks to fit small windows.
+ * The emote wheel: a ring of eight glass pills round a dark disc, each with its emote's icon, unfolding one after
+ * another as the wheel opens. The pill the mouse points at (from the middle outwards) lifts out in the accent, a
+ * pointer on the disc's rim turns towards it, and in the disc your own player does that emote, with its name. Letting
+ * go of the wheel's key plays it, as does a click; choosing the emote that is playing stops it; a right click or
+ * Escape closes the wheel. The mouse wheel turns the pages (dots under the name) when there are more than eight. It
+ * shrinks to fit small windows.
  * <p>
  * Adapted from bkclient's EmoteWheelScreen (Copyright (c) 2026 bkclient, used under its licence, see
- * THIRD_PARTY_NOTICES.md): its layout, choosing by the pointer's angle, release to play and pages; drawn here with
- * the theme's glass, with the players in the tiles instead of bkclient's pictures.
+ * THIRD_PARTY_NOTICES.md): choosing by the pointer's angle, release to play and pages; the design is this mod's own.
  */
 public final class EmoteWheelScreen extends Screen {
 	private static final int SLOTS = 8;
-	private static final float RADIUS = 104f;
-	private static final float TILE_W = 52f;
-	private static final float TILE_H = 64f;
-	/** The middle: a larger player doing the emote pointed at. */
-	private static final float MIDDLE = 46f;
+	/** The ring's outer radius and the pills' thickness. */
+	private static final float OUTER = 118f;
+	private static final float THICK = 30f;
+	/** Degrees between a pill's two round ends' centres (the ends add the rest of its eighth). */
+	private static final float SPAN = 25f;
+	/** The middle disc: your player doing the emote pointed at. */
+	private static final float CENTER = 62f;
 	/** Pointing closer to the middle than this chooses nothing. */
-	private static final float DEAD_ZONE = 34f;
+	private static final float DEAD_ZONE = 40f;
 	private static final float DEG = (float) (Math.PI / 180.0);
 
 	private final int openKey;
 	private final long openedAt = System.currentTimeMillis();
 	private int page;
 	private int hovered = -1;
-	private float appear;
 	private final Anim[] grow = new Anim[SLOTS];
 	private final Anim middleFade = new Anim(0f, 10f);
+	private final Anim pointer = new Anim(0f, 14f);
+	/** Where the pointer on the disc's rim points, degrees clockwise from twelve o'clock (eased round). */
+	private float pointerAngle;
+	private long lastFrame;
 	/** One of each per preview (the tiles and the middle): they are drawn later in the frame, from what they hold. */
 	private final EmotePose[] poses = new EmotePose[SLOTS + 1];
 	private final Quaternionf[] rotations = new Quaternionf[SLOTS + 1];
@@ -95,13 +101,14 @@ public final class EmoteWheelScreen extends Screen {
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		appear = Math.min(1f, appear + 0.12f);
+		float seconds = (System.currentTimeMillis() - openedAt) / 1000f;
+		float open = ease(Math.clamp(seconds / 0.24f, 0f, 1f));
 		float cx = width / 2f;
 		float cy = height / 2f;
-		float outer = RADIUS + TILE_H / 2f + 12f;
+		float outer = OUTER + 16f;
 		// Smaller windows get a smaller wheel.
 		float fit = Math.min(1f, (Math.min(width, height) - 16f) / (outer * 2f));
-		float scale = fit * (0.7f + 0.3f * Anim.easeOutCubic(appear));
+		float scale = fit * (0.9f + 0.1f * open);
 		float dx = (mouseX - cx) / scale;
 		float dy = (mouseY - cy) / scale;
 		hovered = -1;
@@ -115,76 +122,102 @@ public final class EmoteWheelScreen extends Screen {
 			choose(hovered);
 			return;
 		}
-		float alpha = appear;
-		Render2D.setAlpha(alpha);
-		Render2D.rect(ctx, 0f, 0f, width, height, 0x66000000);
+		long now = System.nanoTime();
+		float dt = lastFrame == 0L ? 0f : Math.min(0.1f, (now - lastFrame) / 1.0e9f);
+		lastFrame = now;
+		Render2D.setAlpha(open);
+		Render2D.rect(ctx, 0f, 0f, width, height, 0x70000000);
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(cx, cy);
 		m.scale(scale, scale);
-		Render2D.shadow(ctx, -outer, -outer, outer * 2f, outer * 2f, outer, 22f, 0x70000000);
-		Render2D.panel(ctx, -outer, -outer, outer * 2f, outer * 2f, outer);
 		int accent = Theme.accent();
-		// A soft light in the direction pointed at.
-		if (hovered >= 0) {
-			double a = Math.toRadians(-90.0 + hovered * 360.0 / SLOTS);
-			float hx = (float) Math.cos(a) * RADIUS;
-			float hy = (float) Math.sin(a) * RADIUS;
-			Render2D.glow(ctx, hx - 30f, hy - 30f, 60f, 60f, 30f, 28f, ColorUtil.withAlpha(accent, 70), ColorUtil.withAlpha(accent, 70));
-		}
+		// A soft dark pool under the ring, and two hairline guides round it.
+		Render2D.shadow(ctx, -outer, -outer, outer * 2f, outer * 2f, outer, 26f, 0x80000000);
+		Render2D.ring(ctx, 0f, 0f, OUTER + 10f, 1f, 0x1AFFFFFF);
+		Render2D.ring(ctx, 0f, 0f, OUTER - THICK - 9f, 1f, 0x14FFFFFF);
 		Emote playing = EmotePlayer.current();
-		float seconds = (System.currentTimeMillis() - openedAt) / 1000f;
+		// The pills round the ring, unfolding one after another as the wheel opens.
 		for (int slot = 0; slot < SLOTS; slot++) {
 			Emote emote = emoteAt(slot);
+			float in = ease(Math.clamp((seconds - 0.03f - slot * 0.035f) / 0.2f, 0f, 1f));
+			float g = grow[slot].target(slot == hovered ? 1f : 0f).get();
+			if (in <= 0f) continue;
+			boolean active = emote != null && emote == playing;
+			float radius = OUTER + 6f * g;
+			float thick = THICK + 5f * g;
+			float sweep = SPAN * in;
+			int base = emote == null ? 0x30141418 : 0xD8141419;
+			int fill = active ? ColorUtil.lerp(base, ColorUtil.withAlpha(accent, 150), 0.6f) : base;
+			fill = ColorUtil.lerp(fill, ColorUtil.withAlpha(accent, 235), g);
+			m.pushMatrix();
+			m.rotate((slot * (360f / SLOTS) - SPAN / 2f) * DEG);
+			if (g > 0.01f) Render2D.arc(ctx, 0f, 0f, radius + 5f, thick + 10f, sweep / 360f, ColorUtil.withAlpha(accent, Math.round(55 * g)));
+			Render2D.arc(ctx, 0f, 0f, radius, thick, sweep / 360f, fill);
+			// The glass's lit outer edge.
+			Render2D.arc(ctx, 0f, 0f, radius, 1.2f, sweep / 360f, ColorUtil.withAlpha(0xFFFFFF, Math.round(36 + 70 * g)));
+			m.popMatrix();
 			if (emote == null) continue;
 			double a = Math.toRadians(-90.0 + slot * 360.0 / SLOTS);
-			float tx = (float) Math.cos(a) * RADIUS;
-			float ty = (float) Math.sin(a) * RADIUS;
-			boolean hot = slot == hovered;
-			boolean active = emote == playing;
-			float g = grow[slot].target(hot ? 1f : 0f).get();
-			float w = TILE_W * (1f + 0.12f * g);
-			float h = TILE_H * (1f + 0.12f * g);
-			float x = tx - w / 2f;
-			float y = ty - h / 2f;
-			int plate = active ? ColorUtil.withAlpha(accent, 90) : ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 30 * g));
-			if (g > 0.01f) Render2D.shadow(ctx, x, y, w, h, 12f, 10f, ColorUtil.withAlpha(accent, Math.round(80 * g)));
-			Render2D.round(ctx, x, y, w, h, 12f, plate);
-			Render2D.outline(ctx, x, y, w, h, 12f, 1f, hot || active ? ColorUtil.withAlpha(accent, 210) : 0x24FFFFFF);
-			// The player doing it (each tile at its own point of the loop), coming in round the wheel one tile after
-			// another as it opens; its name under it, and a small icon.
-			float in = Math.clamp((seconds - 0.05f - slot * 0.035f) / 0.22f, 0f, 1f);
-			in = in * in * (3f - 2f * in);
-			if (in > 0f) {
-				float iw = (w - 6f) * 0.1f * (1f - in);
-				float ih = (h - 13f) * 0.1f * (1f - in);
-				preview(ctx, slot, emote, seconds + slot * 0.37f, x + 3f + iw, y + 2f + ih + 2.5f * (1f - in), w - 6f - 2f * iw, h - 13f - 2f * ih, 20f);
-			}
-			SdfFont small = Fonts.semibold();
-			float nw = small.width(emote.title, 5.5f);
-			Render2D.text(ctx, small, emote.title, tx - nw / 2f, y + h - 9.5f, 5.5f, hot || active ? Theme.text() : Theme.textDim());
-			Render2D.icon(ctx, emote.icon, x + 8f, y + 8f, 6.5f, ColorUtil.withAlpha(hot || active ? accent : 0xFFFFFF, 200));
+			float r = radius - thick / 2f;
+			float ix = (float) Math.cos(a) * r;
+			float iy = (float) Math.sin(a) * r;
+			int iconColor = ColorUtil.withAlpha(0xFFFFFF, Math.round((g > 0.5f || active ? 255 : 205) * in));
+			Render2D.icon(ctx, emote.icon, ix, iy, 11f + 2.5f * g, iconColor);
+			// A dot on the one playing.
+			if (active) Render2D.circle(ctx, ix, iy + 10f + g, 1.6f, ColorUtil.withAlpha(0xFFFFFF, Math.round(230 * in)));
 		}
-		// The middle: the emote pointed at (or playing), large, with its name and what a click does.
+		// The middle: a dark disc with a pointer of the accent on its rim, turning to where you point.
+		float disc = CENTER * (0.86f + 0.14f * open);
+		Render2D.circle(ctx, 0f, 0f, disc + 1f, 0x2EFFFFFF);
+		Render2D.circle(ctx, 0f, 0f, disc, 0xEB0D0D11);
+		float point = pointer.target(hovered >= 0 ? 1f : 0f).get();
+		if (hovered >= 0) {
+			float target = hovered * (360f / SLOTS);
+			float diff = ((target - pointerAngle) % 360f + 540f) % 360f - 180f;
+			pointerAngle += diff * Math.min(1f, dt * 16f);
+		}
+		if (point > 0.01f) {
+			m.pushMatrix();
+			m.rotate((pointerAngle - 18f) * DEG);
+			Render2D.arc(ctx, 0f, 0f, disc + 5f, 3f, 36f / 360f, ColorUtil.withAlpha(accent, Math.round(230 * point)));
+			m.popMatrix();
+		}
+		// The emote pointed at (or playing), your player doing it, its name and what a click does.
 		Emote shown = hovered >= 0 ? emoteAt(hovered) : playing;
 		float mid = middleFade.target(shown != null ? 1f : 0f).get();
-		Render2D.round(ctx, -MIDDLE, -MIDDLE, MIDDLE * 2f, MIDDLE * 2f, MIDDLE, 0x26000000);
-		if (shown != null && mid > 0.02f) {
-			Render2D.setAlpha(alpha * mid);
-			preview(ctx, SLOTS, shown, seconds, -MIDDLE * 0.7f, -MIDDLE * 0.92f, MIDDLE * 1.4f, MIDDLE * 1.3f, 30f);
-			Render2D.setAlpha(alpha);
+		float stage = ease(Math.clamp((seconds - 0.12f) / 0.22f, 0f, 1f));
+		if (shown != null && mid > 0.02f && stage > 0f) {
+			float pw = disc * 1.2f;
+			float ph = disc * 1.18f;
+			float inset = 0.1f * (1f - stage);
+			preview(ctx, SLOTS, shown, seconds, -pw / 2f + pw * inset, -disc * 0.92f + ph * inset, pw * (1f - 2f * inset), ph * (1f - 2f * inset), 24f);
+		} else {
+			Render2D.icon(ctx, dev.v1zir.visuals.render.font.Icons.SMILE, 0f, -disc * 0.28f, 22f, ColorUtil.withAlpha(0xFFFFFF, 60));
 		}
 		SdfFont title = Fonts.semibold();
 		SdfFont font = Fonts.medium();
 		String label = shown != null ? shown.title : "Emotes";
-		float tw = title.width(label, 8.5f);
-		Render2D.text(ctx, title, label, -tw / 2f, MIDDLE * 0.5f, 8.5f, Theme.text());
-		String hint = shown == null ? "Point at an emote" : shown == playing ? "Click to stop"
-			: pages() > 1 ? "Scroll: page " + (page + 1) + "/" + pages() : "Release or click";
-		float hw = font.width(hint, 5.5f);
-		Render2D.text(ctx, font, hint, -hw / 2f, MIDDLE * 0.5f + 10f, 5.5f, Theme.textDim());
+		float tw = title.width(label, 8f);
+		Render2D.text(ctx, title, label, -tw / 2f, disc * 0.36f, 8f, Theme.text());
+		String hint = shown == null ? "Point at an emote" : shown == playing ? "Click to stop" : "Release or click";
+		float hw = font.width(hint, 5.3f);
+		Render2D.text(ctx, font, hint, -hw / 2f, disc * 0.36f + 10f, 5.3f, Theme.textDim());
+		// The pages, as dots, when there are more than one (the mouse wheel turns them).
+		int pages = pages();
+		if (pages > 1) {
+			float dotsW = (pages - 1) * 6f;
+			for (int i = 0; i < pages; i++) {
+				Render2D.circle(ctx, -dotsW / 2f + i * 6f, disc * 0.36f + 21f, i == page ? 1.8f : 1.3f,
+					i == page ? ColorUtil.withAlpha(accent, 230) : 0x66FFFFFF);
+			}
+		}
 		m.popMatrix();
 		Render2D.setAlpha(1f);
+	}
+
+	private static float ease(float t) {
+		return 1f - (1f - t) * (1f - t) * (1f - t);
 	}
 
 	/**

@@ -83,7 +83,8 @@ podgląd i karta każdego peta.
 
 ### Emotes (osobna zakładka)
 **Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
-i obrót; w każdym polu koła twoja postać robi daną emotkę, a wskazana gra w dużym podglądzie na środku; kamera
+i obrót; koło to pierścień szklanych segmentów z ikonami emotek, które rozwijają się po kolei przy otwieraniu;
+wskazany segment wysuwa się w kolorze motywu, a w środku koła twoja postać robi tę emotkę; kamera
 sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty). Zakładka jak Knives: wybrana emotka
 w dużym podglądzie z przyciskiem Play i karta każdej emotki.
 
