@@ -35,7 +35,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.TitleScreen;
 import org.lwjgl.glfw.GLFW;
@@ -62,7 +61,7 @@ public final class V1zirClient implements ClientModInitializer {
 		// Grass and the like, wrapped so Winter's snow can bury them.
 		ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) -> {
 			if (context.state().isOf(Blocks.COBWEB)) return new CobwebModel(model);
-			if (SnowBuriedModel.BURIED.contains(Registries.BLOCK.getId(context.state().getBlock()).getPath())) return new SnowBuriedModel(model);
+			if (SnowBuriedModel.buries(context.state())) return new SnowBuriedModel(model);
 			return model;
 		}));
 		// Cosmetics ride on the player model as one more feature of the player renderers.

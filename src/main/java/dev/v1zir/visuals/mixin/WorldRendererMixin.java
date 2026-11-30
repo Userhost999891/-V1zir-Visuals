@@ -10,6 +10,7 @@ import dev.v1zir.visuals.render.FragScan;
 import dev.v1zir.visuals.render.Reflections;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
 import dev.v1zir.visuals.render.sky.SkyRenderer;
+import dev.v1zir.visuals.render.world.SnowBuriedModel;
 import dev.v1zir.visuals.render.world.WorldEffectRenderer;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
@@ -83,10 +84,13 @@ public abstract class WorldRendererMixin {
 		if (SkyRenderer.active() && SkyRenderer.hideVanillaClouds()) ci.cancel();
 	}
 
-	/** Block Highlight draws its own outline; it is only told here that vanilla wanted one this frame. */
+	/**
+	 * Block Highlight draws its own outline; it is only told here that vanilla wanted one this frame. Grass and the
+	 * like under Winter's snow are not drawn, so they get no outline from either.
+	 */
 	@Inject(method = "drawBlockOutline", at = @At("HEAD"), cancellable = true)
 	private void v1zir$blockOutline(CallbackInfo ci) {
-		if (BlockHighlightModule.replacesOutline()) ci.cancel();
+		if (SnowBuriedModel.targetBuried() || BlockHighlightModule.replacesOutline()) ci.cancel();
 	}
 
 	@Inject(method = "renderBlockDamage", at = @At("HEAD"), cancellable = true)
