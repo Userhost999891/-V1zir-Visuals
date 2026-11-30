@@ -54,13 +54,25 @@ Jump Circles (tylko przy skoku), China Hat, Trails, Block Highlight, Break Effec
 **TNT Timer** (czas do wybuchu nad zapalonym TNT i wagonikiem z TNT, z paskiem lontu; biały, potem bursztynowy
 i czerwony, a w ostatniej sekundzie pulsuje na czerwono; z bliska większy, z daleka mniejszy).
 
-### Pets & Emotes (osobna zakładka)
+### Characters (osobna zakładka)
+**Characters** (zamień się w postać: 32 postacie, m.in. Tralalero Tralala, Tung Tung Tung Sahur, Bombardino
+Coccodrillo, Ballerina Cappuccina czy Brr Brr Patapim; postać stoi tam, gdzie ty, jest wysoka jak gracz i ma swoje
+animacje – stoi, chodzi, gdy idziesz, i atakuje, gdy machasz ręką; głową rozgląda się za twoim wzrokiem; widzisz ją
+tylko ty). Zakładka jak Knives: duży podgląd wybranej postaci (Idle, Walk, Attack, obracany myszą) i karta każdej
+postaci z jej żywym podglądem.
+
+### Pets (osobna zakładka)
 **Pets** (zwierzak, który chodzi obok ciebie – kot, pies, lis, papuga, królik, żaba, aksolotl, pszczoła, panda,
 nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
-fruwają niżej, a kot i pies potrafią usiąść; widzisz go tylko ty).
+fruwają niżej, a kot i pies potrafią usiąść; albo pet z bkclient – Big Cat, Capybara, Guinea Pig, Bamboo Panda, Perch
+lub Piggy – który unosi się przy twoim ramieniu i ma swoją animację; widzisz go tylko ty). Zakładka jak Knives: duży
+podgląd i karta każdego peta.
+
+### Emotes (osobna zakładka)
 **Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
 i obrót; w każdym polu koła twoja postać robi daną emotkę, a wskazana gra w dużym podglądzie na środku; kamera
-sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty).
+sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty). Zakładka jak Knives: wybrana emotka
+w dużym podglądzie z przyciskiem Play i karta każdej emotki.
 
 ### Combat
 **Chams** (gracze i opcjonalnie moby jako Glass – szkło z jasną krawędzią, Glow – świecąca
@@ -211,5 +223,6 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
 - **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
   licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
   Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember, Emotes
-  (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient.
+  (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient, Characters i pety z modelami (z jego
+  modelami, teksturami i animacjami postaci i petów).
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

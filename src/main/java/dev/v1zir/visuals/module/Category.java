@@ -12,8 +12,12 @@ public enum Category {
 	HUD("Hud", Icons.LAYOUT_DASHBOARD, "Info", "Widgets", "Media"),
 	KNIVES("Knives", Icons.SWORD),
 	COSMETICS("Cosmetics", Icons.SHIRT),
-	/** Pets and emotes: a pet that follows you and the emote wheel. */
-	PETS("Pets & Emotes", Icons.SMILE),
+	/** Characters to turn into, a library like Knives. */
+	CHARACTERS("Characters", Icons.PERSON_STANDING),
+	/** A pet that follows you, a library like Knives. */
+	PETS("Pets", Icons.PAW_PRINT),
+	/** The emote wheel and its emotes, a library like Knives. */
+	EMOTES("Emotes", Icons.SMILE),
 	/** The Pack Mixer: which resource pack each texture comes from. */
 	PACKS("Packs", Icons.LAYERS),
 	/** Pinned to the bottom of the sidebar, above the profile footer. */

@@ -5,6 +5,7 @@ import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.module.setting.NumberSetting;
+import dev.v1zir.visuals.render.model.ModelPets;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.world.ClientWorld;
@@ -31,9 +32,11 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * A pet that keeps you company: a cat, dog, fox, parrot, rabbit, frog, axolotl, bee, panda, bat, chicken or turtle,
@@ -46,9 +49,15 @@ import java.util.Optional;
  * animals and their variants, the following, the orbits and adding the pet to the entities a frame draws; rewritten
  * for this mod, with dog breeds, frog types, rabbit coats, babies, the pet keeping to the ground while you jump and
  * staying put while it sits.
+ * <p>
+ * The model pets (ModelPets: a big cat, a capybara, a guinea pig, a bamboo panda, a perch and a piggy) float at your
+ * shoulder instead, drawn with your player.
  */
 public final class PetsModule extends Module {
-	private static final String[] ANIMALS = {"Cat", "Dog", "Fox", "Parrot", "Rabbit", "Frog", "Axolotl", "Bee", "Panda", "Bat", "Chicken", "Turtle"};
+	/** The game's animals, which walk with you as entities of the client's own. */
+	public static final String[] MOBS = {"Cat", "Dog", "Fox", "Parrot", "Rabbit", "Frog", "Axolotl", "Bee", "Panda", "Bat", "Chicken", "Turtle"};
+	/** Every pet: the animals, then the model pets. */
+	public static final String[] ANIMALS = Stream.concat(Stream.of(MOBS), ModelPets.ALL.stream().map(ModelPets.Entry::name)).toArray(String[]::new);
 	private static final String[] CATS = {"Tabby", "Black", "Red", "Siamese", "British Shorthair", "Calico", "Persian", "Ragdoll", "White", "Jellie", "All Black"};
 	private static final String[] CAT_IDS = {"tabby", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "white", "jellie", "all_black"};
 	private static final String[] DOGS = {"Pale", "Woods", "Ashen", "Black", "Chestnut", "Rusty", "Spotted", "Striped", "Snowy"};
@@ -76,11 +85,11 @@ public final class PetsModule extends Module {
 	public final ModeSetting axolotl = add(new ModeSetting("Axolotl color", "Pink", AXOLOTLS).visibleIf(() -> animal.is("Axolotl")));
 	public final ModeSetting panda = add(new ModeSetting("Panda gene", "Normal", PANDAS).visibleIf(() -> animal.is("Panda")));
 	public final BoolSetting baby = add(new BoolSetting("Baby", false)
-		.visibleIf(() -> !animal.is("Parrot") && !animal.is("Frog") && !animal.is("Bat")));
+		.visibleIf(() -> modelPet() == null && !animal.is("Parrot") && !animal.is("Frog") && !animal.is("Bat")));
 	public final BoolSetting sitting = add(new BoolSetting("Sitting", false).visibleIf(() -> animal.is("Cat") || animal.is("Dog")));
 	/** Where the pet walks, from you: to the right (left below zero) and ahead (behind below zero). */
 	public final NumberSetting side = add(new NumberSetting("Side", 1.1, -3.0, 3.0, 0.1).suffix(" m"));
-	public final NumberSetting ahead = add(new NumberSetting("Ahead", 0.4, -3.0, 3.0, 0.1).suffix(" m"));
+	public final NumberSetting ahead = add(new NumberSetting("Ahead", 0.4, -3.0, 3.0, 0.1).suffix(" m").visibleIf(() -> modelPet() == null));
 
 	private LivingEntity pet;
 	private ClientWorld world;
@@ -103,11 +112,19 @@ public final class PetsModule extends Module {
 		world = null;
 	}
 
+	/** The model pet chosen, or null for one of the game's animals. */
+	@Nullable
+	public ModelPets.Entry modelPet() {
+		return ModelPets.byName(animal.get());
+	}
+
 	@Override
 	public void onTick() {
 		ClientPlayerEntity player = mc.player;
-		if (player == null || mc.world == null) {
+		// A model pet is drawn with the player (ModelPets): no entity of its own.
+		if (player == null || mc.world == null || modelPet() != null) {
 			pet = null;
+			madeAs = "";
 			return;
 		}
 		String as = animal.get() + (baby.on() ? " baby" : "");
@@ -133,8 +150,23 @@ public final class PetsModule extends Module {
 		states.add(mc.getEntityRenderDispatcher().getAndUpdateRenderState(pet, tickDelta));
 	}
 
+	/**
+	 * One of the game's animals as the Pets tab shows it: an entity of the client's own in the current world, its breed
+	 * or colour as chosen; null without a world or for a model pet.
+	 */
+	@Nullable
+	public LivingEntity preview(String name) {
+		if (mc.world == null || ModelPets.byName(name) != null) return null;
+		Entity made = type(name).create(mc.world, SpawnReason.COMMAND);
+		if (!(made instanceof LivingEntity living)) return null;
+		if (living instanceof TameableEntity tame) tame.setTamed(true, false);
+		if (living instanceof BatEntity bat) bat.setRoosting(false);
+		dress(living);
+		return living;
+	}
+
 	private void spawn(ClientPlayerEntity player) {
-		Entity made = type().create(mc.world, SpawnReason.COMMAND);
+		Entity made = type(animal.get()).create(mc.world, SpawnReason.COMMAND);
 		if (!(made instanceof LivingEntity living)) {
 			pet = null;
 			return;
@@ -156,8 +188,8 @@ public final class PetsModule extends Module {
 		applyVariants();
 	}
 
-	private EntityType<?> type() {
-		return switch (animal.get()) {
+	private static EntityType<?> type(String name) {
+		return switch (name) {
 			case "Dog" -> EntityType.WOLF;
 			case "Fox" -> EntityType.FOX;
 			case "Parrot" -> EntityType.PARROT;
@@ -274,10 +306,21 @@ public final class PetsModule extends Module {
 
 	/** The breed, colour or gene chosen, set again only when a choice changes. */
 	private void applyVariants() {
-		int chosen = cat.index() | dog.index() << 4 | fox.index() << 8 | parrot.index() << 10 | rabbit.index() << 13
-			| frog.index() << 16 | axolotl.index() << 18 | panda.index() << 21;
+		int chosen = variants();
 		if (chosen == variantsApplied || pet == null || mc.world == null) return;
 		variantsApplied = chosen;
+		dress(pet);
+	}
+
+	/** The variant settings, packed: they change when this does. */
+	public int variants() {
+		return cat.index() | dog.index() << 4 | fox.index() << 8 | parrot.index() << 10 | rabbit.index() << 13
+			| frog.index() << 16 | axolotl.index() << 18 | panda.index() << 21;
+	}
+
+	/** Gives an animal the breed, colour or gene chosen for its kind. */
+	public void dress(LivingEntity pet) {
+		if (mc.world == null) return;
 		if (pet instanceof CatEntity) {
 			entry(RegistryKeys.CAT_VARIANT, CAT_IDS[Math.min(cat.index(), CAT_IDS.length - 1)])
 				.ifPresent(v -> pet.setComponent(DataComponentTypes.CAT_VARIANT, v));

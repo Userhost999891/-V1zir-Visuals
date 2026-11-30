@@ -189,6 +189,8 @@ public final class EmoteWheelScreen extends Screen {
 		if (client == null || client.player == null) return;
 		float time = emote.loop ? t : Math.min(t % (emote.length + 0.6f), emote.length);
 		EntityRenderState state = client.getEntityRenderDispatcher().getAndUpdateRenderState(client.player, 1f);
+		// The emotes are the player's: shown on the player even while you are a character.
+		((MarkedRenderState) state).v1zir$setPlain(true);
 		state.light = 0xF000F0;
 		state.outlineColor = 0;
 		state.shadowPieces.clear();

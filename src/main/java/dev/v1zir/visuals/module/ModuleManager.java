@@ -75,6 +75,7 @@ import dev.v1zir.visuals.module.impl.visuals.HandChamsModule;
 import dev.v1zir.visuals.module.impl.visuals.MotionBlurModule;
 import dev.v1zir.visuals.module.impl.visuals.NametagsModule;
 import dev.v1zir.visuals.module.impl.visuals.EmotesModule;
+import dev.v1zir.visuals.module.impl.visuals.CharactersModule;
 import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.visuals.NoRenderModule;
 import dev.v1zir.visuals.module.impl.visuals.RainEffectsModule;
@@ -146,6 +147,7 @@ public final class ModuleManager {
 		register(new NametagsModule());
 		register(new PetsModule());
 		register(new EmotesModule());
+		register(new CharactersModule());
 		// impl.effects
 		register(new ChamsModule());
 		register(new EspModule());

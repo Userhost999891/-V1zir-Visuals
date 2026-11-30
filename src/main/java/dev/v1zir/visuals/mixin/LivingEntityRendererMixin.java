@@ -1,16 +1,22 @@
 package dev.v1zir.visuals.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.v1zir.visuals.module.impl.effects.ChamsModule;
 import dev.v1zir.visuals.render.emote.EmotePose;
+import dev.v1zir.visuals.render.model.Characters;
+import dev.v1zir.visuals.render.model.ModelAsset;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.command.ModelCommandRenderer;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
@@ -21,12 +27,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Kill Effects: a body that shattered is not drawn at all (no model, armour or held items). Chams: the
- * body model is captured as it is submitted, and the styles that replace the body skip vanilla's draw.
+ * body model is captured as it is submitted, and the styles that replace the body skip vanilla's draw. Characters:
+ * your player turned into one is drawn as the character's model instead, without its features (armour, held items,
+ * cape, cosmetics).
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
 	private static final String RENDER = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V";
 	private static final String SUBMIT_MODEL = "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/RenderLayer;IIILnet/minecraft/client/texture/Sprite;ILnet/minecraft/client/render/command/ModelCommandRenderer$CrumblingOverlayCommand;)V";
+	private static final String FEATURE_RENDER = "Lnet/minecraft/client/render/entity/feature/FeatureRenderer;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;ILnet/minecraft/client/render/entity/state/EntityRenderState;FF)V";
 
 	@Inject(method = RENDER, at = @At("HEAD"), cancellable = true)
 	private void v1zir$hideShattered(LivingEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera,
@@ -45,9 +54,23 @@ public abstract class LivingEntityRendererMixin {
 	private <S> void v1zir$chams(OrderedRenderCommandQueue queue, Model<? super S> model, S state, MatrixStack matrices, RenderLayer layer, int light,
 								 int overlay, int tint, Sprite sprite, int outlineColor, ModelCommandRenderer.CrumblingOverlayCommand crumbling,
 								 Operation<Void> original) {
+		if (state instanceof PlayerEntityRenderState player) {
+			ModelAsset character = Characters.shown(player);
+			if (character != null) {
+				Characters.submit(character, player, matrices, queue, light, overlay, tint);
+				return;
+			}
+		}
 		int chams = state instanceof MarkedRenderState marked ? marked.v1zir$chams() : 0;
 		if (chams == 0 || ChamsModule.capture(model, state, matrices, light, overlay, chams)) {
 			original.call(queue, model, state, matrices, layer, light, overlay, tint, sprite, outlineColor, crumbling);
 		}
+	}
+
+	/** A player drawn as a character has none of the player model's features (armour, held items, cape, cosmetics). */
+	@WrapWithCondition(method = RENDER, at = @At(value = "INVOKE", target = FEATURE_RENDER))
+	private boolean v1zir$characterFeatures(FeatureRenderer<?, ?> feature, MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
+											EntityRenderState state, float limbAngle, float limbDistance) {
+		return !(state instanceof PlayerEntityRenderState player) || Characters.shown(player) == null;
 	}
 }

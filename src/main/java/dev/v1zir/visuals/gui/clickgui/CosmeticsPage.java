@@ -7,6 +7,7 @@ import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
 import dev.v1zir.visuals.render.cosmetic.CosmeticMotion;
 import dev.v1zir.visuals.render.cosmetic.CosmeticPreview;
+import dev.v1zir.visuals.render.world.MarkedRenderState;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.ui.Render2D;
@@ -210,6 +211,8 @@ final class CosmeticsPage {
 		}
 		// As the inventory does: the player's render state, fully lit, without outline or shadow.
 		EntityRenderState state = mc.getEntityRenderDispatcher().getAndUpdateRenderState(mc.player, 1f);
+		// The cosmetics are worn by the player: shown on the player even while you are a character.
+		((MarkedRenderState) state).v1zir$setPlain(true);
 		state.light = 0xF000F0;
 		state.outlineColor = 0;
 		state.shadowPieces.clear();

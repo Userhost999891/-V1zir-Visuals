@@ -26,7 +26,7 @@ public final class EmotesModule extends Module {
 	public final NumberSetting range = add(new NumberSetting("Range", 12, 3, 40, 1).suffix(" m").visibleIf(nearby::on));
 
 	public EmotesModule() {
-		super("Emotes", "An emote wheel with dances and gestures for your player", Category.PETS);
+		super("Emotes", "An emote wheel with dances and gestures for your player", Category.EMOTES);
 	}
 
 	@Override

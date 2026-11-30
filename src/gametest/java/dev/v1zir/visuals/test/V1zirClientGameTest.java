@@ -78,6 +78,7 @@ import dev.v1zir.visuals.module.impl.visuals.MistModule;
 import dev.v1zir.visuals.module.impl.visuals.MotionBlurModule;
 import dev.v1zir.visuals.module.impl.visuals.NametagsModule;
 import dev.v1zir.visuals.module.impl.visuals.EmotesModule;
+import dev.v1zir.visuals.module.impl.visuals.CharactersModule;
 import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.visuals.RainEffectsModule;
 import dev.v1zir.visuals.module.impl.visuals.ShaderSkyModule;
@@ -213,6 +214,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			knives(context, singleplayer);
 			cosmetics(context, singleplayer);
 			pets(context, singleplayer);
+			characters(context, singleplayer);
 			popChams(context);
 			emotes(context, singleplayer);
 			winter(context, singleplayer);
@@ -2248,6 +2250,37 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/** The emote wheel, then four emotes on the player seen from the front: a wave, a dance, a bow halfway down and a spin. */
+	/**
+	 * Characters: your player turned into one (third person, from the front), standing and then walking, and another
+	 * one; the click GUI's Characters tab with its cards is shot with the other tabs.
+	 */
+	private static void characters(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		singleplayer.getServer().runCommand("execute as @a at @s positioned over world_surface run tp @s ~ ~ ~");
+		look(singleplayer, 30f, 10f);
+		context.runOnClient(client -> {
+			CharactersModule characters = ModuleManager.get(CharactersModule.class);
+			characters.character.set("Tralalero Tralala");
+			characters.setEnabled(true, false);
+			client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("character-tralalero");
+		context.runOnClient(client -> ModuleManager.get(CharactersModule.class).character.set("Tung Tung Tung Sahur"));
+		context.waitTicks(10);
+		context.takeScreenshot("character-tung");
+		context.getInput().holdKey(options -> options.forwardKey);
+		context.waitTicks(12);
+		context.takeScreenshot("character-walk");
+		context.getInput().releaseKey(options -> options.forwardKey);
+		context.waitTicks(4);
+		System.out.println("V1ZIR-CHARACTERS models loaded: " + context.computeOnClient(client -> dev.v1zir.visuals.render.model.Characters.ALL.stream()
+			.filter(entry -> entry.asset() != null).count()) + " of " + dev.v1zir.visuals.render.model.Characters.ALL.size());
+		context.runOnClient(client -> {
+			ModuleManager.get(CharactersModule.class).setEnabled(false, false);
+			client.options.setPerspective(Perspective.FIRST_PERSON);
+		});
+	}
+
 	private static void emotes(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		look(singleplayer, 30f, 10f);
 		boolean wasOn = context.computeOnClient(client -> {
@@ -2343,6 +2376,14 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(30);
 		context.takeScreenshot("pets-fox-baby");
+		// A model pet: the capybara floating at your shoulder, playing its animation.
+		context.runOnClient(client -> {
+			PetsModule pets = ModuleManager.get(PetsModule.class);
+			pets.baby.reset();
+			pets.animal.set("Capybara");
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("pets-capybara");
 		context.runOnClient(client -> {
 			PetsModule pets = ModuleManager.get(PetsModule.class);
 			pets.setEnabled(wasOn, false);
@@ -2902,7 +2943,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 
 		// One screenshot per tab; Settings holds the theme editor.
-		for (Category category : new Category[]{Category.COMBAT, Category.SHADERS, Category.HUD, Category.PETS, Category.SETTINGS}) {
+		for (Category category : new Category[]{Category.COMBAT, Category.SHADERS, Category.HUD, Category.CHARACTERS, Category.PETS, Category.EMOTES,
+			Category.SETTINGS}) {
 			context.setScreen(() -> null);
 			context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", category.ordinal()));
 			context.setScreen(ClickGuiScreen::new);

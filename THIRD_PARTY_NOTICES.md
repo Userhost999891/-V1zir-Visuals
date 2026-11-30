@@ -58,3 +58,14 @@ licence text (in Polish, as published) ships as `LICENSE-bkclient.txt`, in this 
 | **Radar** | `RadarHud` (the design: the square with its cross, rings and arrow ahead, the faces with their rims and health bars, the labels, the projection) | This mod's renderer, faces and settings; no friends list (everyone has the red rim). |
 | **Chat** (the game's chat as bubbles) | `CustomChat` and `CustomChatModule` (the design: the bubbles, which side and colour, their sizes, entry animation and fade, the scrolling, the input pill and send button) | This mod's fonts, icons and words; the game's own chat lines and text field, drawn anew; the messages' colours kept; closed, the last ten seconds only; no emoji picker or direct messages. |
 | **Inventory** (its look) | The design of bkclient's HUD panels and plain headers (`HudList`, `HudTheme`) | The slots, counts and flashes are this mod's (bkclient's InventoryHud was not in its source). |
+| **Characters** (turning into one) and the Bedrock model loader (`render/model`) | `CharacterCosmeticRenderer`, `CharacterPose`, `BedrockModel`, `BedrockAnimation`, `AnimationVector` and the vertex layout of `CosmeticRenderer` (the geometry and animation parsing, the posing, the idle, walk and attack blending, the head following the look, the fit to a player's height, drawing the character in place of the player model without its features) | Only the plain cube layout (no imported, tinted, emissive or holy parts, no procedural wings or sound cues); drawn through the game's render command queue; the click GUI previews go through the game's entity renderer instead of bkclient's preview renderer; this mod's Characters module and tab. |
+| **Model pets** (Big Cat, Capybara, Guinea Pig, Bamboo Panda, Perch, Piggy) | bkclient's pet cosmetics (`CosmeticFeatureRenderer`: the pet at the body's side with its idle animation) | Part of this mod's Pets module and tab; its own size fit, side setting and gentle float. |
+
+### Models, textures and animations from bkclient
+
+The **characters** (32 models with their textures and idle, walk and attack animations, in
+`assets/v1zir/bedrock/characters` and `assets/v1zir/textures/characters`) and the **model pets** (6 models with their
+textures and animations, in `assets/v1zir/bedrock/pets` and `assets/v1zir/textures/pets`) are bkclient's files,
+Copyright (c) 2026 bkclient, used under its licence (`LICENSE-bkclient.txt`). Changed: renamed and minified (the JSON
+written without spaces); the content is as published. The characters depict internet meme characters; their names
+are shown as they are commonly known.

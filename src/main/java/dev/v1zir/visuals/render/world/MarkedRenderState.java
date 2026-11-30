@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.render.world;
 
 import dev.v1zir.visuals.render.emote.EmotePose;
+import dev.v1zir.visuals.render.model.ModelAsset;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -23,4 +24,15 @@ public interface MarkedRenderState {
 	EmotePose v1zir$emote();
 
 	void v1zir$setEmote(@Nullable EmotePose pose);
+
+	/** A model drawn in place of this player (a preview in the click GUI: a character or a model pet), else null. */
+	@Nullable
+	ModelAsset v1zir$model();
+
+	void v1zir$setModel(@Nullable ModelAsset model);
+
+	/** Drawn as the player whatever character you are (previews of emotes and cosmetics, which are the player's). */
+	boolean v1zir$plain();
+
+	void v1zir$setPlain(boolean plain);
 }

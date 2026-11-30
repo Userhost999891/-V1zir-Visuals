@@ -2,6 +2,7 @@ package dev.v1zir.visuals;
 
 import dev.v1zir.visuals.browser.BrowserCheck;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
+import dev.v1zir.visuals.render.model.ModelPets;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.entity.EntityType;
@@ -64,9 +65,12 @@ public final class V1zirClient implements ClientModInitializer {
 			if (SnowBuriedModel.buries(context.state())) return new SnowBuriedModel(model);
 			return model;
 		}));
-		// Cosmetics ride on the player model as one more feature of the player renderers.
+		// Cosmetics and the model pets ride on the player model as more features of the player renderers.
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
-			if (entityType == EntityType.PLAYER && renderer instanceof PlayerEntityRenderer<?> players) helper.register(new CosmeticsFeature(players));
+			if (entityType == EntityType.PLAYER && renderer instanceof PlayerEntityRenderer<?> players) {
+				helper.register(new CosmeticsFeature(players));
+				helper.register(new ModelPets.Feature(players));
+			}
 		});
 
 		HitchMonitor.start();
