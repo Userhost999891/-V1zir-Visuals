@@ -47,7 +47,7 @@ public final class V1zirClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		// Faster loading: what each step of the start costs is logged once, so a slow one shows.
-		long begun = System.nanoTime();
+		long started = System.nanoTime();
 		V1zirPipelines.register();
 		ModuleManager.init();
 		long modules = System.nanoTime();
@@ -118,7 +118,7 @@ public final class V1zirClient implements ClientModInitializer {
 		});
 		long end = System.nanoTime();
 		V1zir.LOGGER.info("{} {} loaded in {} ms (modules {} ms, settings {} ms, packs {} ms, the rest {} ms)", V1zir.NAME, V1zir.version(),
-			(end - begun) / 1_000_000, (modules - begun) / 1_000_000, (config - modules) / 1_000_000, (packs - config) / 1_000_000,
+			(end - started) / 1_000_000, (modules - started) / 1_000_000, (config - modules) / 1_000_000, (packs - config) / 1_000_000,
 			(end - packs) / 1_000_000);
 	}
 
