@@ -71,6 +71,9 @@ jobs:
             echo "=== CODE $s"; javap -c -p -cp "$jar" "$s" 2>&1 | head -400
           done
           echo "=== GameOptions fade"; sig net.minecraft.client.option.GameOptions | grep -i 'fade\|chunk' || true
+          for c in net.minecraft.client.world.ClientChunkLoadProgress $(classes '^net/minecraft/client/world/.*ChunkLoad'); do
+            echo "=== CODE $c"; javap -c -p -cp "$jar" "$c" 2>&1 | head -300
+          done
           res="$jar"
           unzip -Z1 "$jar" | grep -q 'shaders/core/terrain.vsh' || res=$(find .gradle ~/.gradle -name '*.jar' -path '*1.21.11*' 2>/dev/null | while read j; do unzip -Z1 "$j" 2>/dev/null | grep -q 'shaders/core/terrain.vsh' && echo "$j" && break; done)
           echo "=== SHADERS from $res"

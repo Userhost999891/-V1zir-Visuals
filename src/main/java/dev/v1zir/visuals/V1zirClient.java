@@ -46,13 +46,18 @@ public final class V1zirClient implements ClientModInitializer {
 	private static int threadTicks;
 	@Override
 	public void onInitializeClient() {
+		// Faster loading: what each step of the start costs is logged once, so a slow one shows.
+		long begun = System.nanoTime();
 		V1zirPipelines.register();
 		ModuleManager.init();
+		long modules = System.nanoTime();
 		ConfigManager.load();
+		long config = System.nanoTime();
 		// The library tabs' and the cosmetics' models, read on a thread of their own while the game loads.
 		ModelWarmup.start();
 		// Before the first resource load, so the textures picked in the Packs tab show from the start.
 		PackMixer.load();
+		long packs = System.nanoTime();
 		Optimizations.logCompatibility();
 		HudRenderer.register();
 		// A chunk that arrives is written into the surface maps at once (Winter's snow lies on it from its first frame),
@@ -111,7 +116,10 @@ public final class V1zirClient implements ClientModInitializer {
 			// Contacts see this account go offline now, not when the relay notices the dropped connection.
 			Messages.stop();
 		});
-		V1zir.LOGGER.info("{} {} loaded", V1zir.NAME, V1zir.version());
+		long end = System.nanoTime();
+		V1zir.LOGGER.info("{} {} loaded in {} ms (modules {} ms, settings {} ms, packs {} ms, the rest {} ms)", V1zir.NAME, V1zir.version(),
+			(end - begun) / 1_000_000, (modules - begun) / 1_000_000, (config - modules) / 1_000_000, (packs - config) / 1_000_000,
+			(end - packs) / 1_000_000);
 	}
 
 	/** Global key handler (KeyboardMixin). Returns true to swallow the key. */

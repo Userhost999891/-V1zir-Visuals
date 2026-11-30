@@ -209,7 +209,8 @@ i Subtitles można włączać osobno).
 Ukrywanie bytów i bloków z zawartością schowanych za ścianami, odcinanie z dystansu tekstu na
 znakach, wzorów banerów, przedmiotów w ramkach i stojaków, limit nowych cząsteczek, 30 FPS gdy
 okno jest w tle i brak renderowania po zminimalizowaniu, rozłożone wgrywanie chunków (bez
-przycięć przy ładowaniu). Każdą można wyłączyć w Settings → Performance; przy Sodium, Entity
+przycięć przy ładowaniu), a przy wchodzeniu do świata (ekran ładowania i pierwsze sekundy) chunki wgrywają się
+cztery razy szybciej, bo nikt jeszcze nie gra, więc teren pokazuje się od razu. Każdą można wyłączyć w Settings → Performance; przy Sodium, Entity
 Culling, More Culling czy Dynamic FPS odpowiednie optymalizacje same się wyłączają.
 
 ### Anti Crash (Settings → Client, domyślnie włączony)
