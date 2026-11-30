@@ -54,7 +54,7 @@ public final class Wallpapers {
 	/** The new mesh gradient greets on the lock screen; Magma, the long-time favourite, stays behind the buttons. */
 	private static final String[] DEFAULTS = {"live:ember", "sky:magma"};
 	private static final WallpaperStyle NO_STYLE = new WallpaperStyle();
-	private static final String[] EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif"};
+	private static final String[] EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".mp4", ".webm", ".mkv", ".mov", ".m4v", ".avi"};
 
 	private static List<Wallpaper> all;
 	private static final String[] selected = DEFAULTS.clone();
@@ -171,7 +171,7 @@ public final class Wallpapers {
 					PointerBuffer filters = stack.mallocPointer(EXTENSIONS.length);
 					for (String extension : EXTENSIONS) filters.put(stack.UTF8("*" + extension));
 					filters.flip();
-					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, null, filters, "Images (PNG, JPEG, GIF)", false);
+					chosen = TinyFileDialogs.tinyfd_openFileDialog(title, null, filters, "Images and videos (PNG, JPEG, GIF, MP4, WebM, MKV, MOV)", false);
 				}
 				if (chosen != null) picked.set(copyIn(Path.of(chosen)));
 			} catch (Exception | LinkageError e) {

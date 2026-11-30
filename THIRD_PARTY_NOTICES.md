@@ -31,6 +31,16 @@ Aesthetic Visuals is original work, apart from the components below, which are u
 - Shortcodes (Discord-style names such as `:sob:` and `:skull:`) from **emojibase-data** by Miles Johnson
   (https://github.com/milesj/emojibase), MIT licence.
 
+## FFmpeg (video wallpapers)
+
+The mod ships `v1zir/ffmpeg/windows-x86_64/ffmpeg.exe`: **FFmpeg 7.1.5** (https://ffmpeg.org), unchanged, built as a
+small static program for 64-bit Windows that only reads video files, licensed under the **GNU Lesser General Public
+License, version 2.1 or later** (its text ships as `v1zir/ffmpeg/LICENSE-ffmpeg-LGPL-2.1.txt`). Its source is FFmpeg's
+git tag `n7.1.5` (commit `3a0867c2bfda4a4d4309ca1a8cbdc6175e67f587`); `tools/ffmpeg/build.sh` in this repository
+configures and builds it exactly so. The mod runs it as a separate program to decode video wallpapers into frames;
+it does not link to it, and it can be replaced with any other ffmpeg. FFmpeg is a trademark of Fabrice Bellard,
+originator of the FFmpeg project.
+
 ## Code adapted from bkclient
 
 Parts of Aesthetic Visuals are adapted from **bkclient**, Copyright (c) 2026 bkclient, used under its licence, which

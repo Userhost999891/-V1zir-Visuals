@@ -46,6 +46,8 @@ public final class WallpaperImages {
 	private static final long MAX_BYTES = 64L << 20;
 	private static final int MAX_SIDE = 12_000;
 	private static final int UPLOADS_PER_FRAME = 6;
+	/** A video wallpaper's longest side as it plays: sharp on a screen, light enough to stream. */
+	private static final int VIDEO_SIZE = 1280;
 	private static final long KEEP_NANOS = 15_000_000_000L;
 
 	private static final Map<String, Picture> FULL = new HashMap<>();
@@ -72,6 +74,8 @@ public final class WallpaperImages {
 		private volatile boolean failed;
 		private float aspect = 16f / 9f;
 		private long lastUsed = System.nanoTime();
+		/** A video playing (the full size of a video wallpaper): its frames come from ffmpeg (VideoStream). */
+		private volatile VideoStream stream;
 
 		private Picture(Path file, boolean small) {
 			this.file = file;
@@ -79,15 +83,19 @@ public final class WallpaperImages {
 		}
 
 		public boolean ready() {
-			return ready;
+			VideoStream video = stream;
+			return video != null ? video.started() : ready;
 		}
 
 		public float aspect() {
-			return aspect;
+			VideoStream video = stream;
+			return video != null ? video.aspect() : aspect;
 		}
 
 		/** The frame to show now. */
 		GpuTextureView view() {
+			VideoStream video = stream;
+			if (video != null) return video.view();
 			if (count == 1) return views[0];
 			int t = (int) (System.currentTimeMillis() % ends[count - 1]);
 			for (int i = 0; i < count; i++) if (t < ends[i]) return views[i];
@@ -95,6 +103,9 @@ public final class WallpaperImages {
 		}
 
 		private void close() {
+			VideoStream video = stream;
+			stream = null;
+			if (video != null) video.close();
 			for (int i = 0; i < count; i++) {
 				views[i].close();
 				textures[i].close();
@@ -124,6 +135,19 @@ public final class WallpaperImages {
 	@Nullable
 	public static Picture get(Wallpaper wallpaper, boolean small) {
 		if (wallpaper.file == null) return null;
+		if (wallpaper.video()) {
+			// A video plays at full size; its cards show one frame of it.
+			Map<String, Picture> map = small ? SMALL : FULL;
+			Picture picture = map.get(wallpaper.id);
+			if (picture == null) {
+				picture = new Picture(wallpaper.file, small);
+				map.put(wallpaper.id, picture);
+				if (small) thumbnail(picture);
+				else play(picture);
+			}
+			picture.lastUsed = System.nanoTime();
+			return picture.failed ? null : picture;
+		}
 		// The frames of an animated picture are small already: cards share them.
 		Map<String, Picture> map = small && !wallpaper.gif() ? SMALL : FULL;
 		Picture picture = map.get(wallpaper.id);
@@ -220,6 +244,50 @@ public final class WallpaperImages {
 			});
 		}
 		return worker;
+	}
+
+	/** Starts a video playing for a wallpaper (ffmpeg, on the wallpapers' thread). */
+	private static void play(Picture picture) {
+		worker().execute(() -> {
+			VideoStream video = FFmpeg.available() ? VideoStream.open(picture.file, VIDEO_SIZE) : null;
+			if (video == null) {
+				picture.failed = true;
+			} else if (picture.failed) {
+				// Freed while ffmpeg was starting.
+				video.close();
+			} else {
+				picture.stream = video;
+			}
+		});
+	}
+
+	/** One frame of a video, a second in (or its first), for the picker's card. */
+	private static void thumbnail(Picture picture) {
+		worker().execute(() -> {
+			Decoded decoded = null;
+			try {
+				int[] size = FFmpeg.available() ? FFmpeg.size(picture.file) : null;
+				if (size != null) {
+					float scale = Math.min(1f, SMALL_SIZE / (float) Math.max(size[0], size[1]));
+					int w = Math.max(2, Math.round(size[0] * scale));
+					int h = Math.max(2, Math.round(size[1] * scale));
+					byte[] rgba = FFmpeg.frame(picture.file, w, h, 1.0);
+					if (rgba == null) rgba = FFmpeg.frame(picture.file, w, h, 0.0);
+					if (rgba != null) {
+						int[] argb = new int[w * h];
+						for (int i = 0; i < argb.length; i++) {
+							int p = i * 4;
+							argb[i] = 0xFF000000 | (rgba[p] & 0xFF) << 16 | (rgba[p + 1] & 0xFF) << 8 | rgba[p + 2] & 0xFF;
+						}
+						decoded = new Decoded(picture, new NativeImage[]{scale(argb, w, h, w, h)}, new int[]{1}, size[0] / (float) size[1]);
+					}
+				}
+			} catch (Exception | LinkageError e) {
+				V1zir.LOGGER.warn("Could not read a frame of the video wallpaper {}", picture.file, e);
+			}
+			if (decoded != null) DECODED.add(decoded);
+			else picture.failed = true;
+		});
 	}
 
 	private static void load(Picture picture, boolean gif) {

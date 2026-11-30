@@ -15,6 +15,10 @@ import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.gui.menu.AddAccountScreen;
 import dev.v1zir.visuals.gui.menu.BootScreen;
 import dev.v1zir.visuals.gui.loading.LoadingScreen;
+import dev.v1zir.visuals.render.wallpaper.Wallpapers;
+import dev.v1zir.visuals.render.wallpaper.WallpaperStyle;
+import dev.v1zir.visuals.render.wallpaper.Wallpaper;
+import dev.v1zir.visuals.render.wallpaper.FFmpeg;
 import dev.v1zir.visuals.mixin.ChatHudAccessor;
 import dev.v1zir.visuals.render.world.ChunkAnimation;
 import dev.v1zir.visuals.module.impl.visuals.ChunkAnimatorModule;
@@ -180,6 +184,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		mainMenu(context);
 		vanillaMenuNeverShows(context);
 		loadingAndPs5(context);
+		videoWallpaper(context);
 		audio(context);
 
 		// Software rendering in CI is slow: load the world in a small window so the integrated
@@ -944,6 +949,37 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Reloads the resource packs, shoots the loading screen once it has come in, then waits for the load to end. */
+	/**
+	 * A video as the lock screen's wallpaper (CI puts a short test video in the wallpapers folder, and an ffmpeg on the
+	 * PATH as Linux has no bundled one): it plays, two pictures a second and a half apart show different frames
+	 * (V1ZIR-VIDEO), and the default comes back after.
+	 */
+	private static void videoWallpaper(ClientGameTestContext context) {
+		String found = context.computeOnClient(client -> {
+			Wallpapers.refresh();
+			for (Wallpaper wallpaper : Wallpapers.all()) {
+				if (wallpaper.video()) {
+					Wallpapers.apply(Wallpapers.Screen.LOCK, wallpaper, new WallpaperStyle());
+					return wallpaper.id;
+				}
+			}
+			return "none";
+		});
+		System.out.println("V1ZIR-VIDEO video wallpaper " + found + ", ffmpeg " + context.computeOnClient(client -> String.valueOf(FFmpeg.binary())));
+		if (found.equals("none")) return;
+		context.setScreen(MainMenus::create);
+		context.waitTicks(60);
+		context.takeScreenshot("wallpaper-video-1");
+		context.waitTicks(30);
+		context.takeScreenshot("wallpaper-video-2");
+		context.runOnClient(client -> {
+			for (Wallpaper wallpaper : Wallpapers.all()) {
+				if (wallpaper.id.equals("live:ember")) Wallpapers.apply(Wallpapers.Screen.LOCK, wallpaper, new WallpaperStyle());
+			}
+		});
+		context.waitTicks(5);
+	}
+
 	/**
 	 * The game's start: the logo forms out of specks of light (played here on a reload, as the start itself comes
 	 * before the test). Pictures as it forms, each with the moment of the intro it shows (V1ZIR-INTRO).

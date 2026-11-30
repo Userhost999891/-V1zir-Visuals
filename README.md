@@ -18,7 +18,9 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   w powiadomienie): zawartość lekko się powiększa i znika, a menu wysuwa się z animacją.
 - Osobna tapeta dla ekranu blokady (domyślnie nowy **Żar**) i ekranu głównego (domyślnie **Magma**):
   6 animowanych tapet (Żar, Toń, Jedwab, Gwiezdny pył, Poświata, Wydmy), wszystkie niebiosa shadera
-  oraz własne obrazy PNG / JPG / animowane GIF z `config/v1zir/wallpapers`.
+  oraz własne obrazy PNG / JPG / animowane GIF, a także **filmy** (MP4, WebM, MKV, MOV, AVI) z `config/v1zir/wallpapers`:
+  film gra w pętli jako tapeta, a karta w wyborze tapet pokazuje jego klatkę. Na Windowsie mod ma w sobie małego
+  ffmpeg (tylko do czytania filmów, LGPL), więc niczego nie trzeba instalować; gdzie indziej używa ffmpeg z systemu.
 - **Przytrzymaj** lewy przycisk myszy przez 3 s na pustym miejscu ekranu, żeby zmienić jego tapetę:
   karuzela kart z podglądem na żywo, rozmycie i przyciemnienie, dla obrazów Wypełnij / Dopasuj i ruch,
   „Dodaj obraz…”, folder, usuwanie oraz opcja „Na obu ekranach”.

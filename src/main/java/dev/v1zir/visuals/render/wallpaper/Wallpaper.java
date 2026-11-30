@@ -8,7 +8,8 @@ import java.util.Locale;
 
 /**
  * One wallpaper of the title screen: a dedicated wallpaper shader (wallpaper.fsh), a sky preset seen from the menu's
- * drifting camera, or a picture (PNG, JPEG or animated GIF) from the wallpapers folder. The id is what the config stores.
+ * drifting camera, or a picture (PNG, JPEG or animated GIF) or a video (MP4, WebM, MKV, MOV) from the wallpapers folder.
+ * The id is what the config stores.
  */
 public final class Wallpaper {
 	public enum Kind {
@@ -26,6 +27,9 @@ public final class Wallpaper {
 	@Nullable
 	public final Path file;
 	private final boolean gif;
+	private final boolean video;
+	/** The file endings of the videos that can be wallpapers (played by ffmpeg, see FFmpeg). */
+	static final String[] VIDEOS = {".mp4", ".webm", ".mkv", ".mov", ".m4v", ".avi"};
 
 	private Wallpaper(Kind kind, String id, String name, String polishName, int shader, @Nullable SkyPreset preset, @Nullable Path file) {
 		this.kind = kind;
@@ -36,6 +40,13 @@ public final class Wallpaper {
 		this.preset = preset;
 		this.file = file;
 		gif = file != null && file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".gif");
+		video = file != null && isVideo(file.getFileName().toString());
+	}
+
+	static boolean isVideo(String fileName) {
+		String name = fileName.toLowerCase(Locale.ROOT);
+		for (String ending : VIDEOS) if (name.endsWith(ending)) return true;
+		return false;
 	}
 
 	static Wallpaper shader(String key, String name, String polishName, int index) {
@@ -60,5 +71,10 @@ public final class Wallpaper {
 	/** An animated picture (its frames are small already, and cards share them). */
 	public boolean gif() {
 		return gif;
+	}
+
+	/** A video: it plays in a loop as the wallpaper, and its cards show a frame of it. */
+	public boolean video() {
+		return video;
 	}
 }
