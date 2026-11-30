@@ -2,6 +2,7 @@ package dev.v1zir.visuals.module;
 
 import dev.v1zir.visuals.module.impl.visuals.WinterModule;
 import dev.v1zir.visuals.V1zir;
+import dev.v1zir.visuals.module.impl.client.AntiCrashModule;
 import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
 import dev.v1zir.visuals.module.impl.client.ControllerModule;
 import dev.v1zir.visuals.module.impl.client.CustomUiModule;
@@ -216,6 +217,7 @@ public final class ModuleManager {
 		register(new MainMenuModule());
 		register(new MessagesModule());
 		register(new CustomUiModule());
+		register(new AntiCrashModule());
 		List<HudModule> hudModules = new ArrayList<>();
 		List<Module> effects = new ArrayList<>();
 		for (Module module : MODULES) {
@@ -281,8 +283,9 @@ public final class ModuleManager {
 			if (!module.isEnabled()) continue;
 			try {
 				module.onTick();
-			} catch (RuntimeException e) {
-				V1zir.LOGGER.error("Error ticking {}", module.name(), e);
+			} catch (RuntimeException | LinkageError | StackOverflowError e) {
+				// Turned off with a notification (Anti Crash), or only logged once.
+				AntiCrashModule.moduleFailed(module, "ticking", e);
 			}
 		}
 	}

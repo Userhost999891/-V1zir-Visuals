@@ -8,6 +8,7 @@ import dev.v1zir.visuals.gui.messages.MessageBanners;
 import dev.v1zir.visuals.gui.custom.CustomHotbar;
 import dev.v1zir.visuals.gui.custom.CustomUi;
 import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.client.AntiCrashModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.module.impl.effects.CrosshairModule;
 import dev.v1zir.visuals.module.impl.effects.EspModule;
@@ -150,8 +151,8 @@ public final class HudRenderer {
 			if (!hud.isEnabled() || !(editing || hud.hasContent())) continue;
 			try {
 				hud.renderAt(ctx, tickDelta, w, h);
-			} catch (RuntimeException e) {
-				V1zir.LOGGER.error("HUD element {} failed", hud.name(), e);
+			} catch (RuntimeException | LinkageError | StackOverflowError e) {
+				AntiCrashModule.moduleFailed(hud, "drawing", e);
 				hud.setEnabled(false, false);
 			}
 		}

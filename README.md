@@ -202,6 +202,14 @@ okno jest w tle i brak renderowania po zminimalizowaniu, rozłożone wgrywanie c
 przycięć przy ładowaniu). Każdą można wyłączyć w Settings → Performance; przy Sodium, Entity
 Culling, More Culling czy Dynamic FPS odpowiednie optymalizacje same się wyłączają.
 
+### Anti Crash (Settings → Client, domyślnie włączony)
+Gra nie pada, gdy serwer wyśle coś, co by ją zawiesiło albo wywaliło: zalew cząsteczek (np. dwa miliardy
+naraz) dostaje najwyżej 2000, wybuch czy prędkość, które wyrzuciłyby gracza poza świat, są odrzucane,
+teleport w miejsce, w którym gra nie może być, jest cofany, zalew dźwięków jest przycinany, a wiadomość,
+tytuł albo nagłówek listy graczy większy, niż wysyła ktokolwiek naprawdę, nie jest pokazywany (w czacie
+zostaje o tym linijka). Byt, którego nie da się narysować, jest pomijany zamiast crasha, a moduł tego moda,
+który rzuci błąd, sam się wyłącza z powiadomieniem. Każdą osłonę można wyłączyć osobno, tak jak powiadomienia.
+
 Wszystkie funkcje są czysto wizualne.
 
 ## Budowanie

@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.client.AntiCrashModule;
 import dev.v1zir.visuals.render.V1zirPipelines;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.DynamicUniformStorage;
@@ -133,8 +134,8 @@ public final class WorldEffectRenderer {
 			if (module.isEnabled()) {
 				try {
 					((WorldEffect) module).render3D(tickDelta);
-				} catch (RuntimeException e) {
-					V1zir.LOGGER.error("Effect {} failed", module.name(), e);
+				} catch (RuntimeException | LinkageError | StackOverflowError e) {
+					AntiCrashModule.moduleFailed(module, "drawing", e);
 					module.setEnabled(false, false);
 				}
 			}

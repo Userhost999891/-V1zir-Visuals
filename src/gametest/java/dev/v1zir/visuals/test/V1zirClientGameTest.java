@@ -15,6 +15,7 @@ import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.gui.menu.AddAccountScreen;
 import dev.v1zir.visuals.gui.menu.BootScreen;
 import dev.v1zir.visuals.gui.loading.LoadingScreen;
+import dev.v1zir.visuals.mixin.ChatHudAccessor;
 import dev.v1zir.visuals.render.world.ChunkAnimation;
 import dev.v1zir.visuals.module.impl.visuals.ChunkAnimatorModule;
 import dev.v1zir.visuals.gui.menu.ConsoleMenu;
@@ -230,6 +231,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			clickGuiFavourites(context);
 			messages(context);
 			controllerGui(context, singleplayer);
+			antiCrash(context, singleplayer);
 			// Last in the world: it jumps far away to ground not yet loaded.
 			chunkAnimator(context, singleplayer, "");
 
@@ -963,6 +965,28 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 		for (int i = 0; i < 3000 && context.computeOnClient(client -> client.getOverlay() != null); i++) context.waitTick();
 		context.waitTicks(5);
+	}
+
+	/**
+	 * Anti Crash: the server asks for two billion particles at once (the game would loop over all of them in one
+	 * frame and hang) and sends a message of forty thousand letters; the client goes on (V1ZIR-ANTICRASH, how long the
+	 * next ticks took) and the message is not shown.
+	 */
+	private static void antiCrash(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		long start = System.nanoTime();
+		singleplayer.getServer().runCommand("execute as @a at @s run particle minecraft:flame ~ ~1 ~3 0.6 0.6 0.6 0 2000000000 force");
+		context.waitTicks(10);
+		System.out.println("V1ZIR-ANTICRASH two billion particles asked, ten ticks later after " + (System.nanoTime() - start) / 1.0e9 + " s");
+		context.takeScreenshot("anti-crash-particles");
+		String huge = "A".repeat(40_000);
+		singleplayer.getServer().runCommand("tellraw @a {\"text\":\"" + huge + "\"}");
+		context.waitTicks(5);
+		String last = context.computeOnClient(client -> {
+			var messages = ((ChatHudAccessor) client.inGameHud.getChatHud()).v1zir$messages();
+			return messages.isEmpty() ? "none" : messages.get(0).content().getString();
+		});
+		System.out.println("V1ZIR-ANTICRASH after a message of 40000 letters the last chat line is " + (last.length() > 80 ? last.length() + " letters" : "\"" + last + "\""));
+		context.takeScreenshot("anti-crash-text");
 	}
 
 	/**

@@ -4,6 +4,7 @@
   "package": "dev.v1zir.visuals.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AntiCrashMixin",
     "BipedEntityModelMixin",
     "BlockColorsAccessor",
     "BuiltChunkMixin",
@@ -19,6 +20,7 @@
     "EndCrystalEntityModelMixin",
     "EndCrystalEntityRendererMixin",
     "EntityMixin",
+    "EntityRenderGuardMixin",
     "EntityRenderManagerMixin",
     "EntityRenderStateMixin",
     "FogRendererMixin",
