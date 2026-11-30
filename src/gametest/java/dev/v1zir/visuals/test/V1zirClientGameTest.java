@@ -123,6 +123,7 @@ import net.minecraft.client.session.ProfileKeys;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.particle.ParticlesMode;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.profiler.log.MultiValueDebugSampleLog;
@@ -1355,8 +1356,12 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	 * (solid) style, and in the HUD editor.
 	 */
 	private static void hudBk(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		// The effects' swirls kept out of these pictures (one floating past the camera fills a corner): with particles at
+		// Minimal none rise. The effects themselves stay as they are, since Potions lists only those with an icon.
+		ParticlesMode particles = context.computeOnClient(client -> client.options.getParticles().getValue());
+		context.runOnClient(client -> client.options.getParticles().setValue(ParticlesMode.MINIMAL));
 		for (String command : List.of(
-			"effect give @a minecraft:strength 48 0 true", "effect give @a minecraft:fire_resistance 180 0 true",
+			"effect give @a minecraft:strength 48 0", "effect give @a minecraft:fire_resistance 180 0",
 			"item replace entity @a armor.head with minecraft:netherite_helmet",
 			"item replace entity @a armor.chest with minecraft:netherite_chestplate[damage=300]",
 			"item replace entity @a armor.legs with minecraft:netherite_leggings[damage=380]",
@@ -1403,6 +1408,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		singleplayer.getServer().runCommand("clear @a");
 		singleplayer.getServer().runCommand("effect clear @a minecraft:strength");
 		singleplayer.getServer().runCommand("effect clear @a minecraft:fire_resistance");
+		context.runOnClient(client -> client.options.getParticles().setValue(particles));
 	}
 
 	/** The Target HUD on a pig under the crosshair (how it picks a target without a fight): the face cut from the pig's own texture. */
