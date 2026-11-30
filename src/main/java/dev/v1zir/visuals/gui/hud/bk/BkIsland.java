@@ -8,6 +8,7 @@ import dev.v1zir.visuals.media.Track;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.hud.CompassModule;
 import dev.v1zir.visuals.module.impl.hud.NotificationsModule;
+import dev.v1zir.visuals.module.impl.hud.SpotifyLyricsModule;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
@@ -70,6 +71,11 @@ public final class BkIsland {
 	private static String line = "";
 	private static String[] words = new String[0];
 	private static long lineChangedAt;
+	/** The line before (a lyric slides up out of the way of the next), and whether the line is a sung lyric. */
+	private static String previousLine = "";
+	private static boolean lyric;
+	/** How far the lyric is sung, 0..1: its bright fill. */
+	private static float sung;
 	private static long clockMinute = -1L;
 	private static String clockText = "";
 
@@ -115,11 +121,19 @@ public final class BkIsland {
 		int status = notifyLeft() > 0f ? NOTIFY : music ? MUSIC : DEFAULT;
 		if (music) {
 			String title = track.title().isBlank() ? (track.artist().isBlank() ? "Music" : track.artist()) : track.title();
-			if (!title.equals(line)) {
-				line = title;
-				words = title.split("\\s+");
+			// Karaoke (Spotify Lyrics): the line being sung in place of the title, as bkclient's dock shows it.
+			SpotifyLyricsModule.SungLine singing = SpotifyLyricsModule.islandLine();
+			String shownLine = singing != null ? singing.text() : title;
+			if (!shownLine.equals(line)) {
+				previousLine = lyric || singing != null ? line : "";
+				line = shownLine;
+				words = shownLine.split("\\s+");
 				lineChangedAt = System.nanoTime();
 			}
+			lyric = singing != null;
+			sung = singing != null ? singing.progress() : 1f;
+		} else {
+			lyric = false;
 		}
 		float wanted = switch (status) {
 			case NOTIFY -> 16f + 6f + 5f + 1f + 5f + font.width(notifyText, 7f) + (notifyDetail.isEmpty() ? 0f : font.width(" " + notifyDetail, 7f));
@@ -248,7 +262,11 @@ public final class BkIsland {
 		}
 	}
 
-	/** A song playing: its cover, its title word by word and an equaliser in the cover's colour. */
+	/**
+	 * A song playing: its cover, its title (or, in Karaoke, the line being sung) word by word and an equaliser in the
+	 * cover's colour. A sung line is dim with its sung part bright, the line before slides up out of its way, and a line
+	 * longer than the pill scrolls along as it is sung (bkclient's MusicStatus).
+	 */
 	private static void music(DrawContext ctx, SdfFont font, NowPlaying playing, float x, float y, float w, float h, float a) {
 		AlbumArt.sync(playing.art());
 		int accent = AlbumArt.color(Theme.accent());
@@ -258,12 +276,28 @@ public final class BkIsland {
 		float textW = Math.max(0f, w - 34f);
 		float elapsed = (System.nanoTime() - lineChangedAt) / 1.0e9f;
 		ctx.enableScissor((int) Math.floor(textX), (int) Math.floor(y + 2f), (int) Math.ceil(textX + textW), (int) Math.ceil(y + 13f));
-		float wx = textX;
-		for (int i = 0; i < words.length; i++) {
-			float p = Math.max(0f, Math.min(1f, (elapsed - Math.min(i, 10) * 0.025f) / 0.3f));
-			float eased = 1f - (float) Math.pow(1f - p, 3);
-			Render2D.textMiddle(ctx, font, words[i], wx, cy + (1f - eased) * 6f, 7f, BkHud.white(eased));
-			wx += font.width(words[i] + " ", 7f);
+		float transition = Math.min(1f, elapsed / 0.32f);
+		if (transition < 1f && !previousLine.isEmpty()) {
+			Render2D.textMiddle(ctx, font, previousLine, textX, cy - transition * 7f, 7f, BkHud.white(1f - transition));
+		}
+		float textWidth = font.width(line, 7f);
+		float scroll = lyric ? Math.min(Math.max(0f, textWidth - textW), Math.max(0f, elapsed - 0.8f) * 24f) : 0f;
+		float start = textX - scroll;
+		for (int pass = 0; pass < (lyric ? 2 : 1); pass++) {
+			boolean fill = pass == 1;
+			if (fill) {
+				if (sung <= 0f) break;
+				ctx.enableScissor((int) Math.floor(start), (int) Math.floor(y), (int) Math.ceil(start + textWidth * sung), (int) Math.ceil(y + h));
+			}
+			float wx = start;
+			for (int i = 0; i < words.length; i++) {
+				float p = Math.max(0f, Math.min(1f, (elapsed - Math.min(i, 10) * 0.025f) / 0.3f));
+				float eased = 1f - (float) Math.pow(1f - p, 3);
+				float base = lyric && !fill ? 0.43f : 1f;
+				Render2D.textMiddle(ctx, font, words[i], wx, cy + (1f - eased) * 6f, 7f, BkHud.white(base * eased));
+				wx += font.width(words[i] + " ", 7f);
+			}
+			if (fill) ctx.disableScissor();
 		}
 		ctx.disableScissor();
 		long position = playing.position();

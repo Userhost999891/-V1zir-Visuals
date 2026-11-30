@@ -199,6 +199,9 @@ tam, gdzie się pojawiły, pojawiają się przed graczem z wyprzedzeniem jego ru
 kamery także z góry i z dołu i są zawsze na wierzchu (przez bloki i nad ręką); style **Scatter**
 (każde słowo w innym miejscu, świecące w kolorze okładki), Shine i Extruded. W Window i Karaoke podświetlenie
 **Read**: linijka jest przyciemniona, a rozjaśnia się tylko śpiewane słowo i potem gaśnie, jakby ktoś czytał.
+W Karaoke śpiewana linijka pokazuje się też na **Dynamic Island** (jak w bkclient): przyciemniona, z jasnym
+wypełnieniem tam, gdzie już zaśpiewana, poprzednia ucieka w górę, a dłuższa przewija się w trakcie (Dynamic Island
+i Subtitles można włączać osobno).
 
 ### Optymalizacje (wbudowane, nie moduły)
 Ukrywanie bytów i bloków z zawartością schowanych za ścianami, odcinanie z dystansu tekstu na

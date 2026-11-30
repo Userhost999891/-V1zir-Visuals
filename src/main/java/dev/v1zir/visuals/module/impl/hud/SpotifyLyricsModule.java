@@ -7,6 +7,7 @@ import dev.v1zir.visuals.media.LyricsService;
 import dev.v1zir.visuals.media.Media;
 import dev.v1zir.visuals.media.NowPlaying;
 import dev.v1zir.visuals.media.Track;
+import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.module.setting.NumberSetting;
@@ -70,6 +71,10 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 	public final BoolSetting depth = add(new BoolSetting("Depth", true).visibleIf(() -> preset.is("3D") && style.is("Extruded")));
 	public final BoolSetting glow = add(new BoolSetting("Glow", true).visibleIf(() -> preset.is("3D")));
 	public final BoolSetting albumColors = add(new BoolSetting("Album colors", true));
+	/** Karaoke: the sung line on the Dynamic Island too, filling as it is sung (BkIsland), as bkclient's dock shows it. */
+	public final BoolSetting island = add(new BoolSetting("Dynamic Island", true).visibleIf(() -> preset.is("Karaoke")));
+	/** Karaoke: the subtitles above the hotbar; off, only the island shows the line. */
+	public final BoolSetting subtitles = add(new BoolSetting("Subtitles", true).visibleIf(() -> preset.is("Karaoke")));
 	public final NumberSetting offset = add(new NumberSetting("Sync offset", 0, -2000, 2000, 50).suffix(" ms"));
 
 	private final Anim appear = new Anim(0f, 10f);
@@ -235,8 +240,27 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 	@Override
 	public boolean hasContent() {
 		update();
-		appear.target(visible() ? 1f : 0f);
+		appear.target(visible() && (subtitles.on() || !preset.is("Karaoke")) ? 1f : 0f);
 		return appear.get() > 0.01f;
+	}
+
+	/** The line being sung, how far it is sung (0..1, as the karaoke fill), and its index. */
+	public record SungLine(String text, float progress, int index) {
+	}
+
+	/**
+	 * In Karaoke with Dynamic Island on: the line being sung for the island (BkIsland), or null between lines, in a
+	 * break or without synced lyrics.
+	 */
+	public static SungLine islandLine() {
+		SpotifyLyricsModule module = ModuleManager.get(SpotifyLyricsModule.class);
+		if (module == null || !module.isEnabled() || !module.preset.is("Karaoke") || !module.island.on()) return null;
+		module.update();
+		if (!module.synced() || module.index < 0 || module.track == null) return null;
+		if (module.position >= module.lyrics.end(module.index, module.track.durationMs())) return null;
+		String text = module.lyrics.line(module.index);
+		if (text == null || text.isBlank()) return null;
+		return new SungLine(text.trim(), module.lineProgress(), module.index);
 	}
 
 	private int accent() {

@@ -65,6 +65,10 @@ void main() {
 			c = mix(vec3(l), c, 0.92) * (1.0 - 0.4 * smoothstep(0.4, 1.0, l));
 			c = mix(c, vertexColor.rgb, vertexColor.a);
 			c = mix(c, vec3(0.86, 0.89, 0.93), 0.03);
+			// Over a dark backdrop the tinted pane would go black, a hole in the screen: the light caught in the frost
+			// keeps it a pane of glass, the darker behind it the more (the Dynamic Island at night, in caves).
+			float dim = 1.0 - smoothstep(0.03, 0.3, l);
+			c = mix(c, vec3(0.58, 0.61, 0.67), dim * 0.13);
 			// The grain follows the screen on strips (rows of different widths must not show where they meet).
 			c += v1zirGrain(edge ? (localPos + hs + 4.0) * GuiTime.y : gl_FragCoord.xy) * 0.01;
 		}
