@@ -90,6 +90,17 @@ public final class LyricsService {
 		return request;
 	}
 
+	/** Synced lyrics (LRC) for a song without looking them up, as if found: previews and the game tests. */
+	public static void preview(Track track, String syncedLrc) {
+		JsonObject answer = new JsonObject();
+		answer.addProperty("syncedLyrics", syncedLrc);
+		Request request = new Request();
+		request.result = lyrics(answer);
+		synchronized (MEMORY) {
+			MEMORY.put(track.key(), request);
+		}
+	}
+
 	// ------------------------------------------------------------------ LRCLIB
 
 	private static CompletableFuture<Lyrics> fetch(Track track) {

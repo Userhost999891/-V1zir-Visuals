@@ -29,6 +29,7 @@ import dev.v1zir.visuals.gui.menu.MenuShots;
 import dev.v1zir.visuals.gui.menu.V1zirMainMenu;
 import dev.v1zir.visuals.gui.messages.MessagesScreen;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
+import dev.v1zir.visuals.media.LyricsService;
 import dev.v1zir.visuals.media.Media;
 import dev.v1zir.visuals.media.NowPlaying;
 import dev.v1zir.visuals.media.Track;
@@ -73,6 +74,7 @@ import dev.v1zir.visuals.module.impl.hud.PerformanceModule;
 import dev.v1zir.visuals.module.impl.hud.PotionsModule;
 import dev.v1zir.visuals.module.impl.hud.ServerInfoModule;
 import dev.v1zir.visuals.module.impl.hud.SpeedModule;
+import dev.v1zir.visuals.module.impl.hud.SpotifyLyricsModule;
 import dev.v1zir.visuals.module.impl.hud.SpotifyModule;
 import dev.v1zir.visuals.module.impl.hud.TargetHudModule;
 import dev.v1zir.visuals.module.impl.hud.WatermarkModule;
@@ -203,6 +205,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			walk(context, singleplayer);
 			hud(context, singleplayer);
 			dynamicIsland(context);
+			islandKaraoke(context, singleplayer);
 			hudElements(context, singleplayer);
 			hudBk(context, singleplayer);
 			spotify(context);
@@ -1434,6 +1437,48 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		context.takeScreenshot("dynamic-island-music");
 		context.runOnClient(client -> Media.preview(null));
+		context.waitTicks(30);
+	}
+
+	/**
+	 * Dynamic Island in Karaoke at night: the line being sung in place of the song's title, its sung part bright, the
+	 * glass light over the dark sky (V1ZIR-ISLAND, the line and how far it is sung); then with the subtitles too.
+	 */
+	private static void islandKaraoke(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		Track song = new Track("Night Lights", "Neon Coast", "Afterglow", 64_000L);
+		String lrc = "[00:00.00]City lights are calling out my name\n[00:04.00]We run the night until the morning came\n"
+			+ "[00:08.00]Every heartbeat sounds like neon rain\n[00:12.00]Hold on tight, we never feel the same\n[00:16.00]";
+		singleplayer.getServer().runCommand("effect clear @a minecraft:night_vision");
+		singleplayer.getServer().runCommand("time set 18000");
+		boolean wasOn = context.computeOnClient(client -> ModuleManager.get(SpotifyLyricsModule.class).isEnabled());
+		context.runOnClient(client -> {
+			LyricsService.preview(song, lrc);
+			SpotifyLyricsModule lyrics = ModuleManager.get(SpotifyLyricsModule.class);
+			lyrics.preset.set("Karaoke");
+			lyrics.island.set(true);
+			lyrics.subtitles.set(false);
+			lyrics.setEnabled(true, false);
+			Media.preview(new NowPlaying(song, "", 4_400L, true, System.nanoTime()));
+		});
+		context.waitTicks(30);
+		System.out.println("V1ZIR-ISLAND karaoke " + context.computeOnClient(client -> String.valueOf(SpotifyLyricsModule.islandLine())));
+		context.takeScreenshot("dynamic-island-karaoke");
+		context.waitTicks(30);
+		System.out.println("V1ZIR-ISLAND karaoke later " + context.computeOnClient(client -> String.valueOf(SpotifyLyricsModule.islandLine())));
+		context.takeScreenshot("dynamic-island-karaoke-later");
+		context.runOnClient(client -> ModuleManager.get(SpotifyLyricsModule.class).subtitles.set(true));
+		context.waitTicks(20);
+		context.takeScreenshot("dynamic-island-karaoke-subtitles");
+		context.runOnClient(client -> {
+			SpotifyLyricsModule lyrics = ModuleManager.get(SpotifyLyricsModule.class);
+			lyrics.setEnabled(wasOn, false);
+			lyrics.preset.reset();
+			lyrics.island.reset();
+			lyrics.subtitles.reset();
+			Media.preview(null);
+		});
+		singleplayer.getServer().runCommand("time set 6000");
+		singleplayer.getServer().runCommand("effect give @a minecraft:night_vision 9999 0 true");
 		context.waitTicks(30);
 	}
 
