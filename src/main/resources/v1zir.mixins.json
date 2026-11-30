@@ -10,7 +10,6 @@
     "BlockColorsMixin",
     "CameraMixin",
     "ChatHudAccessor",
-    "ChunkAnimatorMixin",
     "ChatHudMixin",
     "ChatScreenAccessor",
     "ChatScreenMixin",

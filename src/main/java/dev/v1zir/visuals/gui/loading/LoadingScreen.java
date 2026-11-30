@@ -73,7 +73,8 @@ public final class LoadingScreen {
 	private static Sprite rim;
 	/** The game's first start: the specks the logo forms out of, and the soft disc each one is. */
 	private static LogoParticles particles;
-	private static Sprite dot;
+	private static final Identifier[] DOTS = new Identifier[LogoParticles.DOT_SIZES.length];
+	private static Sprite halo;
 	/** This loading screen plays the start's intro (the game's first load, or one a test asked for). */
 	private static boolean introOverlay;
 	/** Tests: the next loading screen plays the intro too. */
@@ -180,7 +181,7 @@ public final class LoadingScreen {
 		float top = h / 2f - block / 2f;
 		// At the game's start the logo forms out of specks of light; at every later load it comes in rising a little.
 		// Then the name under it, then the bar.
-		boolean intro = introOverlay && particles != null && dot != null && logo != null;
+		boolean intro = introOverlay && particles != null && DOTS[0] != null && logo != null;
 		float after = intro ? LogoParticles.FORMED : 0f;
 		float logoIn = (intro ? in(t, LogoParticles.FORMED - 0.2f, 0.7f) : in(t, 0f, 0.7f)) * cover;
 		if (logo != null && logoIn > 0.01f) {
@@ -188,7 +189,8 @@ public final class LoadingScreen {
 			sprite(ctx, logo, cx - logo.width / 2f, top + rise, logo.width, logo.height, ColorUtil.fade(0xFFFFFFFF, logoIn));
 		}
 		if (intro && t < 60f) {
-			particles.draw(ctx, dot.id, dot.width, t, cx - logo.width / 2f, top, logo.width, logo.height, w, h, cover);
+			particles.draw(ctx, DOTS, halo != null ? halo.id : null, halo != null ? halo.width : 0, halo != null ? halo.height : 0, t,
+				cx - logo.width / 2f, top, logo.width, logo.height, w, h, cover);
 		}
 		float nameTop = top + logoH + logoGap;
 		float nameIn = in(t, after + (logo != null ? 0.15f : 0.05f), 0.6f) * cover;
@@ -292,7 +294,13 @@ public final class LoadingScreen {
 				if (introOverlay) {
 					int count = Math.max(900, Math.min(3000, Math.round(logo.width * logo.height * 0.09f)));
 					particles = LogoParticles.of(image, count, Theme.accent(), Theme.accent2());
-					dot = register(V1zir.id("loading/dot"), LogoParticles.dot(32));
+					for (int i = 0; i < DOTS.length; i++) {
+						int size = LogoParticles.DOT_SIZES[i];
+						DOTS[i] = register(V1zir.id("loading/dot_" + size), LogoParticles.dot(size)).id;
+					}
+					// The glow round the logo, made at the size it shows at.
+					int haloH = Math.min(1024, Math.round(logo.height * 3.2f));
+					halo = register(V1zir.id("loading/halo"), LogoParticles.halo(Math.min(1536, Math.round(haloH * 1.5f)), haloH));
 				}
 			}
 		} catch (IOException | RuntimeException e) {
@@ -313,7 +321,8 @@ public final class LoadingScreen {
 		track = null;
 		rim = null;
 		particles = null;
-		dot = null;
+		java.util.Arrays.fill(DOTS, null);
+		halo = null;
 	}
 
 	private static Sprite register(Identifier id, NativeImage image) {

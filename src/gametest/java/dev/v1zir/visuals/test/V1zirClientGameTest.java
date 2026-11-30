@@ -952,7 +952,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			client.reloadResources();
 		});
 		for (int i = 0; i < 200 && context.computeOnClient(client -> client.getOverlay() == null); i++) context.waitTick();
-		int[] at = {5, 9, 13, 18, 24, 32, 44};
+		int[] at = {2, 4, 6, 8, 11, 15, 22, 32};
 		int waited = 0;
 		for (int i = 0; i < at.length; i++) {
 			context.waitTicks(at[i] - waited);
@@ -978,7 +978,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			module.distance.set(24.0);
 			client.options.setPerspective(Perspective.FIRST_PERSON);
 		});
-		singleplayer.getServer().runCommand("execute as @a at @s positioned ~2400 ~ ~ positioned over world_surface run tp @s ~ ~2 ~ 30 12");
+		// The test world is flat, so the same height is ground there too.
+		singleplayer.getServer().runCommand("execute as @a at @s run tp @s ~2400 ~ ~ 30 12");
 		int[] at = {6, 12, 20, 30, 45, 160};
 		int waited = 0;
 		for (int i = 0; i < at.length; i++) {

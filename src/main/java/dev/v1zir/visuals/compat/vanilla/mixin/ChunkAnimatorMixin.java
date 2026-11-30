@@ -1,4 +1,4 @@
-package dev.v1zir.visuals.mixin;
+package dev.v1zir.visuals.compat.vanilla.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.v1zir.visuals.render.world.ChunkAnimation;

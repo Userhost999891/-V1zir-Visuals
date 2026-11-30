@@ -17,7 +17,7 @@
 		"voicechat": [{"adapter": "v1zir_voicechat", "value": "dev.v1zir.visuals.compat.voicechat.VoiceChatBridge"}],
 		"sodium:config_api_user": ["dev.v1zir.visuals.optimize.SodiumGpuOption"]
 	},
-	"mixins": ["v1zir.mixins.json", "v1zir.sodium.mixins.json"],
+	"mixins": ["v1zir.mixins.json", "v1zir.vanilla.mixins.json", "v1zir.sodium.mixins.json"],
 	"accessWidener": "v1zir.accesswidener",
 	"depends": {
 		"fabricloader": ">=${loader_version}",
