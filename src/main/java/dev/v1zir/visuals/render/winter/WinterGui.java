@@ -13,6 +13,8 @@ import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.texture.TextureSetup;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 
@@ -80,42 +82,189 @@ public final class WinterGui {
 	}
 
 	/**
-	 * Snow lying along the top edge of a panel (x, y, w; corner radius r): a soft band of snow over the edge, fluffy
-	 * drifts piled on it in a wavy line (white on top, blue-grey in their shade, each catching the light on its crown),
-	 * its shadow on the panel, and a few clear icicles tapering down from it.
+	 * Snow lying along the top edge of a panel (x, y, w; corner radius r), as a picture made for the panel's width
+	 * (capTexture): an uneven layer of snow, thicker in drifts and thinning out at the ends, its front hanging a little
+	 * over the edge, white on top and cool blue-grey in its shade, with a few glints, a soft shadow on the panel under
+	 * it and here and there a thin icicle. Until the picture is made (a moment, off the render thread) none is drawn.
 	 */
 	public static void cap(DrawContext ctx, float x, float y, float w, float r) {
 		if (!menus() || w < 30f) return;
-		Random random = new Random(Float.floatToIntBits(w) * 31L + 7L);
-		float left = x + r * 0.3f;
-		float right = x + w - r * 0.3f;
-		// The snow comes down a little over the panel's edge.
-		float foot = y + 1.4f;
-		float band = y - 3f;
-		Render2D.shadow(ctx, left + 3f, foot - 1.2f, right - left - 6f, 2.4f, 1.2f, 3.5f, 0x55607A9E);
-		Render2D.gradientV(ctx, left, band, right - left, foot - band, 2.2f, 0xFFF7FAFF, 0xFFC6D5EC);
-		float at = left + 1f;
-		while (at < right - 3f) {
-			float half = 3.5f + random.nextFloat() * 8f;
-			float tall = 1.3f + random.nextFloat() * 3.6f;
-			float cx = Math.min(at + half, right - half);
-			float top = band - tall;
-			float h = foot - top;
-			Render2D.gradientV(ctx, cx - half, top, half * 2f, h, Math.min(half, h / 2f), 0xFFFFFFFF, 0xFFCAD8EE);
-			// Light on the crown of the drift.
-			Render2D.round(ctx, cx - half * 0.55f, top + 0.45f, half * 1.1f, 1.2f, 0.6f, 0xD9FFFFFF);
-			at += half * (0.85f + random.nextFloat() * 0.6f);
+		float left = x + r * 0.35f;
+		float width = w - r * 0.7f;
+		TextureSetup texture = capTexture(Math.round(width));
+		if (texture == null) return;
+		Render2D.image(ctx, texture, left, y - CAP_ABOVE, width, CAP_ABOVE + CAP_BELOW, 0f, 0xFFFFFFFF);
+	}
+
+	/** How far the snow's picture reaches above the panel's edge, and below it (its lip, shadow and icicles), GUI px. */
+	private static final float CAP_ABOVE = 7f;
+	private static final float CAP_BELOW = 9f;
+	/** Pixels of the picture per GUI pixel. */
+	private static final int CAP_DENSITY = 3;
+	private static final Map<Integer, TextureSetup> CAPS = new HashMap<>();
+	private static final Map<Integer, NativeImageBackedTexture> CAP_TEXTURES = new HashMap<>();
+	private static final Map<Integer, CompletableFuture<NativeImage>> CAP_JOBS = new HashMap<>();
+
+	@Nullable
+	private static TextureSetup capTexture(int width) {
+		TextureSetup made = CAPS.get(width);
+		if (made != null) return made;
+		CompletableFuture<NativeImage> job = CAP_JOBS.computeIfAbsent(width, w -> CompletableFuture.supplyAsync(() -> makeCap(w)));
+		if (!job.isDone()) return null;
+		CAP_JOBS.remove(width);
+		try {
+			// Keep the few widths in use (the window resized now and then); let older ones go.
+			if (CAPS.size() >= 4) {
+				for (NativeImageBackedTexture old : CAP_TEXTURES.values()) old.close();
+				CAP_TEXTURES.clear();
+				CAPS.clear();
+			}
+			NativeImageBackedTexture texture = new NativeImageBackedTexture(() -> "V1zir snow on a panel", job.join());
+			CAP_TEXTURES.put(width, texture);
+			made = TextureSetup.of(texture.getGlTextureView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+			CAPS.put(width, made);
+		} catch (RuntimeException e) {
+			V1zir.LOGGER.warn("Could not make the snow on the panel", e);
 		}
-		// Icicles: clear and tapering, a bright line down one side.
-		int icicles = Math.max(2, (int) (w / 55f));
-		for (int i = 0; i < icicles; i++) {
-			float ix = left + 10f + random.nextFloat() * (right - left - 20f);
-			float len = 3f + random.nextFloat() * 6.5f;
-			Render2D.round(ctx, ix - 1.2f, foot - 0.6f, 2.4f, len * 0.4f + 0.6f, 1.2f, 0xE0E3EEFF);
-			Render2D.round(ctx, ix - 0.8f, foot - 0.6f, 1.6f, len * 0.75f, 0.8f, 0xCCD3E4FA);
-			Render2D.round(ctx, ix - 0.42f, foot - 0.6f, 0.84f, len, 0.42f, 0xB3C9DDF5);
-			Render2D.round(ctx, ix - 0.6f, foot, 0.36f, len * 0.6f, 0.18f, 0xE6FFFFFF);
+		return made;
+	}
+
+	/** The snow on a panel width GUI pixels wide (its picture, CAP_DENSITY pixels a GUI pixel). */
+	private static NativeImage makeCap(int width) {
+		int d = CAP_DENSITY;
+		int w = Math.max(8, width * d);
+		int h = Math.round((CAP_ABOVE + CAP_BELOW) * d);
+		float edge = CAP_ABOVE;
+		Random random = new Random(width * 7919L + 17L);
+		int seed = random.nextInt(1 << 16);
+		// The layer's top and the lip's bottom along the panel, GUI px from the picture's top.
+		float[] top = new float[w];
+		float[] lip = new float[w];
+		for (int px = 0; px < w; px++) {
+			float gx = (px + 0.5f) / d;
+			float end = Math.min(gx, width - gx);
+			// Thinning out over the last stretch at either end, a little unevenly.
+			float taper = smooth(0f, 14f + 6f * line(gx * 0.11f, seed + 3), end);
+			float drift = 2.0f * line(gx / 38f, seed) + 0.6f * line(gx / 11f, seed + 1) + 0.18f * line(gx / 3.2f, seed + 2);
+			float thickness = (1.9f + drift) * (0.2f + 0.8f * taper);
+			top[px] = edge - thickness;
+			lip[px] = edge + (0.55f + 0.55f * line(gx / 7.5f, seed + 4)) * taper;
 		}
+		NativeImage image = new NativeImage(NativeImage.Format.RGBA, w, h, false);
+		for (int py = 0; py < h; py++) {
+			for (int px = 0; px < w; px++) image.setColorArgb(px, py, 0);
+		}
+		for (int px = 0; px < w; px++) {
+			float gx = (px + 0.5f) / d;
+			float slope = (top[Math.min(w - 1, px + d)] - top[Math.max(0, px - d)]) * 0.5f;
+			for (int py = 0; py < h; py++) {
+				float gy = (py + 0.5f) / d;
+				// How much of this pixel the snow covers, from the top line and the lip's line.
+				float cover = Math.clamp((gy - top[px]) * d + 0.5f, 0f, 1f) * Math.clamp((lip[px] - gy) * d + 0.5f, 0f, 1f);
+				int color = 0;
+				if (cover > 0f) {
+					float depth = Math.clamp((gy - top[px]) / Math.max(0.6f, lip[px] - top[px]), 0f, 1f);
+					// White on top, cooler down in its body, bluer still on the lip's face over the edge.
+					float r0 = 1f, g0 = 1f, b0 = 1f;
+					float shade = smooth(0.12f, 1f, depth) * 0.16f;
+					if (gy > edge) shade += 0.1f + 0.06f * Math.clamp((gy - edge) / 1.2f, 0f, 1f);
+					// Slopes facing the light (from the left) a touch brighter, the others a touch darker.
+					shade = Math.clamp(shade + slope * 0.05f, 0f, 0.3f);
+					float grain = (hash2(px * 13 + seed, py * 7) - 0.5f) * 0.035f;
+					float rr = r0 - shade * 0.9f + grain;
+					float gg = g0 - shade * 0.62f + grain;
+					float bb = b0 - shade * 0.25f + grain;
+					// The crust catches the light.
+					if (gy - top[px] < 0.55f) {
+						rr = gg = bb = 1f;
+					}
+					float alpha = cover * (gy > edge ? 0.96f : 1f);
+					// A glint here and there near the top.
+					if (gy - top[px] < 1.4f && hash2(px * 31 + seed, py * 17 + 5) > 0.9965f) {
+						rr = gg = bb = 1f;
+						alpha = 1f;
+					}
+					color = argb(alpha, rr, gg, bb);
+				} else if (gy > lip[px] && gy < lip[px] + 2.6f) {
+					// Its shadow on the panel, under the lip.
+					float a = 0.3f * (1f - (gy - lip[px]) / 2.6f) * smooth(0f, 10f, Math.min(gx, width - gx));
+					color = argb(a, 0.36f, 0.43f, 0.55f);
+				}
+				if (color != 0) image.setColorArgb(px, py, color);
+			}
+		}
+		// Icicles: thin and clear, of every length, spread unevenly, none near the ends.
+		int count = Math.max(1, Math.round(width / 70f * (0.6f + random.nextFloat() * 0.7f)));
+		float last = -99f;
+		for (int i = 0; i < count; i++) {
+			float gx = 14f + random.nextFloat() * Math.max(1f, width - 28f);
+			if (Math.abs(gx - last) < 6f) continue;
+			last = gx;
+			float length = 1.2f + 6.5f * random.nextFloat() * random.nextFloat();
+			float root = 0.8f + random.nextFloat() * 1.1f;
+			int column = Math.min(w - 1, Math.round(gx * d));
+			icicle(image, w, h, gx, lip[column] - 0.3f, length, root);
+			// Sometimes a short one beside it.
+			if (random.nextFloat() < 0.3f) {
+				float side = (random.nextBoolean() ? 1f : -1f) * (1.6f + random.nextFloat() * 1.4f);
+				int c2 = Math.clamp(Math.round((gx + side) * d), 0, w - 1);
+				icicle(image, w, h, gx + side, lip[c2] - 0.3f, length * (0.3f + random.nextFloat() * 0.3f), root * 0.7f);
+			}
+		}
+		return image;
+	}
+
+	/** One icicle hanging from (x, y), GUI px: its root width tapering to a point, clear, lit down its left side. */
+	private static void icicle(NativeImage image, int w, int h, float x, float y, float length, float root) {
+		int d = CAP_DENSITY;
+		int y0 = Math.max(0, (int) Math.floor(y * d));
+		int y1 = Math.min(h - 1, (int) Math.ceil((y + length) * d));
+		for (int py = y0; py <= y1; py++) {
+			float gy = (py + 0.5f) / d;
+			float u = Math.clamp((gy - y) / length, 0f, 1f);
+			float half = root * 0.5f * (float) Math.pow(1f - u, 1.25f);
+			if (half <= 0.02f) continue;
+			int x0 = Math.max(0, (int) Math.floor((x - half - 1f) * d));
+			int x1 = Math.min(w - 1, (int) Math.ceil((x + half + 1f) * d));
+			for (int px = x0; px <= x1; px++) {
+				float gx = (px + 0.5f) / d;
+				float off = (gx - x) / half;
+				float cover = Math.clamp((1f - Math.abs(off)) * half * d + 0.5f, 0f, 1f);
+				if (cover <= 0f) continue;
+				// Clear ice: brighter down its left side, a little blue on its right, fainter towards the tip.
+				float light = off < -0.2f ? 1f : off > 0.35f ? 0.8f : 0.9f;
+				float alpha = cover * (0.78f - 0.3f * u);
+				int ice = argb(alpha, 0.84f * light + 0.12f, 0.9f * light + 0.08f, 1f);
+				int under = image.getColorArgb(px, py);
+				image.setColorArgb(px, py, over(ice, under));
+			}
+		}
+	}
+
+	/** 1D value noise along a line (0..1, smooth), one of a few seeded rows. */
+	private static float line(float x, int seed) {
+		int ix = (int) Math.floor(x);
+		float f = x - ix;
+		f = f * f * (3f - 2f * f);
+		float a = hash2(ix, seed), b = hash2(ix + 1, seed);
+		return a + (b - a) * f;
+	}
+
+	private static int argb(float a, float r, float g, float b) {
+		return Math.round(Math.clamp(a, 0f, 1f) * 255f) << 24 | Math.round(Math.clamp(r, 0f, 1f) * 255f) << 16
+			| Math.round(Math.clamp(g, 0f, 1f) * 255f) << 8 | Math.round(Math.clamp(b, 0f, 1f) * 255f);
+	}
+
+	/** top over bottom (both ARGB, straight alpha). */
+	private static int over(int top, int bottom) {
+		float ta = (top >>> 24) / 255f;
+		float ba = (bottom >>> 24) / 255f;
+		float a = ta + ba * (1f - ta);
+		if (a <= 0f) return 0;
+		float r = ((top >> 16 & 255) * ta + (bottom >> 16 & 255) * ba * (1f - ta)) / a / 255f;
+		float g = ((top >> 8 & 255) * ta + (bottom >> 8 & 255) * ba * (1f - ta)) / a / 255f;
+		float b = ((top & 255) * ta + (bottom & 255) * ba * (1f - ta)) / a / 255f;
+		return argb(a, r, g, b);
 	}
 
 	// ------------------------------------------------------------------ in game

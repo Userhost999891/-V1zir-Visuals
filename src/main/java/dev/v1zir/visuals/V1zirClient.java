@@ -81,6 +81,7 @@ public final class V1zirClient implements ClientModInitializer {
 		HitchMonitor.start();
 		// Only in CI's run of the built jar (-Dv1zir.prodcheck): the browser checked in a real game.
 		BrowserCheck.register();
+		ClientTickEvents.END_CLIENT_TICK.register(ModelWarmup::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			long begun = HitchMonitor.begin();
 			// Safety net for any code path that shows the vanilla title screen without setScreen.

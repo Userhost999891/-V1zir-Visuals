@@ -80,7 +80,7 @@ public final class WatermarkModule extends HudModule {
 		panel(ctx, x, y, w, h, h / 2f);
 		TITLE_STYLE.color = Theme.accent();
 		TITLE_STYLE.colorEnd = Theme.accent2();
-		Logo.draw(ctx, x + 3f, y + 3f, h - 6f);
+		Logo.drawGui(ctx, x + 3f, y + 3f, h - 6f);
 		float cx = x + logo + 3f;
 		Render2D.textMiddle(ctx, bold, TITLE, cx, y + h / 2f, 8f, TITLE_STYLE);
 		cx += titleW + 6f;

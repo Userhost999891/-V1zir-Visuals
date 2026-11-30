@@ -9,6 +9,7 @@ import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Heads;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.ui.TypingText;
 import dev.v1zir.visuals.render.ui.ShapeElement;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
@@ -51,6 +52,8 @@ final class AccountsPanel {
 	private final Map<String, Supplier<SkinTextures>> skins = new HashMap<>();
 	private boolean shown;
 	private boolean typing;
+	/** The nickname being typed: letters come in and go with a little motion, the caret glides. */
+	private final TypingText typed = new TypingText();
 	private String draft = "";
 	/** A rejected name makes the field flash red until then (System.nanoTime). */
 	private long errorUntil;
@@ -192,9 +195,9 @@ final class AccountsPanel {
 			Render2D.icon(ctx, Icons.PLUS, fx + 10f, cy, 6.5f, 0x99FFFFFF);
 			Render2D.textMiddle(ctx, font, "Add a nickname", fx + 18f, cy, 6.5f, 0x80FFFFFF);
 		} else {
-			Render2D.textMiddle(ctx, bold, draft, fx + 9f, cy, 6.5f, error ? DANGER : 0xF2FFFFFF);
+			typed.draw(ctx, bold, draft, fx + 9f, cy, 6.5f, error ? DANGER : 0xF2FFFFFF);
 			boolean caret = typing && (System.nanoTime() / 500_000_000L) % 2L == 0L;
-			if (caret) Render2D.rect(ctx, fx + 9.5f + bold.width(draft, 6.5f), cy - 4f, 0.8f, 8f, 0xE6FFFFFF);
+			if (caret) Render2D.rect(ctx, typed.caret(fx + 9f) + 0.5f, cy - 4f, 0.8f, 8f, 0xE6FFFFFF);
 			boolean ok = Accounts.valid(draft);
 			float bx = fx + fw - FIELD / 2f;
 			boolean overButton = ok && Ui.inside(mouseX, mouseY, bx - FIELD / 2f, fieldY, FIELD, FIELD);

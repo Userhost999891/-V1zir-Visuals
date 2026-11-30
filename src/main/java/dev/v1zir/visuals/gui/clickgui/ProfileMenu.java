@@ -6,6 +6,7 @@ import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.ui.TypingText;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
@@ -28,6 +29,8 @@ final class ProfileMenu {
 	private static final int DANGER = 0xFFFF5C6C;
 
 	private final Anim open = new Anim(0f, 16f);
+	/** The name being typed: letters come in and go with a little motion, the caret glides. */
+	private final TypingText typing = new TypingText();
 	private boolean shown;
 	private List<String> names = List.of();
 	/** Hover per row, the last one for "New profile"; rebuilt when the list is. */
@@ -98,10 +101,10 @@ final class ProfileMenu {
 			if (i == renaming) {
 				Render2D.matte(ctx, x + 22f, ry + 2f, w - 30f, ROW - 4f, Ui.CELL_RADIUS, 0x40000000, 0);
 				Render2D.rim(ctx, x + 22f, ry + 2f, w - 30f, ROW - 4f, Ui.CELL_RADIUS, ColorUtil.withAlpha(Theme.accent(), 190), 0);
-				float tw = Render2D.textMiddle(ctx, font, draft, x + 26f, mid, Ui.SMALL, Theme.text());
-				// A caret that breathes instead of blinking, like the search field's.
+				typing.draw(ctx, font, draft, x + 26f, mid, Ui.SMALL, Theme.text());
+				// A caret that breathes instead of blinking, like the search field's, gliding as letters come and go.
 				float pulse = 0.5f + 0.5f * (float) Math.cos(now / 1.0e9 * Math.PI * 2.0);
-				Render2D.round(ctx, x + 27f + tw, mid - 3.5f, 1f, 7f, 0.5f, ColorUtil.withAlpha(Theme.accent(), Math.round(255 * pulse)));
+				Render2D.round(ctx, typing.caret(x + 26f) + 1f, mid - 3.5f, 1f, 7f, 0.5f, ColorUtil.withAlpha(Theme.accent(), Math.round(255 * pulse)));
 				continue;
 			}
 			if (i == confirming) {

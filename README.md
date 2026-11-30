@@ -186,7 +186,8 @@ teksty z LRCLIB (zapisywane w `config/v1zir/lyrics`) w presetach **Window** (kli
 w rogu pokazuje na kilka sekund widok odtwarzacza), **3D** i **Karaoke**. Napisy 3D zostają w świecie
 tam, gdzie się pojawiły, pojawiają się przed graczem z wyprzedzeniem jego ruchu, obracają się do
 kamery także z góry i z dołu i są zawsze na wierzchu (przez bloki i nad ręką); style **Scatter**
-(każde słowo w innym miejscu, świecące w kolorze okładki), Shine i Extruded.
+(każde słowo w innym miejscu, świecące w kolorze okładki), Shine i Extruded. W Window i Karaoke podświetlenie
+**Read**: linijka jest przyciemniona, a rozjaśnia się tylko śpiewane słowo i potem gaśnie, jakby ktoś czytał.
 
 ### Optymalizacje (wbudowane, nie moduły)
 Ukrywanie bytów i bloków z zawartością schowanych za ścianami, odcinanie z dystansu tekstu na

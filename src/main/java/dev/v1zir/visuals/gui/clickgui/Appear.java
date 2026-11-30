@@ -9,9 +9,9 @@ import java.util.Arrays;
  */
 final class Appear {
 	/** How long one picture takes to come in, seconds. */
-	private static final float SECONDS = 0.24f;
+	private static final float SECONDS = 0.16f;
 	/** How many pictures may start coming in each frame. */
-	private static final int PER_FRAME = 2;
+	private static final int PER_FRAME = 5;
 
 	/** Per card: 0..1 how far it has come in, below 0 while it waits its turn. */
 	private float[] state = new float[0];

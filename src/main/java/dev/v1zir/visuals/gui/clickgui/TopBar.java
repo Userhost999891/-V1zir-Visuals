@@ -6,6 +6,7 @@ import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Logo;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.ui.TypingText;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
@@ -30,7 +31,8 @@ final class TopBar {
 	private final Anim hudHover = new Anim(0f, 22f);
 	private final Anim hudPress = new Anim(0f, 30f);
 	private final Label brandWidth = new Label();
-	private final Label caretWidth = new Label();
+	/** The search as it is typed: letters come in and go with a little motion, the caret glides. */
+	private final TypingText typing = new TypingText();
 	private final Label shortcutWidth = new Label();
 	private String shownSearch = "";
 	private String shownSearchFor = "";
@@ -93,11 +95,11 @@ final class TopBar {
 			shownSearchFor = search;
 			shownSearch = font.trim(search, size, searchW - 28f);
 		}
-		Render2D.textMiddle(ctx, font, shownSearch, tx, mid, size, Theme.text());
+		typing.draw(ctx, font, shownSearch, tx, mid, size, Theme.text());
 		if (focused) {
-			// Caret that breathes instead of blinking.
+			// Caret that breathes instead of blinking, gliding along as letters come and go.
 			float pulse = 0.5f + 0.5f * (float) Math.cos(System.nanoTime() / 1.0e9 * Math.PI * 2.0);
-			float caretX = tx + caretWidth.width(font, shownSearch, size) + 1f;
+			float caretX = typing.caret(tx) + 1f;
 			Render2D.round(ctx, caretX, mid - 3.5f, 1f, 7f, 0.5f, ColorUtil.withAlpha(accent, Math.round(255 * pulse)));
 		}
 	}

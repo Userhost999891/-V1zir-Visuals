@@ -33,6 +33,8 @@ import org.lwjgl.glfw.GLFW;
  *   <li>Karaoke: centred subtitles above the hotbar with a fill sweeping across in time and the
  *   next line faintly below.</li>
  * </ul>
+ * The Read highlight (Window and Karaoke) keeps the sung line dim and lights only the word being sung, which dims again
+ * after it, as if someone read along.
  * Lines are laid out once when the lyrics arrive (or the layout changes), never per frame.
  */
 public final class SpotifyLyricsModule extends HudModule implements WorldEffect {
@@ -53,7 +55,12 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 	private static final long RETRY_NANOS = 15_000_000_000L;
 
 	public final ModeSetting preset = add(new ModeSetting("Preset", "Window", "Window", "3D", "Karaoke"));
-	public final ModeSetting highlight = add(new ModeSetting("Highlight", "Word", "Word", "Line", "Off").visibleIf(() -> preset.is("Window")));
+	/**
+	 * How the sung line lights up: filling word by word or smoothly along the line, or Read: the line dim and only the
+	 * word being sung lit, dimming again after it as if someone read along (Window and Karaoke).
+	 */
+	public final ModeSetting highlight = add(new ModeSetting("Highlight", "Word", "Word", "Line", "Read", "Off")
+		.visibleIf(() -> preset.is("Window") || preset.is("Karaoke")));
 	public final NumberSetting lines = add(new NumberSetting("Lines", 5, 3, 9, 1).visibleIf(() -> preset.is("Window")));
 	public final NumberSetting windowWidth = add(new NumberSetting("Width", 210, 160, 300, 5).visibleIf(() -> preset.is("Window")));
 	public final NumberSetting mediaTime = add(new NumberSetting("Media view", 6, 2, 20, 1).suffix(" s").visibleIf(() -> preset.is("Window")));
@@ -405,8 +412,10 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 			return;
 		}
 		boolean current = i == index;
+		boolean read = current && lyrics.synced() && highlight.is("Read");
 		int base;
-		if (current) base = 0x80FFFFFF;
+		if (read) base = 0x52FFFFFF;
+		else if (current) base = 0x80FFFFFF;
 		else if (i < index) base = ColorUtil.lerp(0x5AFFFFFF, 0xFFFFFFFF, i == previous ? change.get() : 0f);
 		else base = 0x78FFFFFF;
 		lineStyle.color = ColorUtil.fade(base, edge);
@@ -429,11 +438,46 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 		}
 		SdfFont font = Fonts.bold();
 		for (int r = 0; r < line.rowCount(); r++) {
-			if (current) {
+			if (current && !read) {
 				float sweep = fill >= line.end[r] ? Float.MAX_VALUE / 4f : tx + line.x(r, fill) * textSize;
 				lineStyle.sweep(ColorUtil.fade(0xFFFFFFFF, edge), sweep, 5f * scale);
 			}
 			Render2D.text(ctx, font, line.rows[r], tx, y0 + r * rowH, textSize, lineStyle);
+			if (read) readWords(ctx, font, line, r, tx, y0 + r * rowH, textSize, ColorUtil.fade(0xFFFFFFFF, edge), accent, edge);
+		}
+	}
+
+	/**
+	 * The Read highlight over one row of the sung line (already drawn dim): the word being sung lit, the one about to be
+	 * sung beginning to light, the ones sung dimming away over a moment; a soft glow of the accent under the lit word.
+	 * Words are timed along the line by their length (the lyrics are timed by the line).
+	 */
+	private void readWords(DrawContext ctx, SdfFont font, LyricLine line, int row, float x, float y, float textSize, int lit, int accent,
+						   float edge) {
+		int length = line.text.length();
+		float chars = lineProgress() * length;
+		long duration = track.durationMs();
+		float seconds = Math.max(0.3f, (lyrics.end(index, duration) - lyrics.time(index, duration)) / 1000f);
+		float perSecond = Math.max(1f, length * 1.08f / seconds);
+		int i = line.start[row];
+		int end = line.end[row];
+		while (i < end) {
+			while (i < end && line.text.charAt(i) == ' ') i++;
+			int ws = i;
+			while (i < end && line.text.charAt(i) != ' ') i++;
+			int we = i;
+			if (we <= ws) continue;
+			float glow;
+			if (chars < ws) glow = 0.35f * Anim.clamp01(1f - (ws - chars) / 1.4f);
+			else if (chars < we) glow = Math.min(1f, 0.55f + (chars - ws) / 1.2f);
+			else glow = (float) Math.exp(-(chars - we) / perSecond * 2.6f);
+			if (glow < 0.02f) continue;
+			float wx = x + line.x(row, ws) * textSize;
+			if (glow > 0.5f && chars >= ws && chars < we) {
+				float ww = (line.x(row, we) - line.x(row, ws)) * textSize;
+				Render2D.shadow(ctx, wx - 2f, y, ww + 4f, textSize * 1.15f, 4f, 7f, ColorUtil.withAlpha(accent, Math.round(46 * edge * glow)));
+			}
+			Render2D.text(ctx, font, line.text.substring(ws, we), wx, y, textSize, ColorUtil.fade(lit, glow));
 		}
 	}
 
@@ -491,13 +535,19 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 		float ly = y + moving * (rows * rowH + 4f);
 		Render2D.setAlpha(alpha * shown * (0.45f + 0.55f * enter));
 		float chars = lineProgress() * line.text.length();
-		karaokeStyle.color = 0xC8FFFFFF;
+		boolean read = highlight.is("Read");
+		karaokeStyle.color = read ? 0x7AFFFFFF : 0xC8FFFFFF;
 		for (int r = 0; r < line.rowCount(); r++) {
 			float rowW = line.width(r) * textSize;
 			float left = cx - rowW / 2f;
-			float sweep = chars >= line.end[r] ? Float.MAX_VALUE / 4f : left + line.x(r, chars) * textSize;
-			karaokeStyle.sweep(fillColor, sweep, 8f);
+			if (read) {
+				karaokeStyle.sweepColor = 0;
+			} else {
+				float sweep = chars >= line.end[r] ? Float.MAX_VALUE / 4f : left + line.x(r, chars) * textSize;
+				karaokeStyle.sweep(fillColor, sweep, 8f);
+			}
 			Render2D.text(ctx, font, line.rows[r], left, ly + r * rowH * scale, textSize, karaokeStyle);
+			if (read) readWords(ctx, font, line, r, left, ly + r * rowH * scale, textSize, fillColor, accent(), 1f);
 		}
 		// The next line, faint and small, below.
 		if (index + 1 < layout.length && !layout[index + 1].isBreak()) {

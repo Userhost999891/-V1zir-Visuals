@@ -162,7 +162,7 @@ public final class BkIsland {
 			float k = 0.35f + 0.65f * (1f + back * back * (2.7f * back + 1.7f));
 			float size = 10f * k;
 			Render2D.setAlpha(alpha * Math.min(1f, shown) * logo * logo * (3f - 2f * logo));
-			Logo.draw(ctx, x + bubbleX - size / 2f, y + h / 2f - size / 2f, size);
+			Logo.drawGui(ctx, x + bubbleX - size / 2f, y + h / 2f - size / 2f, size);
 			Render2D.setAlpha(alpha * Math.min(1f, shown));
 		}
 		if (mc.player != null) {
@@ -222,7 +222,7 @@ public final class BkIsland {
 	private static void name(DrawContext ctx, SdfFont font, float x, float y, float h) {
 		float cursor = x + 8f;
 		float cy = y + h / 2f;
-		Logo.draw(ctx, cursor - 1f, cy - 6.5f, 13f);
+		Logo.drawGui(ctx, cursor - 1f, cy - 6.5f, 13f);
 		cursor += 13f + 5f;
 		BkHud.divider(ctx, cursor, cy, BkHud.white(0.25f));
 		cursor += 1f + 5f;

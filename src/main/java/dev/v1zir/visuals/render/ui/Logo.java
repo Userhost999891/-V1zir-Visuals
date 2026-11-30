@@ -24,7 +24,8 @@ import java.util.Optional;
  * the sparkle icon when the file is missing. Small marks (the HUD watermark) use {@link #TEXTURE_SMALL}, a
  * pre-downsampled copy, so they stay sharp; gui_image.fsh box-filters whatever is minified further.
  * Fully transparent pixels take the colour of their neighbours on load, so linear filtering pulls no dark fringe in.
- * The click GUI has a mark of its own ({@link #drawGui}: the white AV), the shared one where it is missing.
+ * The click GUI and the HUD have a mark of their own ({@link #drawGui}: the white AV), the shared one where it is
+ * missing; the menus keep the shared one.
  */
 public final class Logo {
 	/** PNG with alpha (the glass "AV", 512 wide), fitted into the box it is drawn in. */
@@ -59,7 +60,7 @@ public final class Logo {
 		draw(ctx, x, y, size, LARGE, SMALL);
 	}
 
-	/** Draws the click GUI's own mark fitted into the size x size box at (x, y) (the shared one if it is missing). */
+	/** Draws the click GUI's and the HUD's mark fitted into the size x size box at (x, y) (the shared one if missing). */
 	public static void drawGui(DrawContext ctx, float x, float y, float size) {
 		if (GUI_LARGE.load() == null) {
 			draw(ctx, x, y, size);

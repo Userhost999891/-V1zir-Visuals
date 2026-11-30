@@ -2,15 +2,25 @@ package dev.v1zir.visuals.render.model;
 
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
+import dev.v1zir.visuals.render.cosmetic.TextureCape;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.Identifier;
+
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Reads every model the click GUI's library tabs and the cosmetics show (the characters, the model pets, bkclient's
  * cosmetics, and this mod's own cosmetics' meshes) on a quiet thread of its own soon after the game starts, so the
- * tabs open and the cards come in without the game stopping to read them. Only the files are read here; their
- * textures load as they are first drawn. Started once.
+ * tabs open and the cards come in without the game stopping to read them. Their textures (and the capes') are then
+ * loaded a few at a time on the client's ticks (tick), once the game has finished loading, so they are all there
+ * when the tabs open. Started once.
  */
 public final class ModelWarmup {
 	private static boolean started;
+	/** Textures to load on the client's ticks, a few a tick. */
+	private static final Queue<Identifier> TEXTURES = new ConcurrentLinkedQueue<>();
+	private static final int TEXTURES_PER_TICK = 4;
 
 	private ModelWarmup() {
 	}
@@ -24,6 +34,23 @@ public final class ModelWarmup {
 		thread.start();
 	}
 
+	/**
+	 * On the client's tick: loads a few of the textures waiting (render thread), once the game has finished loading
+	 * its resources (not while it reloads them).
+	 */
+	public static void tick(MinecraftClient client) {
+		if (TEXTURES.isEmpty() || client.getOverlay() != null) return;
+		for (int i = 0; i < TEXTURES_PER_TICK; i++) {
+			Identifier id = TEXTURES.poll();
+			if (id == null) return;
+			try {
+				client.getTextureManager().getTexture(id);
+			} catch (RuntimeException e) {
+				V1zir.LOGGER.warn("Could not load the texture {}", id, e);
+			}
+		}
+	}
+
 	private static void run() {
 		long start = System.nanoTime();
 		int loaded = 0;
@@ -32,21 +59,25 @@ public final class ModelWarmup {
 				ModelAsset asset = entry.asset();
 				if (asset == null) continue;
 				Characters.fit(asset);
+				TEXTURES.add(asset.texture);
 				loaded++;
 			}
 			for (ModelPets.Entry entry : ModelPets.ALL) {
 				ModelAsset asset = entry.asset();
 				if (asset == null) continue;
 				ModelPets.fit(asset);
+				TEXTURES.add(asset.texture);
 				loaded++;
 			}
 			for (Wearable.Slot slot : Wearable.Slot.values()) {
 				for (Wearable wearable : Wearables.of(slot)) {
 					if (Wearables.asset(wearable) == null) continue;
 					WearablesFeature.focus(wearable);
+					TEXTURES.add(wearable.texture());
 					loaded++;
 				}
 			}
+			for (TextureCape cape : TextureCape.ALL) TEXTURES.add(cape.texture());
 			for (Cosmetic cosmetic : Cosmetic.values()) {
 				cosmetic.mesh();
 				loaded++;
