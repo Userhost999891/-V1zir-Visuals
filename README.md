@@ -146,7 +146,10 @@ z jego tekstury; style Classic i Card – treść wjeżdża z lekkim odbiciem, p
 a jedzone jedzenie pulsuje), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia
 z liczbami zamiast ikon), Coordinates, Compass, Clock, Speed, Server Info (ping, TPS),
 Performance (FPS i wykres czasu klatki), Keystrokes (z CPS), Inventory, Armor, Item Counter,
-powiadomienia (**Dynamic Island** u góry ekranu albo klasyczne dymki). Wszystko przesuwa się w edytorze HUD.
+powiadomienia (**Dynamic Island** u góry ekranu albo klasyczne dymki), **Staff List** (z bkclient: administracja serwera
+z listy graczy, rozpoznawana po randze w prefiksie drużyny albo w nicku z TAB-a – także po polsku i rosyjsku,
+małymi kapitalikami i znaczkami z paczek serwerów – z głową gracza, rangą w plakietce, czerwoną dla adminów,
+i stanem Online albo Spectator). Wszystko przesuwa się w edytorze HUD.
 
 Cały HUD ma wygląd **bkclient**: szklane
 panele z ciemnym wypełnieniem i miękką poświatą koloru motywu od lewej, nagłówek-zakładka zlany z panelem

@@ -62,6 +62,7 @@ import dev.v1zir.visuals.module.impl.hud.CustomIndicatorsModule;
 import dev.v1zir.visuals.module.impl.hud.InventoryModule;
 import dev.v1zir.visuals.module.impl.hud.ItemCounterModule;
 import dev.v1zir.visuals.module.impl.hud.KeybindsModule;
+import dev.v1zir.visuals.module.impl.hud.StaffListModule;
 import dev.v1zir.visuals.module.impl.hud.PlayerInfoModule;
 import dev.v1zir.visuals.module.impl.hud.RadarModule;
 import dev.v1zir.visuals.module.impl.hud.WorldInfoModule;
@@ -1495,16 +1496,22 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 		List<Class<? extends Module>> others = List.of(WatermarkModule.class, ArrayListModule.class, CoordinatesModule.class);
 		List<Class<? extends Module>> elements = List.of(KeybindsModule.class, PotionsModule.class, ArmorModule.class,
-			CooldownsModule.class, WorldInfoModule.class, PlayerInfoModule.class, RadarModule.class);
+			CooldownsModule.class, WorldInfoModule.class, PlayerInfoModule.class, RadarModule.class, StaffListModule.class);
+		// Staff List: you are staff here, in a team whose prefix is a red "[Admin] ", as servers make their ranks.
+		singleplayer.getServer().runCommand("team add v1zir_staff");
+		singleplayer.getServer().runCommand("team modify v1zir_staff prefix {\"text\":\"[Admin] \",\"color\":\"red\"}");
+		singleplayer.getServer().runCommand("team join v1zir_staff @a");
 		context.runOnClient(client -> {
 			for (Class<? extends Module> type : others) ModuleManager.get(type).setEnabled(false, false);
 			ModuleManager.get(KeybindsModule.class).show.set("All binds");
+			ModuleManager.get(StaffListModule.class).count.set(true);
 			for (Class<? extends Module> type : elements) ModuleManager.get(type).setEnabled(true, false);
 		});
 		look(singleplayer, 0, 20);
 		context.waitTicks(5);
 		context.getInput().holdKeyFor(options -> options.useKey, 2);
 		context.waitTicks(30);
+		System.out.println("V1ZIR-STAFF " + context.computeOnClient(client -> ModuleManager.get(StaffListModule.class).listed()));
 		context.takeScreenshot("hud-bk");
 		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.NORMAL.title()));
 		context.waitTicks(5);
@@ -1528,7 +1535,9 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			for (Class<? extends Module> type : elements) ModuleManager.get(type).setEnabled(false, false);
 			ModuleManager.get(KeybindsModule.class).show.set("Active binds");
+			ModuleManager.get(StaffListModule.class).count.reset();
 		});
+		singleplayer.getServer().runCommand("team remove v1zir_staff");
 		singleplayer.getServer().runCommand("clear @a");
 		singleplayer.getServer().runCommand("effect clear @a minecraft:strength");
 		singleplayer.getServer().runCommand("effect clear @a minecraft:fire_resistance");

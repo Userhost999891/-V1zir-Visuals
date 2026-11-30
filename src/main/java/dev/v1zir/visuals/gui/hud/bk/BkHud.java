@@ -196,6 +196,11 @@ public final class BkHud {
 		return 39f + Fonts.regular().width(label, LABEL) + Fonts.medium().width(value, VALUE);
 	}
 
+	/** Width a row needs with a badge before its label too (HudValueRow.width with a prefix). */
+	public static float rowWidth(String label, String value, String prefix) {
+		return rowWidth(label, value) + badgeWidth(prefix) + 4f;
+	}
+
 	/** Width a timer row needs (HudValueRow.timerWidth). */
 	public static float timerRowWidth(String label, String value) {
 		return rowWidth(label, value) + 10f;
@@ -207,9 +212,19 @@ public final class BkHud {
 	 */
 	public static void row(DrawContext ctx, float x, float y, float w, String label, String value, int labelColor, float alpha,
 						   Icon icon, boolean badge) {
+		row(ctx, x, y, w, label, value, labelColor, alpha, icon, null, 0, badge);
+	}
+
+	/** A list row with a badge of its own colour before the label (HudValueRow.draw with a prefix), as staff ranks are. */
+	public static void row(DrawContext ctx, float x, float y, float w, String label, String value, int labelColor, float alpha,
+						   Icon icon, String prefix, int prefixColor, boolean badge) {
 		if (icon != null) icon.draw(ctx, x + 6f, y + (ROW - 11.5f) / 2f, 11.5f);
 		float badgeX = x + w - (value.isEmpty() ? 0f : badgeWidth(value)) - 6f;
 		float labelX = x + (icon == null ? 6f : 22f);
+		if (prefix != null && !prefix.isEmpty()) {
+			badge(ctx, labelX, y + 4f, prefix, prefixColor, alpha);
+			labelX += badgeWidth(prefix) + 4f;
+		}
 		fadeText(ctx, Fonts.regular(), label, labelX, y + ROW / 2f, LABEL, fade(labelColor, alpha), Math.max(1f, badgeX - labelX - 4f));
 		if (value.isEmpty()) return;
 		if (badge) {

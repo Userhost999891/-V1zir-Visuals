@@ -51,6 +51,7 @@ import dev.v1zir.visuals.module.impl.hud.SpeedModule;
 import dev.v1zir.visuals.module.impl.hud.BrowserModule;
 import dev.v1zir.visuals.module.impl.hud.SpotifyLyricsModule;
 import dev.v1zir.visuals.module.impl.hud.SpotifyModule;
+import dev.v1zir.visuals.module.impl.hud.StaffListModule;
 import dev.v1zir.visuals.module.impl.hud.VoiceChatMusicModule;
 import dev.v1zir.visuals.module.impl.hud.TargetHudModule;
 import dev.v1zir.visuals.module.impl.hud.WatermarkModule;
@@ -185,6 +186,7 @@ public final class ModuleManager {
 		register(new WatermarkModule());
 		register(new ArrayListModule());
 		register(new KeybindsModule());
+		register(new StaffListModule());
 		register(new PotionsModule());
 		register(new TargetHudModule());
 		register(new CustomIndicatorsModule());
