@@ -31,9 +31,10 @@ import java.util.List;
 /**
  * The game's loading screen, at start and whenever the resource packs reload, in place of the Mojang one
  * (SplashOverlayMixin clips that away and leaves it to run its own course: the progress, the end of the load, the
- * fades). Plain and classic: the name, white, in the middle of a dark screen (the theme's base), and under it a white
- * capsule that fills with the progress, with a thin white rim a few pixels outside it, as the buttons of a console
- * mark their focus. When the load is done the capsule runs full and it all fades into the screen behind.
+ * fades). Plain and classic: the client's logo in the middle of a dark screen (the theme's base), the name under it,
+ * white, and under that a white capsule that fills with the progress, with a thin white rim a few pixels outside it, as
+ * the buttons of a console mark their focus. When the load is done the capsule runs full and it all fades into the
+ * screen behind.
  * <p>
  * With the PS5 style theme it is a console's start instead: the client's mark alone on black, as long as the load
  * takes; at the first start the start itself takes over from it (BootScreen), drawing the same mark in the same place.
@@ -64,6 +65,8 @@ public final class LoadingScreen {
 	private static Glyphs title;
 	/** The PS5 style's mark, made at the size it shows at (BootScreen.MARK of the screen's height). */
 	private static Sprite mark;
+	/** The same logo over the name in the plain style, made at the size it shows at there. */
+	private static Sprite logo;
 	/** A white disc as tall as the bar (its round ends), the bar's whole capsule (the track) and the rim around it. */
 	private static Sprite cap;
 	private static Sprite track;
@@ -150,17 +153,24 @@ public final class LoadingScreen {
 		float barH = barHeight(unit);
 		float barW = barWidth(w, unit);
 		float gap = rimGap(barH);
-		float block = titleH + titleH * 0.95f + barH + gap * 2f;
+		float logoH = logo != null ? logo.height : 0f;
+		float logoGap = logo != null ? titleH * LOGO_GAP : 0f;
+		float block = logoH + logoGap + titleH + titleH * 0.95f + barH + gap * 2f;
 		float top = h / 2f - block / 2f;
-		// The name comes in rising a little, then the bar.
-		float nameIn = in(t, 0.05f, 0.6f) * cover;
+		// The logo comes in first, rising a little, then the name under it, then the bar.
+		float logoIn = in(t, 0f, 0.7f) * cover;
+		if (logo != null && logoIn > 0.01f) {
+			sprite(ctx, logo, cx - logo.width / 2f, top + (1f - logoIn) * logoH * 0.12f, logo.width, logo.height, ColorUtil.fade(0xFFFFFFFF, logoIn));
+		}
+		float nameTop = top + logoH + logoGap;
+		float nameIn = in(t, logo != null ? 0.15f : 0.05f, 0.6f) * cover;
 		if (title != null && nameIn > 0.01f) {
 			float width = title.width(NAME, title.size * 0.01f);
-			title.drawString(ctx, NAME, cx - width / 2f, top + title.ascent + (1f - nameIn) * titleH * 0.25f, title.size * 0.01f,
+			title.drawString(ctx, NAME, cx - width / 2f, nameTop + title.ascent + (1f - nameIn) * titleH * 0.25f, title.size * 0.01f,
 				ColorUtil.fade(0xFFFFFFFF, nameIn));
 		}
-		float barIn = in(t, 0.25f, 0.6f) * cover;
-		float barY = top + titleH + titleH * 0.95f + gap;
+		float barIn = in(t, logo != null ? 0.35f : 0.25f, 0.6f) * cover;
+		float barY = nameTop + titleH + titleH * 0.95f + gap;
 		bar(ctx, cx - barW / 2f, barY, barW, barH, gap, barIn);
 		m.popMatrix();
 		if (f >= 2f) release();
@@ -169,6 +179,11 @@ public final class LoadingScreen {
 	private static float titleSize(float unit) {
 		return Math.max(18f, Math.min(96f, unit * 0.06f));
 	}
+
+	/** The logo over the name: this many times the name's size tall. */
+	private static final float LOGO_H = 2.1f;
+	/** The space between the logo and the name, in the name's size. */
+	private static final float LOGO_GAP = 0.45f;
 
 	private static float barHeight(float unit) {
 		return Math.max(7f, Math.round(unit * 0.012f));
@@ -239,8 +254,12 @@ public final class LoadingScreen {
 			track = register(V1zir.id("loading/track"), capsule(bw, bh, 0f));
 			rim = register(V1zir.id("loading/rim"), capsule(bw + gap * 2, bh + gap * 2, rimWidth));
 			int size = Math.max(16, Math.round(h * BootScreen.MARK));
-			try (NativeImage logo = NativeImage.read(resource(MARK_FILE))) {
-				mark = register(V1zir.id("loading/mark"), shrink(logo, size));
+			try (NativeImage image = NativeImage.read(resource(MARK_FILE))) {
+				mark = register(V1zir.id("loading/mark"), shrink(image, size));
+				// Over the name: LOGO_H times its size tall, as wide as the logo's shape makes it.
+				float logoH = titleSize(unit) * LOGO_H;
+				int longer = Math.round(image.getWidth() >= image.getHeight() ? logoH * image.getWidth() / image.getHeight() : logoH);
+				logo = register(V1zir.id("loading/logo"), shrink(image, Math.max(16, longer)));
 			}
 		} catch (IOException | RuntimeException e) {
 			V1zir.LOGGER.warn("Could not make the loading screen; it shows without its text", e);
@@ -255,6 +274,7 @@ public final class LoadingScreen {
 		MADE.clear();
 		title = null;
 		mark = null;
+		logo = null;
 		cap = null;
 		track = null;
 		rim = null;
