@@ -33,8 +33,10 @@ public final class CapeCloth {
 	 */
 	private static final float DRAG = 0.4f;
 	private static final float DRAG_PER_SPEED = 0.009f;
+	/** How much of its slide along the body a touch takes away. */
+	private static final float FRICTION = 0.35f;
 	/** How fast its swinging against the body dies away, per second. */
-	private static final float SETTLE = 2.6f;
+	private static final float SETTLE = 4.0f;
 	private static final float STEP = 1f / 120f;
 	/** Steps a frame at most; a slower frame takes longer steps rather than losing time. */
 	private static final int MAX_STEPS = 12;
@@ -276,25 +278,41 @@ public final class CapeCloth {
 		System.arraycopy(rest, 0, pos, 0, COLS * 3);
 	}
 
-	/** Off the back, the legs and the arms; never above the shoulders. */
+	/**
+	 * Off the back, the legs and the arms; never above the shoulders. A soft cloth: what pushes it moves it along, it
+	 * does not throw it (where it was moves with it, so the push gives it no speed), and it slides a little slower
+	 * along what it lies on.
+	 */
 	private void collide() {
 		for (int i = COLS; i < COUNT; i++) {
 			int o = i * 3;
 			float x = pos[o], y = pos[o + 1];
 			int r = i / COLS;
 			float limit = CosmeticModels.CAPE_TOP - 0.4f + LIFT_LIMIT * r;
-			if (y > limit) pos[o + 1] = y = limit;
+			if (y > limit) {
+				prev[o + 1] += limit - y;
+				pos[o + 1] = y = limit;
+			}
 			float down = Math.max(0f, -y);
 			if (down > FLOOR_ROWS - 1.001f) continue;
 			int row = (int) down;
 			float f = down - row;
 			if (!Float.isNaN(ceiling)) {
 				float max = ceiling + Math.max(0f, down - 10f) * 0.6f;
-				if (pos[o + 2] > max) pos[o + 2] = max;
+				if (pos[o + 2] > max) {
+					prev[o + 2] += max - pos[o + 2];
+					pos[o + 2] = max;
+				}
 			}
 			float[] floor = x > 3.6f ? floorRight : x < -3.6f ? floorLeft : floorMid;
 			float min = floor[row] + (floor[row + 1] - floor[row]) * f;
-			if (Math.abs(x) <= 5.6f && pos[o + 2] < min) pos[o + 2] = min;
+			if (Math.abs(x) <= 5.6f && pos[o + 2] < min) {
+				prev[o + 2] += min - pos[o + 2];
+				pos[o + 2] = min;
+				// Friction against the body: its slide along it slows.
+				prev[o] += (pos[o] - prev[o]) * FRICTION;
+				prev[o + 1] += (pos[o + 1] - prev[o + 1]) * FRICTION;
+			}
 		}
 	}
 
