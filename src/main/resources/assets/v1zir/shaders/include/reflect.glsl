@@ -112,7 +112,8 @@ vec3 rFarColumn3(ivec2 v) {
 vec3 rColumn3(ivec2 v) {
 	if (max(abs(v.x), abs(v.y)) > 60) return rFarColumn3(v);
 	vec4 c = texelFetch(Sampler2, (ivec2(CameraBlock.xz) + v + 256) & 127, 0);
-	if (c.a < 0.5) return vec3(-1.0e9, 0.0, 0.0);
+	// Not known near the camera yet (its chunk came in since): the far columns may know it already.
+	if (c.a < 0.5) return rFarColumn3(v);
 	int b = rUnpack(c.b);
 	return vec3(float(rUnpack(c.r) * 256 + rUnpack(c.g)) + CameraBlock.w, float(b & 7), float(b >> 3));
 }

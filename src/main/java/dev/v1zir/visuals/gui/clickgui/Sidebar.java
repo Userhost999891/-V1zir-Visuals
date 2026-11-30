@@ -4,6 +4,7 @@ import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
@@ -59,6 +60,9 @@ final class Sidebar {
 	private float tabGap = TAB_GAP;
 	/** The tabs' names and icons, scaled down a little when the tabs are squeezed hard. */
 	private float textScale = 1f;
+	/** The tab whose icon plays its motion, and since when (TabIcons). */
+	private int animated = -1;
+	private long animatedSince;
 	/** Whether the footer was drawn (only in a world). */
 	private boolean footer;
 
@@ -114,6 +118,13 @@ final class Sidebar {
 			// A hairline separates the pinned Settings tab from the others.
 			Render2D.rect(ctx, tx + 4f, y + tabY(Category.SETTINGS.ordinal()) - tabGap - 1f, tw - 8f, 1f, Ui.HAIRLINE);
 		}
+		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
+		boolean lively = gui == null || gui.animations.on();
+		long now = System.nanoTime();
+		if (selected != animated) {
+			animated = selected;
+			animatedSince = now;
+		}
 		for (int i = 0; i < TABS.length; i++) {
 			float ry = y + tabY(i);
 			boolean active = i == selected && !searching;
@@ -123,7 +134,8 @@ final class Sidebar {
 			if (hv > 0.01f) Render2D.matte(ctx, tx, ry, tw, tabH, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(9 * hv)), Ui.LIT);
 			float light = Math.max(near, hv * 0.7f);
 			int iconColor = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hv), accent, near);
-			Render2D.icon(ctx, TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON * textScale, iconColor);
+			float since = lively && active ? (now - animatedSince) / 1.0e9f : -1f;
+			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON * textScale, iconColor, since, lively ? hv : 0f);
 			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 22f, ry + tabH / 2f, 6.8f * textScale, ColorUtil.lerp(Theme.textDim(), Theme.text(), light));
 			if (enabled[i] > 0 && TABS[i] != Category.SETTINGS) {
 				if (enabled[i] != counts[i]) {

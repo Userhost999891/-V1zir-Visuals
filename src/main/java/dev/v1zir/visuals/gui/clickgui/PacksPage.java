@@ -22,8 +22,8 @@ import java.util.Locale;
  * way PvP packs are made (swords, axes, pickaxes, tools, bows, armour, food, potions, blocks, ores, wool and glass,
  * GUI...), each with a texture of the pack as its icon, how many textures it holds and a dot when one was changed here;
  * All, Changed and Conflicts sit on top. Hovering a tile names it; selecting one lists its versions on the right with
- * a preview each, and clicking a version makes the game use it. Apply reloads the resources so the choices show;
- * Reset goes back to the top pack everywhere. The search field filters by name.
+ * a preview each, and clicking a version makes the game use it. Apply reloads the resources so the choices show
+ * (closing the GUI applies them too); Reset goes back to the top pack everywhere. The search field filters by name.
  */
 final class PacksPage {
 	private static final String[] FILTERS = filters();

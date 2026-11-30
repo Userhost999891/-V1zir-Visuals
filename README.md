@@ -64,7 +64,9 @@ postaci z jej żywym podglądem.
 ### Pets (osobna zakładka)
 **Pets** (zwierzak, który chodzi obok ciebie – kot, pies, lis, papuga, królik, żaba, aksolotl, pszczoła, panda,
 nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga krąży wokół głowy, pszczoła i nietoperz
-fruwają niżej, a kot i pies potrafią usiąść; albo pet z bkclient – Big Cat, Capybara, Guinea Pig, Bamboo Panda, Perch
+fruwają niżej, a kot i pies potrafią usiąść, a gdy chwilę stoisz, siadają same; chodzą jak zwierzęta – ruszają, gdy
+zostaną trochę w tyle, chodzą po terenie, wskakują na stopień, a głowę obracają tylko tak, jak pozwala szyja, i patrzą
+ci w twarz; albo pet z bkclient – Big Cat, Capybara, Guinea Pig, Bamboo Panda, Perch
 lub Piggy – który unosi się przy twoim ramieniu i ma swoją animację; widzisz go tylko ty). Zakładka jak Knives: duży
 podgląd i karta każdego peta.
 
@@ -73,6 +75,13 @@ podgląd i karta każdego peta.
 i obrót; w każdym polu koła twoja postać robi daną emotkę, a wskazana gra w dużym podglądzie na środku; kamera
 sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty). Zakładka jak Knives: wybrana emotka
 w dużym podglądzie z przyciskiem Play i karta każdej emotki.
+
+### Packs (osobna zakładka, Pack Mixer)
+**Pack Mixer** (podmiana pojedynczych tekstur z dowolnego resource packa z folderu `resourcepacks` – także takiego,
+który nie jest włączony, i starych paczek PvP sprzed 1.13: każda tekstura gry ma listę swoich wersji ze wszystkich
+paczek, z podglądem; klikasz wersję, np. miecz z jednej paczki, siekierę z drugiej, a resztę zostawiasz; zakładki jak
+w paczkach PvP – miecze, siekiery, kilofy, narzędzia, łuki, zbroja, jedzenie, mikstury, bloki, rudy, GUI…; Apply albo
+zamknięcie menu wczytuje wybrane tekstury, Reset wraca do zwykłych).
 
 ### Combat
 **Chams** (gracze i opcjonalnie moby jako Glass – szkło z jasną krawędzią, Glow – świecąca

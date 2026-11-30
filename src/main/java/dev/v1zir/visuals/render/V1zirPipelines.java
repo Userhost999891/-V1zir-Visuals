@@ -396,7 +396,9 @@ public final class V1zirPipelines {
 
 	/**
 	 * Cosmetics on players (render/cosmetic), drawn through an entity render layer like the knife: UV1 carries the
-	 * material and the animation time, the light map in Sampler2, vanilla's light and fog blocks.
+	 * material and the animation time, the light map in Sampler2, vanilla's light and fog blocks. Both sides of every
+	 * face are drawn (cosmetic.glsl lights the back of a face as its front): a hat's crown, a cap's panels and discs are
+	 * single surfaces, and seen from inside or below they would otherwise leave holes.
 	 */
 	public static final RenderPipeline COSMETIC = RenderPipeline.builder()
 		.withLocation(V1zir.id("pipeline/cosmetic"))
@@ -411,7 +413,7 @@ public final class V1zirPipelines {
 		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
 		.withDepthWrite(true)
 		.withoutBlend()
-		.withCull(true)
+		.withCull(false)
 		.build();
 
 	/** Glowing and translucent cosmetic parts (a halo's shine, butterfly and energy wings): blended, both sides. */
@@ -441,7 +443,7 @@ public final class V1zirPipelines {
 		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
 		.withDepthWrite(true)
 		.withoutBlend()
-		.withCull(true)
+		.withCull(false)
 		.build();
 
 	/** The previews' glowing and translucent parts, premultiplied over the target. */

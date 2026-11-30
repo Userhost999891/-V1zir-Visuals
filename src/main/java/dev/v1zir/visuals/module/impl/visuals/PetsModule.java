@@ -14,6 +14,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.MovementType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.passive.AxolotlEntity;
 import net.minecraft.entity.passive.BatEntity;
@@ -74,6 +75,14 @@ public final class PetsModule extends Module {
 	private static final double LOST = 12.0;
 	/** A sitting pet gets up and follows once you are this far from its place. */
 	private static final double STAY = 5.0;
+	/** It follows once this far from its place beside you, and stops this close to it (blocks). */
+	private static final double FOLLOW_FROM = 1.3;
+	private static final double FOLLOW_TO = 0.35;
+	/** How far its head turns from its body (degrees), as far as a neck goes. */
+	private static final float NECK = 55f;
+	/** Ticks of waiting before it looks about, and before a cat or dog sits down (Sit when idle). */
+	private static final int LOOK_ABOUT = 60;
+	private static final int SIT_AFTER = 140;
 
 	public final ModeSetting animal = add(new ModeSetting("Animal", "Cat", ANIMALS));
 	public final ModeSetting cat = add(new ModeSetting("Cat breed", "Tabby", CATS).visibleIf(() -> animal.is("Cat")));
@@ -87,6 +96,8 @@ public final class PetsModule extends Module {
 	public final BoolSetting baby = add(new BoolSetting("Baby", false)
 		.visibleIf(() -> modelPet() == null && !animal.is("Parrot") && !animal.is("Frog") && !animal.is("Bat")));
 	public final BoolSetting sitting = add(new BoolSetting("Sitting", false).visibleIf(() -> animal.is("Cat") || animal.is("Dog")));
+	public final BoolSetting sitWhenIdle = add(new BoolSetting("Sit when idle", true)
+		.visibleIf(() -> (animal.is("Cat") || animal.is("Dog")) && !sitting.on()));
 	/** Where the pet walks, from you: to the right (left below zero) and ahead (behind below zero). */
 	public final NumberSetting side = add(new NumberSetting("Side", 1.1, -3.0, 3.0, 0.1).suffix(" m"));
 	public final NumberSetting ahead = add(new NumberSetting("Ahead", 0.4, -3.0, 3.0, 0.1).suffix(" m").visibleIf(() -> modelPet() == null));
@@ -99,8 +110,12 @@ public final class PetsModule extends Module {
 	private int variantsApplied = -1;
 	private double angle;
 	private double phase;
-	/** The height walkers keep to: yours while you are on the ground, so they do not jump with you. */
-	private double groundY;
+	/** A walker's own horizontal speed (blocks per tick), whether it is following, and since when it waits. */
+	private double vx;
+	private double vz;
+	private boolean following;
+	private boolean hop;
+	private int idleTicks;
 
 	public PetsModule() {
 		super("Pets", "A pet that follows you around", Category.PETS);
@@ -175,12 +190,17 @@ public final class PetsModule extends Module {
 		world = mc.world;
 		variantsApplied = -1;
 		angle = Math.toRadians(player.getYaw() + 90.0);
-		groundY = player.getY();
+		vx = 0.0;
+		vz = 0.0;
+		following = false;
+		idleTicks = 0;
+		// Its steps make no sound of their own: only you see it.
+		pet.setSilent(true);
 		if (pet instanceof TameableEntity tame) tame.setTamed(true, false);
 		if (pet instanceof PassiveEntity young && baby.on() && !animal.is("Frog")) young.setBaby(true);
 		if (pet instanceof BatEntity bat) bat.setRoosting(false);
 		double[] spot = spot(player);
-		place(spot[0], groundY, spot[1]);
+		place(spot[0], player.getY(), spot[1]);
 		float yaw = player.getYaw() + 180f;
 		pet.setBodyYaw(yaw);
 		pet.setYaw(yaw);
@@ -222,37 +242,84 @@ public final class PetsModule extends Module {
 		pet.resetPosition();
 	}
 
-	/** Walkers: to their place beside the player, turning the way they go, and looking at the player when they stop. */
+	/**
+	 * Walkers, as an animal walks: it sets off once it has fallen a little behind its place beside you and slows to a
+	 * stop near it, speeding up and slowing down rather than gliding; it walks on the ground under it (the game's own
+	 * collisions: it steps up slabs, hops up a block, falls off a ledge). Its body turns the way it goes; its head turns
+	 * no further than a neck would from the body, looks ahead while it walks and up at your face while it waits, and
+	 * after a while of waiting it looks about and a cat or dog sits down, getting up again when you walk off.
+	 */
 	private void walk(ClientPlayerEntity player) {
-		// While you jump they stay on the ground; climbing, falling or flying further they come along.
-		if (player.isOnGround() || player.isTouchingWater() || Math.abs(player.getY() - groundY) > 3.0) groundY = player.getY();
 		double[] spot = spot(player);
 		double x = pet.getX();
-		double y = pet.getY();
 		double z = pet.getZ();
-		double away = Math.hypot(spot[0] - x, spot[1] - z);
-		if (away > LOST || Math.abs(groundY - y) > LOST) {
-			place(spot[0], groundY, spot[1]);
+		double dx = spot[0] - x;
+		double dz = spot[1] - z;
+		double away = Math.hypot(dx, dz);
+		// Far off, or left on another level (you climbed or dropped and stand there now): it is put beside you at once.
+		// While you fly it waits on the ground below.
+		boolean otherLevel = (player.isOnGround() || player.isTouchingWater()) && Math.abs(player.getY() - pet.getY()) > 4.0;
+		if (away > LOST || otherLevel) {
+			place(spot[0], player.getY(), spot[1]);
+			vx = 0.0;
+			vz = 0.0;
+			following = false;
 			return;
 		}
 		boolean tame = pet instanceof TameableEntity;
-		boolean sit = tame && sitting.on() && Math.hypot(player.getX() - x, player.getZ() - z) < STAY;
-		double nx = sit ? x : MathHelper.lerp(0.18, x, spot[0]);
-		double nz = sit ? z : MathHelper.lerp(0.18, z, spot[1]);
-		double ny = MathHelper.lerp(0.35, y, groundY);
-		pet.setPos(nx, ny, nz);
-		pet.setOnGround(true);
-		pet.setPitch(0f);
-		double dx = nx - x;
-		double dz = nz - z;
-		float speed = (float) Math.min(1.0, Math.sqrt(dx * dx + dz * dz) * 6.0);
-		pet.limbAnimator.updateLimbs(speed, 0.4f, 1f);
-		float toPlayer = yawTowards(player.getX() - nx, player.getZ() - nz);
-		boolean moving = speed > 0.003f;
-		float bodyYaw = MathHelper.lerpAngleDegrees(moving ? 0.2f : 0.08f, pet.bodyYaw, moving ? yawTowards(dx, dz) : toPlayer);
+		double fromPlayer = Math.hypot(player.getX() - x, player.getZ() - z);
+		// Fallen behind: it follows; close to its place again: it stops.
+		if (away > FOLLOW_FROM) following = true;
+		else if (away < FOLLOW_TO) following = false;
+		if (following || fromPlayer > STAY) idleTicks = 0;
+		else idleTicks++;
+		boolean sit = tame && fromPlayer < STAY && (sitting.on() || sitWhenIdle.on() && idleTicks > SIT_AFTER);
+		if (sit) following = false;
+		// Walking pace, a trot when it is far behind; easing to a stop as it arrives.
+		double pace = !following ? 0.0 : Math.min(away > 4.0 ? 0.3 : 0.2, away * 0.22);
+		double tvx = away > 1.0e-4 ? dx / away * pace : 0.0;
+		double tvz = away > 1.0e-4 ? dz / away * pace : 0.0;
+		vx += (tvx - vx) * 0.3;
+		vz += (tvz - vz) * 0.3;
+		double vy = pet.getVelocity().y;
+		if (pet.isOnGround()) vy = hop ? 0.42 : -0.08;
+		else vy = (vy - 0.08) * 0.98;
+		hop = false;
+		pet.setVelocity(vx, vy, vz);
+		pet.move(MovementType.SELF, pet.getVelocity());
+		// Walked into a block it cannot step onto: a hop next tick.
+		if (pet.horizontalCollision && pet.isOnGround() && pace > 0.0) hop = true;
+		double mx = pet.getX() - x;
+		double mz = pet.getZ() - z;
+		double moved = Math.hypot(mx, mz);
+		pet.limbAnimator.updateLimbs((float) Math.min(1.0, moved * 4.0), 0.4f, 1f);
+		boolean moving = moved > 0.02;
+		// The body turns the way it goes; standing, it keeps its heading unless the head would have to turn too far.
+		float bodyYaw = pet.bodyYaw;
+		if (moving) bodyYaw = MathHelper.lerpAngleDegrees(0.3f, bodyYaw, yawTowards(mx, mz));
+		float toPlayer = yawTowards(player.getX() - pet.getX(), player.getZ() - pet.getZ());
+		float look;
+		if (moving) {
+			look = bodyYaw;
+		} else if (idleTicks > LOOK_ABOUT && (idleTicks / 50) % 3 == 2) {
+			// Now and then, waiting, it looks about.
+			look = bodyYaw + (float) Math.sin(idleTicks * 0.04 + pet.getId()) * 50f;
+		} else {
+			look = toPlayer;
+		}
+		float turn = MathHelper.wrapDegrees(look - bodyYaw);
+		if (Math.abs(turn) > NECK) bodyYaw = MathHelper.lerpAngleDegrees(0.12f, bodyYaw, look - Math.signum(turn) * NECK);
+		float head = bodyYaw + MathHelper.clamp(MathHelper.wrapDegrees(look - bodyYaw), -NECK, NECK);
 		pet.setBodyYaw(bodyYaw);
 		pet.setYaw(bodyYaw);
-		pet.setHeadYaw(MathHelper.lerpAngleDegrees(0.35f, pet.headYaw, toPlayer));
+		pet.setHeadYaw(MathHelper.lerpAngleDegrees(0.3f, pet.headYaw, head));
+		// Up at your face while it looks at you, level while it walks.
+		float pitch = 0f;
+		if (!moving && look == toPlayer) {
+			double rise = player.getEyeY() - pet.getEyeY();
+			pitch = MathHelper.clamp((float) -Math.toDegrees(Math.atan2(rise, Math.max(0.5, fromPlayer))), -40f, 25f);
+		}
+		pet.setPitch(MathHelper.lerp(0.25f, pet.getPitch(), pitch));
 		if (pet instanceof TameableEntity pal) {
 			pal.setSitting(sit);
 			pal.setInSittingPose(sit);

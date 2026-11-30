@@ -146,6 +146,9 @@ public final class SurfaceMap {
 			freshLayers = 0;
 			clearFar();
 		}
+		// The columns that came into the window as the camera moved are written at once, not when the rolling refresh
+		// reaches their rows: nothing at the window's edge is ever stale or unknown while you walk, run or fly.
+		if (!fresh && (x != lastX || z != lastZ)) revealColumns(lastX, lastZ, x, z);
 		lastX = x;
 		lastY = y;
 		lastZ = z;
@@ -274,6 +277,29 @@ public final class SurfaceMap {
 		}
 		dirtyBands |= 1 << nextBand;
 		nextBand = (nextBand + 1) % (COLUMNS / BAND);
+	}
+
+	/** The columns that are in the window around (x, z) and were not in the one around (ox, oz), written now. */
+	private static void revealColumns(int ox, int oz, int x, int z) {
+		int bottom = world.getBottomY();
+		int half = COLUMNS / 2;
+		if (x != ox) {
+			// A strip along the side the camera moved to, the window's whole depth.
+			int from = x > ox ? Math.max(ox + half, x - half) : x - half;
+			int to = x > ox ? x + half : Math.min(ox - half, x + half);
+			for (int bx = from; bx < to; bx++) {
+				for (int bz = z - half; bz < z + half; bz++) nearColumn(((bz & COLUMNS - 1) * COLUMNS + (bx & COLUMNS - 1)) * 4, bx, bz, bottom);
+			}
+			if (to > from) dirtyBands = (1 << COLUMNS / BAND) - 1;
+		}
+		if (z != oz) {
+			int from = z > oz ? Math.max(oz + half, z - half) : z - half;
+			int to = z > oz ? z + half : Math.min(oz - half, z + half);
+			for (int bz = from; bz < to; bz++) {
+				for (int bx = x - half; bx < x + half; bx++) nearColumn(((bz & COLUMNS - 1) * COLUMNS + (bx & COLUMNS - 1)) * 4, bx, bz, bottom);
+				dirtyBands |= 1 << ((bz & COLUMNS - 1) / BAND);
+			}
+		}
 	}
 
 	/** One near column (and its snow) into texel i. */

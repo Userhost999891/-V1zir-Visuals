@@ -766,6 +766,8 @@ public final class ClickGuiScreen extends Screen {
 	public void close() {
 		remember();
 		ConfigManager.save();
+		// Textures picked in the Packs tab and not applied yet are put in as the GUI closes: picking is enough.
+		if (PackMixer.dirty() && !PackMixer.reloading()) PackMixer.apply();
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		if (gui != null && gui.animations.on() && !hudEditor) {
 			boolean inWorld = client != null && client.world != null;

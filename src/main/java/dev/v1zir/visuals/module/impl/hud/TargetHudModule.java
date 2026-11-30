@@ -48,14 +48,15 @@ public final class TargetHudModule extends HudModule {
 	private final Tween eating = new Tween(150, 0f, Tween.SNAPPY);
 	private final Tween[] items = {new Tween(300, 0f, Tween.SNAPPY), new Tween(300, 0f, Tween.SNAPPY),
 		new Tween(300, 0f, Tween.SNAPPY), new Tween(300, 0f, Tween.SNAPPY)};
-	private final Anim appear = new Anim(0f, 10f);
+	private final Anim appear = new Anim(0f, 14f);
 	/** How long the target stays after the crosshair leaves it. */
 	private static final long HOLD_MS = 700L;
 	/** The last target found and until when it is held. */
 	private LivingEntity last;
 	private long heldUntil;
-	/** The entity drawn (kept while the panel leaves). */
+	/** The entity drawn (kept while the panel leaves), and since when. */
 	private LivingEntity shown;
+	private long shownSince;
 
 	public TargetHudModule() {
 		super("Target Hud", "Information about your opponent", 0.56f, 0.6f);
@@ -94,13 +95,19 @@ public final class TargetHudModule extends HudModule {
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
 		LivingEntity target = held();
 		if (target == null && editing()) target = mc.player;
-		if (target != null) shown = target;
+		if (target != null && target != shown) {
+			// Another target while the panel is up: its contents come in again, briefly, so the change reads as one.
+			long now = System.currentTimeMillis();
+			if (shown != null && appear.target() > 0.5f && now - shownSince > 300L) content.snap(0.55f);
+			shown = target;
+			shownSince = now;
+		}
 		if (shown == null) return;
 		LivingEntity e = shown;
 		float a = appear.value();
 		Render2D.setAlpha(a);
-		// The contents come in once the panel is all there, and go before it.
-		content.update(appear.target() > 0.5f && a >= 0.97f);
+		// The contents come in with the panel (never an empty panel waiting for them), and go with it.
+		content.update(appear.target() > 0.5f);
 		float max = Math.max(1f, e.getMaxHealth());
 		float hp = Math.max(0f, e.getHealth());
 		healthTween.update(Math.min(1f, hp / max));
