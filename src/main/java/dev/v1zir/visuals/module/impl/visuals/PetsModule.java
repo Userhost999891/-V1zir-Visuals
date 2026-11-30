@@ -14,7 +14,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MovementType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.passive.AxolotlEntity;
 import net.minecraft.entity.passive.BatEntity;
@@ -32,7 +31,10 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.shape.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -73,6 +75,7 @@ public final class PetsModule extends Module {
 	private static final String[] PANDAS = {"Normal", "Lazy", "Worried", "Playful", "Brown", "Weak", "Aggressive"};
 	/** Further than this from its place the pet is put there at once (a teleport, a respawn, a fast fall). */
 	private static final double LOST = 12.0;
+	private static final BlockPos.Mutable GROUND = new BlockPos.Mutable();
 	/** A sitting pet gets up and follows once you are this far from its place. */
 	private static final double STAY = 5.0;
 	/** It follows once this far from its place beside you, and stops this close to it (blocks). */
@@ -114,7 +117,8 @@ public final class PetsModule extends Module {
 	private double vx;
 	private double vz;
 	private boolean following;
-	private boolean hop;
+	/** How fast it falls off a ledge (blocks per tick). */
+	private double fall;
 	private int idleTicks;
 
 	public PetsModule() {
@@ -192,6 +196,7 @@ public final class PetsModule extends Module {
 		angle = Math.toRadians(player.getYaw() + 90.0);
 		vx = 0.0;
 		vz = 0.0;
+		fall = 0.0;
 		following = false;
 		idleTicks = 0;
 		// Its steps make no sound of their own: only you see it.
@@ -281,16 +286,31 @@ public final class PetsModule extends Module {
 		double tvz = away > 1.0e-4 ? dz / away * pace : 0.0;
 		vx += (tvx - vx) * 0.3;
 		vz += (tvz - vz) * 0.3;
-		double vy = pet.getVelocity().y;
-		if (pet.isOnGround()) vy = hop ? 0.42 : -0.08;
-		else vy = (vy - 0.08) * 0.98;
-		hop = false;
-		pet.setVelocity(vx, vy, vz);
-		pet.move(MovementType.SELF, pet.getVelocity());
-		// Walked into a block it cannot step onto: a hop next tick.
-		if (pet.horizontalCollision && pet.isOnGround() && pace > 0.0) hop = true;
-		double mx = pet.getX() - x;
-		double mz = pet.getZ() - z;
+		// On the ground under it: up a step or a block (a hop), not through a wall; down off a ledge, falling.
+		double y = pet.getY();
+		double nx = x + vx;
+		double nz = z + vz;
+		double ground = groundAt(nx, nz, Math.max(y, player.getY()));
+		if (ground - y > 1.25) {
+			// A wall: it stays and waits for you to come round (or is put beside you once it is far behind).
+			nx = x;
+			nz = z;
+			vx = 0.0;
+			vz = 0.0;
+			ground = groundAt(x, z, y);
+		}
+		double ny;
+		if (ground >= y) {
+			ny = ground - y > 0.6 ? y + Math.min(ground - y, 0.35) : ground;
+			fall = 0.0;
+		} else {
+			fall = Math.min(fall + 0.08, 1.0);
+			ny = Math.max(ground, y - fall);
+		}
+		pet.setPos(nx, ny, nz);
+		pet.setOnGround(ny <= ground + 1.0e-3);
+		double mx = nx - x;
+		double mz = nz - z;
 		double moved = Math.hypot(mx, mz);
 		pet.limbAnimator.updateLimbs((float) Math.min(1.0, moved * 4.0), 0.4f, 1f);
 		boolean moving = moved > 0.02;
@@ -364,6 +384,22 @@ public final class PetsModule extends Module {
 			bat.roostingAnimationState.stop();
 			bat.flyingAnimationState.startIfNotRunning(bat.age);
 		}
+	}
+
+	/**
+	 * The top of what a walker stands on at (x, z): the highest block with a collision from a block above fromY down
+	 * to a few below (the world's bottom of that column if there is none that near).
+	 */
+	private double groundAt(double x, double z, double fromY) {
+		int bx = MathHelper.floor(x);
+		int bz = MathHelper.floor(z);
+		int top = MathHelper.floor(fromY + 1.3);
+		for (int by = top; by >= top - 8; by--) {
+			GROUND.set(bx, by, bz);
+			VoxelShape shape = mc.world.getBlockState(GROUND).getCollisionShape(mc.world, GROUND);
+			if (!shape.isEmpty()) return by + shape.getMax(Direction.Axis.Y);
+		}
+		return fromY - 8.0;
 	}
 
 	/** The yaw (degrees) of something facing along (dx, dz). */
