@@ -143,6 +143,8 @@ public final class WindowCapture implements AutoCloseable {
 		ByteBuffer out = free.poll();
 		while (out != null && out.capacity() != count * 4) out = free.poll();
 		if (out == null) out = ByteBuffer.allocateDirect(count * 4).order(java.nio.ByteOrder.nativeOrder());
+		// A buffer back from the render thread may have been read through: its int view starts at its position.
+		out.clear();
 		IntBuffer source = MemoryUtil.memIntBuffer(Pointer.nativeValue(pixels), count);
 		IntBuffer target = out.asIntBuffer();
 		for (int i = 0; i < count; i++) {

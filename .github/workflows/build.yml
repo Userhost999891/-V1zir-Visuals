@@ -46,39 +46,21 @@ jobs:
           sig() { javap -p -cp "$jar" "$@" 2>&1 || true; }
           code() { javap -c -p -cp "$jar" "$1" 2>&1 | awk -v m="$2" 'index($0, " " m "(") && /\(/ {p=1} p {print} p && /^$/ {p=0}'; }
           classes() { unzip -Z1 "$jar" | grep -E "$1" | grep '\.class$' | sed 's/\.class$//; s#/#.#g'; }
-          echo "=== CLASSES"
-          classes '^net/minecraft/client/(gl/DynamicUniforms|render/chunk/|gui/screen/.*(Loading|Terrain)|render/(BuiltChunkStorage|SectionRenderState|ChunkRenderingDataPreparer|WorldRenderer))'
-          packets=""
-          for p in ParticleS2CPacket ExplosionS2CPacket EntityVelocityUpdateS2CPacket PlayerPositionLookS2CPacket PlaySoundS2CPacket \
-                   PlaySoundFromEntityS2CPacket TitleS2CPacket SubtitleS2CPacket OverlayMessageS2CPacket GameMessageS2CPacket BossBarS2CPacket \
-                   PlayerListHeaderS2CPacket EntityPositionS2CPacket EntityPositionSyncS2CPacket GameStateChangeS2CPacket OpenWrittenBookS2CPacket; do
-            packets="$packets net.minecraft.network.packet.s2c.play.$p"
+          # Where the world loading screen waits on after the land under you is ready (the delay after it, and who sets it).
+          echo "=== CONSTANTS ClientChunkLoadProgress"
+          javap -constants -p -cp "$jar" net.minecraft.client.world.ClientChunkLoadProgress 2>&1 | grep -i 'millis\|seconds\|long ' || true
+          users=$(python3 -I - "$jar" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as jar:
+              for name in jar.namelist():
+                  if name.endswith('.class') and b'net/minecraft/client/world/ClientChunkLoadProgress' in jar.read(name):
+                      print(name[:-6].replace('/', '.'))
+          PY
+          )
+          for c in $users; do
+            echo "=== USES ClientChunkLoadProgress in $c"
+            javap -c -p -cp "$jar" "$c" 2>&1 | grep -n -B14 -A6 'ClientChunkLoadProgress\."<init>"\|WAIT_UNTIL_READY_MILLIS' | head -120
           done
-          for c in net.minecraft.client.render.WorldRenderer net.minecraft.client.render.BuiltChunkStorage \
-                   $(classes '^net/minecraft/client/gl/DynamicUniforms') $(classes '^net/minecraft/client/render/chunk/ChunkBuilder') \
-                   $(classes '^net/minecraft/client/gui/screen/.*(Loading|Terrain)') \
-                   net.minecraft.client.network.ClientPlayNetworkHandler net.minecraft.entity.player.PlayerPosition $packets; do
-            echo "=== SIG $c"; sig "$c"
-          done
-          for m in onParticle onExplosion onPlayerPositionLook onEntityVelocityUpdate onPlaySound onTitle onGameMessage; do
-            echo "=== CODE ClientPlayNetworkHandler.$m"; code net.minecraft.client.network.ClientPlayNetworkHandler $m
-          done
-          echo "=== CODE WorldRenderer chunk sections"
-          javap -c -p -cp "$jar" net.minecraft.client.render.WorldRenderer 2>&1 | grep -n -B90 -A25 'DynamicUniforms\$' | head -500 || true
-          echo "=== CODE BuiltChunk"
-          javap -c -p -cp "$jar" 'net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk' 2>&1 | head -800 || true
-          for s in $(classes '^net/minecraft/client/gui/screen/.*(Loading|Terrain)'); do
-            echo "=== CODE $s"; javap -c -p -cp "$jar" "$s" 2>&1 | head -400
-          done
-          echo "=== GameOptions fade"; sig net.minecraft.client.option.GameOptions | grep -i 'fade\|chunk' || true
-          for c in net.minecraft.client.world.ClientChunkLoadProgress $(classes '^net/minecraft/client/world/.*ChunkLoad'); do
-            echo "=== CODE $c"; javap -c -p -cp "$jar" "$c" 2>&1 | head -300
-          done
-          res="$jar"
-          unzip -Z1 "$jar" | grep -q 'shaders/core/terrain.vsh' || res=$(find .gradle ~/.gradle -name '*.jar' -path '*1.21.11*' 2>/dev/null | while read j; do unzip -Z1 "$j" 2>/dev/null | grep -q 'shaders/core/terrain.vsh' && echo "$j" && break; done)
-          echo "=== SHADERS from $res"
-          for f in $(unzip -Z1 "$res" | grep -E 'shaders/(core/terrain\.|include/.*(fog|chunk|terrain|dynamic))'); do echo "--- $f"; unzip -p "$res" "$f"; done
-          unzip -Z1 "$res" | grep 'shaders/include/' || true
 
   production:
     name: Production client
@@ -284,6 +266,37 @@ jobs:
           $frames = $bytes / (160 * 90 * 4)
           Write-Host "FFMPEG decoded $bytes bytes, $frames frames"
           if ($frames -lt 40) { exit 1 }
+
+  window-screen:
+    name: Windows window capture
+    runs-on: windows-latest
+    # Window Screen's window search and capture (render/window) on a real Windows desktop: Notepad opened, found by its
+    # file name, a line typed into it, drawn into a bitmap as the game does and turned into RGBA ("WINDOW", and the
+    # picture with the desktop around it as previews in the log).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Capture an app window
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $libs = 'window-libs'
+          New-Item -ItemType Directory -Force $libs | Out-Null
+          $jars = @(
+            'net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar',
+            'net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar',
+            'org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar')
+          foreach ($jar in $jars) { Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$jar" -OutFile (Join-Path $libs (Split-Path $jar -Leaf)) }
+          $cp = (Get-ChildItem $libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          javac -cp $cp -d window-out src/main/java/dev/v1zir/visuals/render/window/WindowLookup.java src/main/java/dev/v1zir/visuals/render/window/WindowCapture.java
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          java -cp "window-out;$cp" .github/window/WindowCaptureCheck.java
+          exit $LASTEXITCODE
 
   sodium:
     name: Dev client with Sodium
