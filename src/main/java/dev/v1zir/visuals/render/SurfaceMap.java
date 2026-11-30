@@ -114,6 +114,7 @@ public final class SurfaceMap {
 	private static int nextFarBand;
 	/** Far bands refreshed since the far map was last cleared (it fills faster until all are). */
 	private static int farFilled;
+	private static int farTick;
 	private static long dirtyFar;
 	/** Texel columns of the far map written whole since the last upload (the strips the camera moved into along x). */
 	private static final long[] dirtyFarColumns = new long[FAR / 64];
@@ -433,6 +434,9 @@ public final class SurfaceMap {
 		int bottom = world.getBottomY();
 		int x0 = cx - FAR / 2;
 		int z0 = cz - FAR / 2;
+		// Filling: four bands a tick. Then one every third tick: the camera's moves and the chunks that arrive are
+		// written at once (revealFar, chunkLoaded), so this only catches blocks changing far off.
+		if (farFilled >= FAR_BANDS && ++farTick % 3 != 0) return;
 		int bands = farFilled < FAR_BANDS ? 4 : 1;
 		for (int n = 0; n < bands; n++) {
 			int band = nextFarBand;

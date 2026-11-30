@@ -60,6 +60,8 @@ public final class WearablesFeature extends FeatureRenderer<PlayerEntityRenderSt
 		if (only == null) {
 			if (module == null || !module.isEnabled() || state.invisible || state.spectator) return;
 			if (!self && !module.others.on()) return;
+			// Another player far off: their cosmetics would be a few pixels, not worth their models.
+			if (!self && state.squaredDistanceToCamera > 48.0 * 48.0) return;
 		}
 		float seconds = state.age / 20f;
 		float[] flight = only != null ? new float[2] : flight(state, self, mc);

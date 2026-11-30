@@ -40,16 +40,31 @@ public final class ModelDraw {
 		Vector3f point = new Vector3f();
 		int count = Math.max(1, frames);
 		float frameShift = Math.floorMod(frame, count);
+		Matrix4f boneMatrix = new Matrix4f();
+		Matrix3f boneNormals = new Matrix3f();
 		for (int i = 0; i < model.bones.size(); i++) {
 			BedrockModel.Bone bone = model.bones.get(i);
 			if (bone.cubes().isEmpty() || include != null && !include.test(bone)) continue;
 			int boneColor = bone.tint() == 0xFFFFFF ? color : color & 0xFF000000 | bone.tint();
+			// The bone's transform, its normals and its handedness once; most of its boxes are not turned on their own.
+			boneMatrix.set(transform).mul(pose[i]);
+			float boneDeterminant = boneMatrix.determinant();
+			if (Math.abs(boneDeterminant) < 1.0e-12f) continue;
+			boneMatrix.normal(boneNormals);
 			for (BedrockModel.Cube cube : bone.cubes()) {
-				matrix.set(transform).mul(pose[i]);
-				BedrockModel.transform(matrix, cube.pivot(), cube.rotation(), null);
-				float determinant = matrix.determinant();
-				if (Math.abs(determinant) < 1.0e-12f) continue;
-				matrix.normal(normals);
+				float[] r = cube.rotation();
+				float determinant;
+				if (r[0] == 0f && r[1] == 0f && r[2] == 0f) {
+					matrix.set(boneMatrix);
+					normals.set(boneNormals);
+					determinant = boneDeterminant;
+				} else {
+					matrix.set(boneMatrix);
+					BedrockModel.transform(matrix, cube.pivot(), r, null);
+					determinant = matrix.determinant();
+					if (Math.abs(determinant) < 1.0e-12f) continue;
+					matrix.normal(normals);
+				}
 				for (BedrockModel.Face face : cube.faces()) {
 					normals.transform(-face.nx(), face.ny(), face.nz(), normal).normalize();
 					float[] v = face.vertices();

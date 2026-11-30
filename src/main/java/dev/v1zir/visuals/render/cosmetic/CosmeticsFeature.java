@@ -37,6 +37,8 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 	private static final Matrix4f BODY_INVERSE = new Matrix4f();
 	private static final Matrix4f LIMB = new Matrix4f();
 	private static final Vector3f POINT = new Vector3f();
+	/** Other players' cosmetics are drawn up to this far (blocks). */
+	private static final double OTHERS_RANGE = 48.0;
 	/** Pixels between the cloth and what it rests on. */
 	private static final float MARGIN = 0.35f;
 
@@ -52,6 +54,8 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean self = mc.player != null && state.id == mc.player.getId();
 		if (!self && !module.others.on()) return;
+		// Another player far off: their cosmetics would be a few pixels, not worth their cloth and models.
+		if (!self && state.squaredDistanceToCamera > OTHERS_RANGE * OTHERS_RANGE) return;
 		Cosmetic hat = module.item(Cosmetic.Slot.HAT);
 		Cosmetic wings = module.item(Cosmetic.Slot.WINGS);
 		Cosmetic cape = module.item(Cosmetic.Slot.CAPE);
@@ -198,7 +202,8 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 		if (module == null || !module.isEnabled() || module.item(Cosmetic.Slot.CAPE) == null && module.textureCape() == null) return false;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean self = mc.player != null && state.id == mc.player.getId();
-		return (self || module.others.on()) && !state.equippedChestStack.isOf(Items.ELYTRA);
+		return (self || module.others.on() && state.squaredDistanceToCamera <= OTHERS_RANGE * OTHERS_RANGE)
+			&& !state.equippedChestStack.isOf(Items.ELYTRA);
 	}
 
 	private static final class Cloth {

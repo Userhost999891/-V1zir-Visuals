@@ -77,6 +77,8 @@ public final class CapeCloth {
 	private double lastZ;
 	private long lastNanos;
 	private float lastStep = STEP;
+	/** How many steps this frame takes (fewer constraint passes each when there are many). */
+	private int stepsThisFrame = 1;
 	private float time;
 	private boolean started;
 
@@ -184,6 +186,7 @@ public final class CapeCloth {
 		carry.getTranslation(shift);
 		stepTurn.identity().slerp(turn, 1f / steps);
 		stepCarry.translationRotate(shift.x / steps, shift.y / steps, shift.z / steps, stepTurn);
+		stepsThisFrame = steps;
 		for (int s = 0; s < steps; s++) {
 			carryPoints(stepCarry);
 			step(h, stepCarry);
@@ -240,7 +243,9 @@ public final class CapeCloth {
 			prev[o + 2] = pz;
 		}
 		lastStep = h;
-		for (int it = 0; it < ITERATIONS; it++) {
+		// More steps in a frame each need fewer passes (the cloth holds as well, at a fraction of the work).
+		int iterations = Math.max(3, Math.min(ITERATIONS, Math.round(16f / Math.max(1, stepsThisFrame))));
+		for (int it = 0; it < iterations; it++) {
 			for (int k = 0; k < linkA.length; k++) satisfy(k);
 			pin();
 			collide();
