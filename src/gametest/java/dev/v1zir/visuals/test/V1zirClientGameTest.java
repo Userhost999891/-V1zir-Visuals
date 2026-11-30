@@ -2607,6 +2607,11 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			"execute as @a at @s run fill ~-1 ~ ~2 ~1 ~ ~2 minecraft:air")) {
 			singleplayer.getServer().runCommand(command);
 		}
+		// Just after the blocks go (the wall, the leaves, the canopy): the snow lies on the ground where they stood at
+		// once, none of it left hanging in the air where their tops were.
+		look(singleplayer, 0f, 38f);
+		context.waitTicks(3);
+		context.takeScreenshot("winter-blocks-gone");
 		look(singleplayer, 30f, -4f);
 		// Steps out under the sky crunch in snow.
 		context.getInput().holdKey(options -> options.forwardKey);
