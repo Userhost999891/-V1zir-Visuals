@@ -2378,6 +2378,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.setScreen(() -> new EmoteWheelScreen(0));
 		context.waitTicks(15);
 		context.takeScreenshot("emote-wheel");
+		// Pointing at the pill at three o'clock: it lifts out, and the player does its emote in the middle.
+		context.getInput().setCursorPos(860, 360);
+		context.waitTicks(12);
+		context.takeScreenshot("emote-wheel-hover");
 		context.setScreen(() -> null);
 		for (String id : List.of("wave", "dance", "bow", "spin")) {
 			context.runOnClient(client -> EmotePlayer.play(Emote.byId(id)));

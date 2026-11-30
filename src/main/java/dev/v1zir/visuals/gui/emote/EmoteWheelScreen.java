@@ -40,9 +40,9 @@ public final class EmoteWheelScreen extends Screen {
 	private static final int SLOTS = 8;
 	/** The ring's outer radius and the pills' thickness. */
 	private static final float OUTER = 118f;
-	private static final float THICK = 30f;
-	/** Degrees between a pill's two round ends' centres (the ends add the rest of its eighth). */
-	private static final float SPAN = 25f;
+	private static final float THICK = 26f;
+	/** Degrees between a pill's two round ends' centres (the ends add the rest of its eighth, less a small gap). */
+	private static final float SPAN = 28f;
 	/** The middle disc: your player doing the emote pointed at. */
 	private static final float CENTER = 62f;
 	/** Pointing closer to the middle than this chooses nothing. */
@@ -133,7 +133,7 @@ public final class EmoteWheelScreen extends Screen {
 		m.scale(scale, scale);
 		int accent = Theme.accent();
 		// A soft dark pool under the ring, and two hairline guides round it.
-		Render2D.shadow(ctx, -outer, -outer, outer * 2f, outer * 2f, outer, 26f, 0x80000000);
+		Render2D.shadow(ctx, -outer, -outer, outer * 2f, outer * 2f, outer, 26f, 0x5C000000);
 		Render2D.ring(ctx, 0f, 0f, OUTER + 10f, 1f, 0x1AFFFFFF);
 		Render2D.ring(ctx, 0f, 0f, OUTER - THICK - 9f, 1f, 0x14FFFFFF);
 		Emote playing = EmotePlayer.current();

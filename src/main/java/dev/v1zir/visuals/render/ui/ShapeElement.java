@@ -79,7 +79,8 @@ public record ShapeElement(
 		int halfH = fixed(hh);
 		int rad = fixed(radius);
 		int soft = fixed(softness);
-		float n1 = Math.min(thickness / 16f, 1f);
+		// Thickness up to 16 in sixteenths (as fine as before); thicker, up to 64, on the negative side in quarters.
+		float n1 = thickness <= 16f ? thickness / 16f : -Math.min(thickness / 64f, 1f);
 		float n2 = (mode + 0.5f) / 127f;
 		float n3 = (cornerMask + 0.5f) / 127f;
 		if (holeX1 > holeX0 && holeY1 > holeY0) {
