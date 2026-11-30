@@ -203,6 +203,14 @@ public final class Render2D {
 		glass(ctx, x, y, w, h, radius, corners, flags, tint, 0f);
 	}
 
+	/**
+	 * Liquid glass (ShapeElement.LIQUID): a thick clear lens over what is behind, tinted by tint (its alpha the tint's
+	 * strength); without a backdrop blur, a fill of the tint.
+	 */
+	public static void liquid(DrawContext ctx, float x, float y, float w, float h, float radius, int tint) {
+		glass(ctx, x, y, w, h, radius, 0, ShapeElement.MATTE | ShapeElement.LIQUID, tint, 0f);
+	}
+
 	/** glass() with the softness channel given: the tab's or the pill's width of a melted shape (ShapeElement.tabMask). */
 	private static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags, int tint, float softness) {
 		if (BackdropBlur.available()) {
@@ -214,7 +222,7 @@ public final class Render2D {
 			ScreenRect bounds = bounds(x - 2, y - 2, w + 4, h + 4, pose, scissor);
 			if (bounds == null || alpha <= 0.01f) return;
 			TextureSetup backdrop;
-			if ((flags & ShapeElement.CLEAR) != 0 && (flags & ShapeElement.FROSTED) == 0) {
+			if ((flags & ShapeElement.LIQUID) != 0 || (flags & ShapeElement.CLEAR) != 0 && (flags & ShapeElement.FROSTED) == 0) {
 				BackdropBlur.requestSharp();
 				backdrop = BackdropBlur.sharpSetup();
 			} else {

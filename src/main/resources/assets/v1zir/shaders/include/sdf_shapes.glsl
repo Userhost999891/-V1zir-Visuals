@@ -77,6 +77,8 @@ const int V1ZIR_LIT = 16;
 // Glass only: clear glass (the frame behind, sharp) and frosted glass (the blurred world), both with a rounded edge.
 const int V1ZIR_CLEAR = 32;
 const int V1ZIR_FROSTED = 64;
+// Glass only: liquid glass, a thick clear lens (the frame behind, sharp, magnified a little and bent in over a wide edge).
+const int V1ZIR_LIQUID = 128;
 
 // Coverage for the given mode: 0 fill, 1 outline, 2 soft shadow / glow
 float v1zirShapeCoverage(float d, vec4 shape, vec3 style) {

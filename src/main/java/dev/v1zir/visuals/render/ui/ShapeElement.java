@@ -44,6 +44,12 @@ public record ShapeElement(
 	 * a milky haze lie over it, so what is on the pane stays readable; the edge is the same rounded glass edge.
 	 */
 	public static final int FROSTED = 64;
+	/**
+	 * Flag for glass: liquid glass (the menus' round buttons and the lock screen's notifications). A thick clear lens:
+	 * the frame behind shows through sharp, a little magnified, bent in over a wide edge with its colours split there;
+	 * dark worlds behind it are lifted and bright ones held down, and its rim, lit corner and sheen are drawn on it.
+	 */
+	public static final int LIQUID = 128;
 
 	/**
 	 * Corner mask of a panel under a tab tabHeight tall centred on its top, the two melted into one outline (bkclient's

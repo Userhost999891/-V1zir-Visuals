@@ -23,8 +23,10 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   karuzela kart z podglądem na żywo, rozmycie i przyciemnienie, dla obrazów Wypełnij / Dopasuj i ruch,
   „Dodaj obraz…”, folder, usuwanie oraz opcja „Na obu ekranach”.
 - U góry ekranu głównego mały zegar z powitaniem.
-- Okrągłe przyciski z ikonami: matowe, rozmyte wypełnienie, które po najechaniu rozjaśnia się od
-  środka; sterowanie także klawiaturą (Tab / strzałki / Enter).
+- Okrągłe przyciski z ikonami z **liquid glass**: gruba, przejrzysta soczewka, która lekko powiększa tapetę, wygina
+  ją na szerokim brzegu z rozszczepieniem kolorów i ma jasną krawędź, rozświetlony róg i połysk u góry (na ciemnym
+  tle się rozjaśnia, na jasnym przygasa); po najechaniu rozjaśnia się od środka; sterowanie także klawiaturą
+  (Tab / strzałki / Enter). Powiadomienia i szybkie akcje ekranu blokady mają ten sam liquid glass.
 - Ustawienia w module **Main Menu**: ekran blokady, blokada po wyjściu ze świata, widżety
   i powiadomienie ekranu blokady, styl zegara, 12/24 h, sekundy, powitanie.
 - **Ekran ładowania**: przy starcie gry logo AV układa się z drobinek światła, które zlatują się wirem

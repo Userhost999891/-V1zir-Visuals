@@ -30,8 +30,42 @@ void main() {
 	int flags = int(style.y);
 	bool clear = (flags & V1ZIR_CLEAR) != 0;
 	bool frosted = (flags & V1ZIR_FROSTED) != 0;
+	bool liquid = (flags & V1ZIR_LIQUID) != 0;
 	vec3 col;
-	if (clear || frosted) {
+	if (liquid) {
+		// Liquid glass (Sampler0: the frame behind, sharp): a thick clear lens. Over a wide band along its edge it bends
+		// the world in from further inside, more the nearer the rim, splitting its colours there; its middle magnifies
+		// it a little. Dark worlds behind it are lifted and bright ones held down, so what is on it reads on any
+		// background; the tint lies thin over it. The rim reflects (a bright line all round), the top left catches the
+		// light and the bottom right is in its shade, and a soft sheen lies across its top.
+		vec2 hs = shape.xy;
+		float side = min(hs.x, hs.y);
+		float band = clamp(side * 0.6, 3.0, 26.0);
+		float corner = min(max(min(shape.z, side), band), side);
+		float inside = max(0.0, -v1zirRoundBox(localPos, hs, corner));
+		float t = clamp(1.0 - inside / band, 0.0, 1.0);
+		float bend = t * t * (3.0 - 2.0 * t) * t;
+		vec2 n = roundBoxNormal(localPos, hs, corner);
+		float scale = GuiTime.y;
+		vec2 shift = vec2(-n.x, n.y) * bend * band * 0.95 * scale + vec2(-localPos.x, localPos.y) * 0.05 * scale;
+		vec2 px = ScreenInfo.zw;
+		vec3 c;
+		c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
+		c.g = texture(Sampler0, (gl_FragCoord.xy + shift * 1.03) * px).g;
+		c.b = texture(Sampler0, (gl_FragCoord.xy + shift * 1.06) * px).b;
+		float l = dot(c, LUMA);
+		c = c * (1.0 - 0.22 * smoothstep(0.5, 1.0, l)) + (1.0 - smoothstep(0.0, 0.4, l)) * 0.07;
+		c = mix(c, vertexColor.rgb, vertexColor.a);
+		float facing = dot(n, vec2(-0.6, -0.8));
+		float edge = smoothstep(0.45, 1.0, t);
+		c = mix(c, vec3(1.0), pow(t, 6.0) * 0.32);
+		c += edge * pow(max(facing, 0.0), 2.0) * 0.38;
+		c *= 1.0 - edge * pow(max(-facing, 0.0), 2.0) * 0.16;
+		vec2 p = (localPos + hs) / max(2.0 * hs, vec2(1.0));
+		c += (1.0 - smoothstep(0.0, 0.5, p.y)) * (1.0 - smoothstep(0.2, 1.0, abs(p.x - 0.5) * 2.0)) * 0.05;
+		c += (1.0 - smoothstep(0.0, 1.0, -d)) * 0.14;
+		col = c;
+	} else if (clear || frosted) {
 		// With MATTE a pane of glass with a rounded edge (panels, buttons); without, a flat strip of the glass that joins
 		// the strips next to it without a seam (the array list's rows). The edge's profile follows its own outline,
 		// rounded at the corners at least as much as it is wide, so it bends evenly round them instead of creasing

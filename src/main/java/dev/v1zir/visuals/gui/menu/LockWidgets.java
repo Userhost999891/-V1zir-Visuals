@@ -367,14 +367,27 @@ final class LockWidgets {
 		}
 	}
 
-	/** A frosted lock screen surface: the blurred wallpaper lightened (lit brightens it more), or a light veil without blur. */
+	/**
+	 * The liquid glass of the menu's round buttons and the lock screen's notifications and quick actions: the theme's
+	 * base thinly over the lens, lighter as it is hovered (lit), darker as it is pressed.
+	 */
+	static int liquidTint(int base, float lit, float pressed) {
+		int fill = ColorUtil.lerp(ColorUtil.withAlpha(base, 96), ColorUtil.withAlpha(ColorUtil.lerp(base, 0xFFFFFF, 0.3f), 104), lit);
+		return ColorUtil.lerp(fill, ColorUtil.withAlpha(base, 160), pressed * 0.7f);
+	}
+
+	/**
+	 * A lock screen surface in the same liquid glass as the menu's round buttons (lit lightens it), or a light veil
+	 * without the backdrop.
+	 */
 	private static void frost(DrawContext ctx, float x, float y, float w, float h, float r, float lit) {
 		if (BackdropBlur.available()) {
-			Render2D.glass(ctx, x, y, w, h, r, 0, ShapeElement.MATTE, ColorUtil.withAlpha(0xFFFFFF, Math.round(44 + 30 * lit)));
+			Render2D.shadow(ctx, x, y + 1.5f, w, h, r, Math.min(w, h) * 0.35f, ColorUtil.withAlpha(0x000000, Math.round(60 + 20 * lit)));
+			Render2D.liquid(ctx, x, y, w, h, r, liquidTint(Theme.preset().base(), lit, 0f));
 		} else {
 			Render2D.matte(ctx, x, y, w, h, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(34 + 22 * lit)), 0);
+			Render2D.rim(ctx, x, y, w, h, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(24 + 26 * lit)), 0);
 		}
-		Render2D.rim(ctx, x, y, w, h, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(24 + 26 * lit)), 0);
 	}
 
 	/** A text fitted to a width; measured again only when the text, font, size or width changes. */

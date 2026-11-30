@@ -806,8 +806,7 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 			Render2D.shadow(ctx, x, y + 1.5f + h, d, d, r, r * (0.7f + 0.25f * h), ColorUtil.withAlpha(0x000000, Math.round(70 + 25 * h)));
 			int base = Theme.preset().base();
 			if (BackdropBlur.available()) {
-				int fill = ColorUtil.lerp(ColorUtil.withAlpha(base, 110), ColorUtil.withAlpha(ColorUtil.lerp(base, 0xFFFFFF, 0.3f), 118), h);
-				Render2D.glass(ctx, x, y, d, d, r, 0, ShapeElement.MATTE, ColorUtil.lerp(fill, ColorUtil.withAlpha(base, 170), p * 0.7f));
+				Render2D.liquid(ctx, x, y, d, d, r, LockWidgets.liquidTint(base, h, p));
 			} else {
 				int fill = ColorUtil.lerp(ColorUtil.withAlpha(ColorUtil.brighten(base, 0.06f), 150),
 					ColorUtil.withAlpha(ColorUtil.lerp(base, 0xFFFFFF, 0.26f), 175), h);
