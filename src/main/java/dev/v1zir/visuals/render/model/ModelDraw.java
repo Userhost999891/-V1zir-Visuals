@@ -1,17 +1,23 @@
 package dev.v1zir.visuals.render.model;
 
 import net.minecraft.client.render.VertexConsumer;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+
+import java.util.function.Predicate;
 
 /**
  * Writes a posed Bedrock model's faces as entity vertices (position, colour, texture, overlay, light, normal), every
  * box through its bone's transform and its own pivot and rotation. Parts with no size in their pose (a hidden or
  * parked one) are left out. A mirroring transform keeps the faces turned the right way out.
  * <p>
+ * A bone with a tint of its own is drawn in that colour (keeping the alpha asked for); a texture made of frames
+ * stacked from top to bottom shows the frame asked for.
+ * <p>
  * Ported from bkclient's CosmeticRenderer (Copyright (c) 2026 bkclient, used under its licence, see
- * THIRD_PARTY_NOTICES.md): the vertex layout of its models. Changes: no emissive, holy or animated-texture parts.
+ * THIRD_PARTY_NOTICES.md): the vertex layout of its models, tints and texture frames.
  */
 public final class ModelDraw {
 	private ModelDraw() {
@@ -19,12 +25,25 @@ public final class ModelDraw {
 
 	/** Every face of the model posed as pose (per bone, from the root), placed by transform. */
 	public static void emit(BedrockModel model, Matrix4f[] pose, Matrix4f transform, VertexConsumer vertices, int light, int overlay, int color) {
+		emit(model, pose, transform, vertices, light, overlay, color, null, 0, 1);
+	}
+
+	/**
+	 * The faces of the bones include lets through (all with null), placed by transform; the texture is frames tall
+	 * frames stacked from top to bottom, frame the one shown.
+	 */
+	public static void emit(BedrockModel model, Matrix4f[] pose, Matrix4f transform, VertexConsumer vertices, int light, int overlay, int color,
+							@Nullable Predicate<BedrockModel.Bone> include, int frame, int frames) {
 		Matrix4f matrix = new Matrix4f();
 		Matrix3f normals = new Matrix3f();
 		Vector3f normal = new Vector3f();
 		Vector3f point = new Vector3f();
+		int count = Math.max(1, frames);
+		float frameShift = Math.floorMod(frame, count);
 		for (int i = 0; i < model.bones.size(); i++) {
 			BedrockModel.Bone bone = model.bones.get(i);
+			if (bone.cubes().isEmpty() || include != null && !include.test(bone)) continue;
+			int boneColor = bone.tint() == 0xFFFFFF ? color : color & 0xFF000000 | bone.tint();
 			for (BedrockModel.Cube cube : bone.cubes()) {
 				matrix.set(transform).mul(pose[i]);
 				BedrockModel.transform(matrix, cube.pivot(), cube.rotation(), null);
@@ -40,7 +59,8 @@ public final class ModelDraw {
 						int p = ordered * 3;
 						int t = ordered * 2;
 						matrix.transformPosition(-v[p] / 16f, v[p + 1] / 16f, v[p + 2] / 16f, point);
-						vertices.vertex(point.x, point.y, point.z, color, uv[t], uv[t + 1], overlay, light, normal.x, normal.y, normal.z);
+						float v0 = count == 1 ? uv[t + 1] : (uv[t + 1] + frameShift) / count;
+						vertices.vertex(point.x, point.y, point.z, boneColor, uv[t], v0, overlay, light, normal.x, normal.y, normal.z);
 					}
 				}
 			}

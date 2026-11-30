@@ -20,7 +20,7 @@ import java.util.function.Function;
  * blocks (Bedrock's x mirrored, as Minecraft's models draw it).
  * <p>
  * Ported from bkclient's BedrockModel (Copyright (c) 2026 bkclient, used under its licence, see
- * THIRD_PARTY_NOTICES.md). Changes: only the plain cube layout (no imported or tinted bones), no procedural wings.
+ * THIRD_PARTY_NOTICES.md).
  */
 public final class BedrockModel {
 	public final List<Bone> bones;
@@ -45,6 +45,14 @@ public final class BedrockModel {
 	}
 
 	public static BedrockModel parse(JsonObject json) {
+		return parse(json, false, false);
+	}
+
+	/**
+	 * imported: a cosmetic worn on a part of the body (its boxes laid out as ImportedCube reads them, its bones
+	 * tinted by "dimasik_tint"); legacyHat: one of the old hats among them, given the other way up.
+	 */
+	public static BedrockModel parse(JsonObject json, boolean imported, boolean legacyHat) {
 		JsonObject geometry = json.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
 		JsonObject description = geometry.getAsJsonObject("description");
 		int width = Math.max(1, (int) number(description, "texture_width", 64f));
@@ -57,11 +65,13 @@ public final class BedrockModel {
 				boolean mirror = bool(bone, "mirror", false);
 				if (bone.has("cubes")) {
 					for (JsonElement cube : bone.getAsJsonArray("cubes")) {
-						cubes.add(cube(cube.getAsJsonObject(), width, height, mirror, number(bone, "inflate", 0f)));
+						cubes.add(imported ? ImportedCube.parse(cube.getAsJsonObject(), width, height, mirror, legacyHat)
+							: cube(cube.getAsJsonObject(), width, height, mirror, number(bone, "inflate", 0f)));
 					}
 				}
+				int tint = imported ? tint(string(bone, "dimasik_tint", "FFFFFF")) : 0xFFFFFF;
 				bones.add(new Bone(bone.get("name").getAsString(), string(bone, "parent", null), vector(bone.get("pivot"), 0f),
-					vector(bone.get("rotation"), 0f), List.copyOf(cubes)));
+					vector(bone.get("rotation"), 0f), List.copyOf(cubes), tint));
 			}
 		}
 		return new BedrockModel(bones, width, height);
@@ -138,29 +148,43 @@ public final class BedrockModel {
 
 	/** Each bone's transform from the root, its animated pose from the sampler (by bone name). */
 	public Matrix4f[] pose(Function<String, BedrockAnimation.Pose> sampler) {
-		Matrix4f[] transforms = new Matrix4f[bones.size()];
-		for (int i = 0; i < bones.size(); i++) pose(i, sampler, transforms);
-		return transforms;
+		return pose(sampler, 0f, null, 0f, 0f);
 	}
 
 	/** Posed by one clip at seconds into it (the rest pose without one). */
 	public Matrix4f[] pose(BedrockAnimation.Clip clip, float seconds) {
-		return pose(name -> clip == null ? BedrockAnimation.Pose.IDENTITY : clip.sample(name, seconds));
+		return pose(clip, seconds, null);
 	}
 
-	private Matrix4f pose(int index, Function<String, BedrockAnimation.Pose> sampler, Matrix4f[] transforms) {
+	/** Posed by one clip, and for wings with no animation of their own (procedural: their model) by WingPose. */
+	public Matrix4f[] pose(BedrockAnimation.Clip clip, float seconds, String procedural) {
+		return pose(name -> clip == null ? BedrockAnimation.Pose.IDENTITY : clip.sample(name, seconds), seconds, procedural, 0f, 0f);
+	}
+
+	/** Posed by the sampler, plus WingPose's beat for procedural wings (flight and elytra weigh their airborne beats). */
+	public Matrix4f[] pose(Function<String, BedrockAnimation.Pose> sampler, float seconds, String procedural, float flight, float elytra) {
+		Matrix4f[] transforms = new Matrix4f[bones.size()];
+		for (int i = 0; i < bones.size(); i++) pose(i, sampler, seconds, procedural, flight, elytra, transforms);
+		return transforms;
+	}
+
+	private Matrix4f pose(int index, Function<String, BedrockAnimation.Pose> sampler, float seconds, String procedural, float flight,
+						  float elytra, Matrix4f[] transforms) {
 		if (transforms[index] != null) return transforms[index];
 		Bone bone = bones.get(index);
 		Integer parent = indices.get(bone.parent());
-		Matrix4f matrix = parent == null ? new Matrix4f() : new Matrix4f(pose(parent, sampler, transforms));
+		Matrix4f matrix = parent == null ? new Matrix4f()
+			: new Matrix4f(pose(parent, sampler, seconds, procedural, flight, elytra, transforms));
 		BedrockAnimation.Pose animated = sampler.apply(bone.name());
+		BedrockAnimation.Pose extra = procedural == null ? BedrockAnimation.Pose.IDENTITY
+			: WingPose.sample(procedural, bone.name(), seconds, parent == null, flight, elytra);
 		float[] r = bone.rotation().clone();
 		float[] p = new float[3];
 		float[] scale = new float[3];
 		for (int i = 0; i < 3; i++) {
-			r[i] += animated.rotation()[i];
-			p[i] = animated.position()[i];
-			scale[i] = animated.scale()[i];
+			r[i] += animated.rotation()[i] + extra.rotation()[i];
+			p[i] = animated.position()[i] + extra.position()[i];
+			scale[i] = animated.scale()[i] * extra.scale()[i];
 		}
 		matrix.translate(-p[0] / 16f, p[1] / 16f, p[2] / 16f);
 		transform(matrix, bone.pivot(), r, scale);
@@ -181,14 +205,19 @@ public final class BedrockModel {
 		matrix.translate(-x, -y, -z);
 	}
 
-	/** The box (min x, y, z, max x, y, z; blocks) round the model in this pose, hidden parts left out. */
+	/** The box (min x, y, z, max x, y, z; blocks) round the model in this pose, parts with no size left out. */
 	public float[] bounds(Matrix4f[] pose) {
+		return bounds(pose, Set.of());
+	}
+
+	/** The same, also without the bones named in hidden (and their children). */
+	public float[] bounds(Matrix4f[] pose, Set<String> hidden) {
 		float[] bounds = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
 			Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
 		Vector3f point = new Vector3f();
 		Matrix4f matrix = new Matrix4f();
 		for (int i = 0; i < bones.size(); i++) {
-			if (Math.abs(pose[i].determinant()) < 1.0e-12f) continue;
+			if (Math.abs(pose[i].determinant()) < 1.0e-12f || hidden(bones.get(i), hidden)) continue;
 			for (Cube cube : bones.get(i).cubes()) {
 				matrix.set(pose[i]);
 				transform(matrix, cube.pivot(), cube.rotation(), null);
@@ -206,6 +235,25 @@ public final class BedrockModel {
 			}
 		}
 		return Float.isFinite(bounds[0]) ? bounds : new float[]{-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f};
+	}
+
+	/** True if the bone or one of its parents is named in names. */
+	public boolean hidden(Bone bone, Set<String> names) {
+		if (names.isEmpty()) return false;
+		while (bone != null) {
+			if (names.contains(bone.name())) return true;
+			Integer parent = indices.get(bone.parent());
+			bone = parent == null ? null : bones.get(parent);
+		}
+		return false;
+	}
+
+	private static int tint(String hex) {
+		try {
+			return Integer.parseInt(hex.replace("#", ""), 16) & 0xFFFFFF;
+		} catch (NumberFormatException e) {
+			return 0xFFFFFF;
+		}
 	}
 
 	static float[] vector(JsonElement element, float fallback) {
@@ -242,7 +290,8 @@ public final class BedrockModel {
 		return object.has(name) && object.get(name).isJsonPrimitive() ? object.get(name).getAsBoolean() : fallback;
 	}
 
-	public record Bone(String name, String parent, float[] pivot, float[] rotation, List<Cube> cubes) {
+	/** A bone: tint is the colour its boxes are drawn in (white for most). */
+	public record Bone(String name, String parent, float[] pivot, float[] rotation, List<Cube> cubes, int tint) {
 	}
 
 	public record Cube(float[] pivot, float[] rotation, List<Face> faces) {
