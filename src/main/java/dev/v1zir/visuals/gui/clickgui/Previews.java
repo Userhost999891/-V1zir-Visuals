@@ -3,6 +3,7 @@ package dev.v1zir.visuals.gui.clickgui;
 import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.model.ModelAsset;
 import dev.v1zir.visuals.render.model.Wearable;
+import dev.v1zir.visuals.render.model.WearablesFeature;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -81,17 +82,8 @@ final class Previews {
 		MarkedRenderState marked = (MarkedRenderState) state;
 		marked.v1zir$setWearable(wearable);
 		marked.v1zir$setPlain(true);
-		// Where on the body it goes (height in blocks) and how much of the body to show round it.
-		float[] focus = switch (wearable.slot()) {
-			case HAT -> new float[]{1.95f, 1.15f};
-			case HEAD -> new float[]{1.78f, 0.95f};
-			case EARS -> new float[]{1.92f, 0.85f};
-			case WINGS -> new float[]{1.3f, 2.3f};
-			case BACKPACK -> new float[]{1.1f, 1.45f};
-			case TAIL -> new float[]{0.75f, 1.25f};
-			case PAWS -> new float[]{0.95f, 1.95f};
-			case STOCKINGS -> new float[]{0.42f, 0.95f};
-		};
+		// Framed round where it sits on the body and how big it is.
+		float[] focus = WearablesFeature.focus(wearable);
 		place(ctx, state, x, y, w, h, pitch, fill / focus[1], focus[0]);
 		return true;
 	}

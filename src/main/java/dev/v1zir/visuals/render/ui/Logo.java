@@ -24,6 +24,7 @@ import java.util.Optional;
  * the sparkle icon when the file is missing. Small marks (the HUD watermark) use {@link #TEXTURE_SMALL}, a
  * pre-downsampled copy, so they stay sharp; gui_image.fsh box-filters whatever is minified further.
  * Fully transparent pixels take the colour of their neighbours on load, so linear filtering pulls no dark fringe in.
+ * The click GUI has a mark of its own ({@link #drawGui}: the white AV), the shared one where it is missing.
  */
 public final class Logo {
 	/** PNG with alpha (the glass "AV", 512 wide), fitted into the box it is drawn in. */
@@ -32,8 +33,14 @@ public final class Logo {
 	public static final Identifier TEXTURE_SMALL = V1zir.id("textures/gui/logo_small.png");
 	private static final float SMALL_PIXELS = 32f;
 
+	/** The click GUI's own mark (the white rounded AV), and its small copy. */
+	public static final Identifier TEXTURE_GUI = V1zir.id("textures/gui/logo_gui.png");
+	public static final Identifier TEXTURE_GUI_SMALL = V1zir.id("textures/gui/logo_gui_small.png");
+
 	private static final Image LARGE = new Image(TEXTURE);
 	private static final Image SMALL = new Image(TEXTURE_SMALL);
+	private static final Image GUI_LARGE = new Image(TEXTURE_GUI);
+	private static final Image GUI_SMALL = new Image(TEXTURE_GUI_SMALL);
 
 	private Logo() {
 	}
@@ -49,8 +56,21 @@ public final class Logo {
 
 	/** Draws the mark fitted into the size x size box at (x, y). */
 	public static void draw(DrawContext ctx, float x, float y, float size) {
-		boolean small = size * (float) MinecraftClient.getInstance().getWindow().getScaleFactor() <= SMALL_PIXELS;
-		Image image = small && SMALL.load() != null ? SMALL : LARGE;
+		draw(ctx, x, y, size, LARGE, SMALL);
+	}
+
+	/** Draws the click GUI's own mark fitted into the size x size box at (x, y) (the shared one if it is missing). */
+	public static void drawGui(DrawContext ctx, float x, float y, float size) {
+		if (GUI_LARGE.load() == null) {
+			draw(ctx, x, y, size);
+			return;
+		}
+		draw(ctx, x, y, size, GUI_LARGE, GUI_SMALL);
+	}
+
+	private static void draw(DrawContext ctx, float x, float y, float size, Image large, Image small) {
+		boolean tiny = size * (float) MinecraftClient.getInstance().getWindow().getScaleFactor() <= SMALL_PIXELS;
+		Image image = tiny && small.load() != null ? small : large;
 		TextureSetup logo = image.load();
 		if (logo != null) {
 			float w = image.width >= image.height ? size : size * image.width / image.height;

@@ -2253,7 +2253,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	/**
 	 * bkclient's cosmetics on the player (the view narrowed, front and back): a chef's hat with white angel wings;
 	 * cat ears, tail, paws and pink striped stockings; a fox head with phoenix wings and a Labubu on the back; an angel
-	 * halo with blue dragon wings and a mage's staff. Then the Cosmetics tab's Wings, Ears and Heads shelves.
+	 * halo with blue dragon wings and a mage's staff; the AV cape and bkclient's Galaxy cape on the cloth. Then the
+	 * Cosmetics tab's Wings, Capes, Ears and Heads shelves.
 	 */
 	private static void wearables(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		singleplayer.getServer().runCommand("execute as @a at @s positioned over world_surface run tp @s ~ ~ ~");
@@ -2297,13 +2298,25 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			context.waitTicks(15);
 			context.takeScreenshot("wearables-" + (i + 1) + "-back");
 		}
+		// The picture capes on the cloth: the AV cape, then one of bkclient's, from behind.
+		String[] capes = {"AV", "Galaxy"};
+		for (String cape : capes) {
+			context.runOnClient(client -> {
+				CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
+				cosmetics.settings().forEach(Setting::reset);
+				cosmetics.cape.set(cape);
+				client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+			});
+			context.waitTicks(20);
+			context.takeScreenshot("capes-" + cape.toLowerCase(java.util.Locale.ROOT) + "-back");
+		}
 		context.runOnClient(client -> {
 			client.options.getFov().setValue(fov);
 			client.options.setPerspective(Perspective.FIRST_PERSON);
 			setStatic(ClickGuiScreen.class, "tab", Category.COSMETICS.ordinal());
 		});
-		int[] shelves = {1, 4, 8};
-		String[] names = {"wings", "ears", "heads"};
+		int[] shelves = {1, 2, 4, 8};
+		String[] names = {"wings", "capes", "ears", "heads"};
 		for (int i = 0; i < shelves.length; i++) {
 			int shelf = shelves[i];
 			context.runOnClient(client -> setStatic(cosmeticsPage(), "shelf", shelf));

@@ -42,7 +42,9 @@ public final class ModelWarmup {
 			}
 			for (Wearable.Slot slot : Wearable.Slot.values()) {
 				for (Wearable wearable : Wearables.of(slot)) {
-					if (Wearables.asset(wearable) != null) loaded++;
+					if (Wearables.asset(wearable) == null) continue;
+					WearablesFeature.focus(wearable);
+					loaded++;
 				}
 			}
 			for (Cosmetic cosmetic : Cosmetic.values()) {

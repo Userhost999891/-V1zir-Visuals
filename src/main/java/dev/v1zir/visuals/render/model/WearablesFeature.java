@@ -16,9 +16,11 @@ import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.Items;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * bkclient's cosmetics on players (Wearables): wings and backpacks at their place on the back, the rest on the part of
@@ -38,6 +40,11 @@ public final class WearablesFeature extends FeatureRenderer<PlayerEntityRenderSt
 	private static final float PI = (float) Math.PI;
 	/** Per player: flight and elytra weights, and when they were last eased. */
 	private static final Map<Integer, float[]> FLIGHT = new HashMap<>();
+	/** Per cosmetic: where it sits on a standing player and how big it is (focus). */
+	private static final Map<Wearable, float[]> FOCUS = new ConcurrentHashMap<>();
+	/** The player model's scale, and the height of its neck above the feet in its own space (blocks). */
+	private static final float MODEL_SCALE = 0.9375f;
+	private static final float NECK = 1.501f;
 
 	public WearablesFeature(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
 		super(context);
@@ -136,6 +143,59 @@ public final class WearablesFeature extends FeatureRenderer<PlayerEntityRenderSt
 		int frame = wearable.frames() > 1 ? (int) (seconds / 0.15f) : 0;
 		queue.submitCustom(matrices, RenderLayers.entityTranslucent(wearable.texture()),
 			new Draw(asset.model(), pose, place, light, OverlayTexture.DEFAULT_UV, 0xFFFFFFFF, frame, wearable.frames()));
+	}
+
+	/**
+	 * Where the cosmetic sits on a player standing at rest and how big it is, in blocks of the entity (y up from the
+	 * feet): {centre height, largest extent}; for a picture of it framed round it. Worked out from its model at rest
+	 * placed as it is worn, once.
+	 */
+	public static float[] focus(Wearable wearable) {
+		return FOCUS.computeIfAbsent(wearable, w -> {
+			Wearables.Asset asset = Wearables.asset(w);
+			if (asset == null) return new float[]{1f, 1.9f};
+			BedrockAnimation.Clip idle = asset.idle();
+			Matrix4f[] pose = asset.model().pose(name -> idle == null ? BedrockAnimation.Pose.IDENTITY : idle.sample(name, 0f), 0f,
+				w.procedural(), 0f, 0f);
+			float[] b = asset.model().bounds(pose);
+			float[] box = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
+				Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+			if (w.mount() == Wearable.Mount.DEFAULT) {
+				Matrix4f place = new Matrix4f().rotateZ(PI).translate(0f, w.offsetY() - 0.3f, w.offsetZ()).scale(w.scale());
+				if (w.id().equals("mage_staff")) place.rotateY(PI);
+				grow(box, b, place, 0f, 0f);
+			} else if (w.mount() == Wearable.Mount.PAWS) {
+				grow(box, b, mount(w, 0.625f, false), -5f / 16f, 2f / 16f);
+				grow(box, b, mount(w, 0.625f, false), 5f / 16f, 2f / 16f);
+				grow(box, b, mount(w, 0.75f, true), -1.9f / 16f, 12f / 16f);
+				grow(box, b, mount(w, 0.75f, true), 1.9f / 16f, 12f / 16f);
+			} else if (w.mount() == Wearable.Mount.STOCKINGS) {
+				grow(box, b, mount(w, 0f, false), -1.9f / 16f, 12f / 16f);
+				grow(box, b, mount(w, 0f, false), 1.9f / 16f, 12f / 16f);
+			} else {
+				grow(box, b, mount(w, 0f, false), 0f, 0f);
+			}
+			float extent = Math.max(box[3] - box[0], Math.max(box[4] - box[1], box[5] - box[2]));
+			return new float[]{(box[1] + box[4]) / 2f, Math.clamp(extent * 1.15f + 0.1f, 0.45f, 2.8f)};
+		});
+	}
+
+	/** Grows box (entity blocks) by the model's bounds b placed by place on a part pivoted at (px, py) of the model. */
+	private static void grow(float[] box, float[] b, Matrix4f place, float px, float py) {
+		Vector3f p = new Vector3f();
+		for (int corner = 0; corner < 8; corner++) {
+			place.transformPosition((corner & 1) == 0 ? b[0] : b[3], (corner & 2) == 0 ? b[1] : b[4], (corner & 4) == 0 ? b[2] : b[5], p);
+			// The model's space is upside down and mirrored, scaled to the player's size, its neck NECK above the feet.
+			float x = -MODEL_SCALE * (px + p.x);
+			float y = MODEL_SCALE * (NECK - (py + p.y));
+			float z = MODEL_SCALE * p.z;
+			box[0] = Math.min(box[0], x);
+			box[1] = Math.min(box[1], y);
+			box[2] = Math.min(box[2], z);
+			box[3] = Math.max(box[3], x);
+			box[4] = Math.max(box[4], y);
+			box[5] = Math.max(box[5], z);
+		}
 	}
 
 	/** How much the player is flying (creative flight, yours only) and gliding on an elytra, eased over a moment. */

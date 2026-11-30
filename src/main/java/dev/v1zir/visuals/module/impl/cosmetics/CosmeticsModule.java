@@ -5,6 +5,7 @@ import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
+import dev.v1zir.visuals.render.cosmetic.TextureCape;
 import dev.v1zir.visuals.render.model.Wearable;
 import dev.v1zir.visuals.render.model.Wearables;
 import org.jetbrains.annotations.Nullable;
@@ -14,14 +15,14 @@ import java.util.List;
 
 /**
  * Cosmetics: what your player wears, drawn client side (others see nothing; you can also show your choice on other
- * players): bkclient's hats, wings, backpacks, ears, tails, paws, stockings and animal heads (Wearables), and this
- * mod's own hats, wings and capes. One item per slot; a hat or wings setting holds either kind. The Cosmetics tab of
- * the click GUI is this module's page.
+ * players): bkclient's hats, wings, backpacks, ears, tails, paws, stockings and animal heads (Wearables), capes that
+ * are a picture (bkclient's and the AV cape, TextureCape), and this mod's own hats, wings and capes. One item per
+ * slot; a hat, wings or cape setting holds either kind. The Cosmetics tab of the click GUI is this module's page.
  */
 public final class CosmeticsModule extends Module {
 	public final ModeSetting hat = add(new ModeSetting("Hat", Cosmetic.NONE, titles(Cosmetic.Slot.HAT, Wearable.Slot.HAT)));
 	public final ModeSetting wings = add(new ModeSetting("Wings", Cosmetic.NONE, titles(Cosmetic.Slot.WINGS, Wearable.Slot.WINGS)));
-	public final ModeSetting cape = add(new ModeSetting("Cape", Cosmetic.NONE, Cosmetic.titles(Cosmetic.Slot.CAPE)));
+	public final ModeSetting cape = add(new ModeSetting("Cape", Cosmetic.NONE, capes()));
 	public final ModeSetting back = add(new ModeSetting("Back", Cosmetic.NONE, titles(null, Wearable.Slot.BACKPACK)));
 	public final ModeSetting ears = add(new ModeSetting("Ears", Cosmetic.NONE, titles(null, Wearable.Slot.EARS)));
 	public final ModeSetting tail = add(new ModeSetting("Tail", Cosmetic.NONE, titles(null, Wearable.Slot.TAIL)));
@@ -37,9 +38,21 @@ public final class CosmeticsModule extends Module {
 	private final Cosmetic[] resolved = new Cosmetic[Cosmetic.Slot.values().length];
 	private final String[] wornFor = new String[Wearable.Slot.values().length];
 	private final Wearable[] worn = new Wearable[Wearable.Slot.values().length];
+	private String capeFor;
+	private TextureCape textureCape;
 
 	public CosmeticsModule() {
 		super("Cosmetics", "Hats, wings, capes and more on your player", Category.COSMETICS);
+	}
+
+	/** "None", the picture capes, then this mod's own. */
+	private static String[] capes() {
+		List<String> out = new ArrayList<>();
+		out.add(Cosmetic.NONE);
+		out.addAll(TextureCape.titles());
+		String[] own = Cosmetic.titles(Cosmetic.Slot.CAPE);
+		for (int i = 1; i < own.length; i++) out.add(own[i]);
+		return out.toArray(new String[0]);
 	}
 
 	/** "None", then bkclient's cosmetics of the slot, then this mod's own. */
@@ -99,6 +112,22 @@ public final class CosmeticsModule extends Module {
 		return worn[i];
 	}
 
+	/** The picture cape worn, or null (none, or one of this mod's own). */
+	@Nullable
+	public TextureCape textureCape() {
+		String title = cape.get();
+		if (!title.equals(capeFor)) {
+			capeFor = title;
+			textureCape = TextureCape.byTitle(title);
+		}
+		return textureCape;
+	}
+
+	/** Puts a picture cape on, or takes it off if it is already worn. */
+	public void toggle(TextureCape item) {
+		cape.set(cape.is(item.title()) ? Cosmetic.NONE : item.title());
+	}
+
 	/** Puts an item on, or takes it off if it is already worn. */
 	public void toggle(Cosmetic item) {
 		ModeSetting setting = setting(item.slot);
@@ -121,6 +150,7 @@ public final class CosmeticsModule extends Module {
 		int count = 0;
 		for (Cosmetic.Slot slot : Cosmetic.Slot.values()) if (item(slot) != null) count++;
 		for (Wearable.Slot slot : Wearable.Slot.values()) if (wearable(slot) != null) count++;
+		if (textureCape() != null) count++;
 		return count == 0 ? null : count + " on";
 	}
 }

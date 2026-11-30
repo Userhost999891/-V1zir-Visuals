@@ -14,7 +14,7 @@ import net.minecraft.client.gui.DrawContext;
 /**
  * Top bar of the window: the logo, "Aesthetic Visuals" with a version tag, the HUD editor button and the
  * search field. A hairline fading out towards both ends separates it from the content.
- * The logo is the shared brand mark (render/ui/Logo), drawn at 20x20 GUI pixels.
+ * The logo is the click GUI's own mark (render/ui/Logo.drawGui, the white AV), drawn in a 16x16 GUI pixel box.
  */
 final class TopBar {
 	private static final float LOGO_SIZE = 16f;
@@ -49,7 +49,7 @@ final class TopBar {
 	void render(DrawContext ctx, float x, float y, float w, double mx, double my, String search, boolean focused) {
 		float mid = y + Ui.BAR / 2f;
 		float lx = x + 10f;
-		Logo.draw(ctx, lx, mid - LOGO_SIZE / 2f, LOGO_SIZE);
+		Logo.drawGui(ctx, lx, mid - LOGO_SIZE / 2f, LOGO_SIZE);
 		// Product name in the interface face, the version beside it as plain secondary text.
 		SdfFont brand = Fonts.semibold();
 		float tx = lx + LOGO_SIZE + 7f;

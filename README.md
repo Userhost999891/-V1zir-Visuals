@@ -58,7 +58,8 @@ i czerwony, a w ostatniej sekundzie pulsuje na czerwono; z bliska większy, z da
 **Cosmetics** (to, co nosi twoja postać; widzisz to tylko ty, a w ustawieniach można to pokazać też na innych
 graczach): kosmetyki z bkclient – 40 czapek, 20 par skrzydeł (anielskie, demoniczne i smocze machają same, szybciej
 w locie, a na elytrze szybują), na plecy Labubu, Snoopy i laska maga, 16 par uszu, 16 ogonów, 16 par łapek, 12 par
-pończoch i 16 zwierzęcych głów – oraz nasze własne czapki, skrzydła i peleryny z fizyką materiału. Każda rzecz rusza
+pończoch i 16 zwierzęcych głów; 30 peleryn z bkclient i nasza z logo AV, na tym samym falującym materiale co nasze
+peleryny – oraz nasze własne czapki, skrzydła i peleryny z fizyką materiału. Każda rzecz rusza
 się razem z ciałem i ma swoją animację; czapki, głowy i uszy chowają się pod hełmem, a plecak ustępuje elytrze.
 Zakładka: twoja postać w tym, co ma na sobie (obracana myszą), półki Hats, Wings, Capes, Back, Ears, Tails, Paws,
 Stockings i Heads oraz karta każdej rzeczy z żywym podglądem tego, jak leży na postaci. Modele z zakładek Cosmetics,

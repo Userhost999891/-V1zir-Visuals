@@ -55,13 +55,15 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 		Cosmetic hat = module.item(Cosmetic.Slot.HAT);
 		Cosmetic wings = module.item(Cosmetic.Slot.WINGS);
 		Cosmetic cape = module.item(Cosmetic.Slot.CAPE);
+		TextureCape picture = module.textureCape();
 		if (hat != null && module.hideUnderHelmet.on() && !state.equippedHeadStack.isEmpty()) hat = null;
 		// An elytra takes the back.
 		if (state.equippedChestStack.isOf(Items.ELYTRA)) {
 			wings = null;
 			cape = null;
+			picture = null;
 		}
-		if (hat == null && wings == null && cape == null) return;
+		if (hat == null && wings == null && cape == null && picture == null) return;
 		CosmeticMotion motion = CosmeticMotion.of(state.id, state.x, state.y, state.z, state.bodyYaw, state.isInSneakingPose, state.isGliding,
 			state.isSwimming);
 		PlayerEntityModel model = getContextModel();
@@ -75,25 +77,26 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 			CosmeticRenderer.submit(matrices, queue, hat, light, motion, null);
 			matrices.pop();
 		}
-		if (wings != null || cape != null) {
+		if (wings != null || cape != null || picture != null) {
 			// Over a chestplate the back is a pixel further out.
 			float armor = state.equippedChestStack.isEmpty() ? 0f : 1f;
 			matrices.push();
 			root.applyTransform(matrices);
 			model.body.applyTransform(matrices);
-			if (cape != null) {
+			if (cape != null || picture != null) {
 				CapeCloth cloth = cloth(state.id);
 				floors(cloth, model, armor, !state.equippedLegsStack.isEmpty(), wings != null);
 				toWorld(TO_WORLD, state, model, armor);
 				cloth.update(System.nanoTime(), TO_WORLD, state.x, state.y, state.z);
 				matrices.push();
 				if (armor > 0f) matrices.translate(0f, 0f, armor / 16f);
-				CosmeticRenderer.submit(matrices, queue, cape, light, motion, cloth);
+				if (cape != null) CosmeticRenderer.submit(matrices, queue, cape, light, motion, cloth);
+				else TextureCape.submit(matrices, queue, picture, light, cloth);
 				matrices.pop();
 			}
 			if (wings != null) {
 				// Wings sit over the armour and over a cape, which then stays under them.
-				float back = armor + (cape != null ? CosmeticModels.CAPE_THICKNESS + 0.45f : 0f);
+				float back = armor + (cape != null || picture != null ? CosmeticModels.CAPE_THICKNESS + 0.45f : 0f);
 				if (back > 0f) matrices.translate(0f, 0f, back / 16f);
 				CosmeticRenderer.submit(matrices, queue, wings, light, motion, null);
 			}
@@ -192,7 +195,7 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 	/** Whether this player wears a cosmetic cape, which then hides the vanilla one (CapeFeatureRendererMixin). */
 	public static boolean wearsCape(PlayerEntityRenderState state) {
 		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
-		if (module == null || !module.isEnabled() || module.item(Cosmetic.Slot.CAPE) == null) return false;
+		if (module == null || !module.isEnabled() || module.item(Cosmetic.Slot.CAPE) == null && module.textureCape() == null) return false;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean self = mc.player != null && state.id == mc.player.getId();
 		return (self || module.others.on()) && !state.equippedChestStack.isOf(Items.ELYTRA);
