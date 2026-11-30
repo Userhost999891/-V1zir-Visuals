@@ -5,6 +5,8 @@ import com.sun.jna.platform.win32.Kernel32Util;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.ptr.IntByReference;
+import com.sun.jna.win32.StdCallLibrary;
+import com.sun.jna.win32.W32APIOptions;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -97,6 +99,21 @@ public final class WindowLookup {
 			return false;
 		}, null);
 		return found[0] != null ? found[0] : frame;
+	}
+
+	/** A point inside one window as the same point inside another (the app's frame to the window that takes its input). */
+	public static int[] map(WinDef.HWND from, WinDef.HWND to, int x, int y) {
+		if (from == null || to == null || from.equals(to)) return new int[]{x, y};
+		WinDef.POINT point = new WinDef.POINT(x, y);
+		Extra.INSTANCE.MapWindowPoints(from, to, point, 1);
+		return new int[]{point.x, point.y};
+	}
+
+	/** user32 calls JNA's User32 does not have (loaded on first use, which is on Windows only). */
+	private interface Extra extends StdCallLibrary {
+		Extra INSTANCE = Native.load("user32", Extra.class, W32APIOptions.DEFAULT_OPTIONS);
+
+		int MapWindowPoints(WinDef.HWND from, WinDef.HWND to, WinDef.POINT points, int count);
 	}
 
 	/** The title of a window. */

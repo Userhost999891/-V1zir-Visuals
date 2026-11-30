@@ -318,10 +318,12 @@ public final class WindowScreenModule extends Module implements WorldEffect {
 		return new int[]{Math.min(pw - 1, (int) (across * pw)), Math.min(ph - 1, (int) (down * ph))};
 	}
 
+	/** A mouse message at a pixel of the picture (the window's inside), to the window that takes the app's input. */
 	private void post(int message, int buttons, int x, int y) {
 		WinDef.HWND destination = input;
 		if (destination == null) return;
-		long packed = (long) (y & 0xFFFF) << 16 | (x & 0xFFFF);
+		int[] at = WindowLookup.map(target, destination, x, y);
+		long packed = (long) (at[1] & 0xFFFF) << 16 | (at[0] & 0xFFFF);
 		User32.INSTANCE.PostMessage(destination, message, new WinDef.WPARAM(buttons), new WinDef.LPARAM(packed));
 	}
 

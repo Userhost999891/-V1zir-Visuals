@@ -16,12 +16,15 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * One app window's picture, again and again (Window Screen's capture thread): drawn by the app into a bitmap
- * (PrintWindow, with its full content first, which hardware drawn apps need), or copied off its window when it cannot,
+ * One app window's picture, again and again (Window Screen's capture thread): the window's inside drawn by the app
+ * into a bitmap (PrintWindow, with its full content first, which hardware drawn apps need; the title bar and frame
+ * of a framed window left out, so the picture and the clicks share one origin), or copied off its window when it cannot,
  * then turned from Windows' BGRA into RGBA for the game. The newest frame waits in one slot for the render thread
  * (take); the buffers go round, so nothing is allocated per frame.
  */
 public final class WindowCapture implements AutoCloseable {
+	/** Only the window's inside, which is what the bitmap is the size of and what clicks are measured in. */
+	private static final int PW_CLIENTONLY = 1;
 	private static final int PW_RENDERFULLCONTENT = 2;
 	private static final int SRCCOPY = 0xCC0020;
 
@@ -107,8 +110,8 @@ public final class WindowCapture implements AutoCloseable {
 
 	private boolean attempt(WinDef.HWND target, int candidate) {
 		boolean drew = switch (candidate) {
-			case 0 -> User32.INSTANCE.PrintWindow(target, memoryDc, PW_RENDERFULLCONTENT);
-			case 1 -> User32.INSTANCE.PrintWindow(target, memoryDc, 0);
+			case 0 -> User32.INSTANCE.PrintWindow(target, memoryDc, PW_CLIENTONLY | PW_RENDERFULLCONTENT);
+			case 1 -> User32.INSTANCE.PrintWindow(target, memoryDc, PW_CLIENTONLY);
 			default -> blit(target);
 		};
 		return drew && !blank();

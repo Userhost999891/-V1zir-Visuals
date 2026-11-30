@@ -1,5 +1,8 @@
+import com.sun.jna.Native;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
+import com.sun.jna.win32.StdCallLibrary;
+import com.sun.jna.win32.W32APIOptions;
 import dev.v1zir.visuals.render.window.WindowCapture;
 import dev.v1zir.visuals.render.window.WindowLookup;
 
@@ -15,8 +18,8 @@ import java.util.Base64;
 
 /**
  * Window Screen's window search and capture on a real Windows desktop: Notepad opened, found by its file name, a line
- * typed into it, then drawn into a bitmap as the game does and turned into RGBA. Prints what it found ("WINDOW") and
- * the picture, with the desktop around it, as previews in the log. Only an error in the code fails it: a runner
+ * typed into it, then drawn into a bitmap as the game does and turned into RGBA, which must match the screen at the
+ * window's inside. Prints what it found ("WINDOW") and the picture, with the desktop around it, as previews in the log. Only an error in the code fails it: a runner
  * without a desktop to show windows on is reported and passes.
  */
 public final class WindowCaptureCheck {
@@ -52,6 +55,14 @@ public final class WindowCaptureCheck {
 				BufferedImage picture = picture(frame);
 				int[] shades = shades(picture);
 				System.out.println("WINDOW picture: " + shades[0] + " light, " + shades[1] + " dark, " + shades[2] + " coloured pixels of " + (frame.width() * frame.height()));
+				// The picture is the window's inside: the same as the screen there (the title bar and frame left out).
+				WinDef.POINT origin = new WinDef.POINT(0, 0);
+				Points.INSTANCE.ClientToScreen(window, origin);
+				BufferedImage onScreen = new Robot().createScreenCapture(new Rectangle(origin.x, origin.y, frame.width(), frame.height()));
+				System.out.printf("WINDOW picture against the screen at the window's inside (%d, %d): mean difference %.1f of 255%n",
+					origin.x, origin.y, difference(picture, onScreen));
+				int[] mapped = WindowLookup.map(window, input, 40, 30);
+				System.out.println("WINDOW the picture's (40, 30) in the input window: (" + mapped[0] + ", " + mapped[1] + ")");
 				// Again into the recycled buffer, as the capture thread does after the game took one (and read it through).
 				frame.pixels().position(frame.pixels().limit());
 				capture.recycle(frame);
@@ -70,10 +81,29 @@ public final class WindowCaptureCheck {
 		}
 	}
 
+	/** user32's ClientToScreen, which JNA's User32 does not have. */
+	private interface Points extends StdCallLibrary {
+		Points INSTANCE = Native.load("user32", Points.class, W32APIOptions.DEFAULT_OPTIONS);
+
+		boolean ClientToScreen(WinDef.HWND window, WinDef.POINT point);
+	}
+
+	/** The mean difference of two pictures of one size, per channel (0 the same, 255 opposite). */
+	private static double difference(BufferedImage a, BufferedImage b) {
+		long sum = 0;
+		for (int y = 0; y < a.getHeight(); y++) {
+			for (int x = 0; x < a.getWidth(); x++) {
+				int p = a.getRGB(x, y), q = b.getRGB(x, y);
+				sum += Math.abs((p >> 16 & 0xFF) - (q >> 16 & 0xFF)) + Math.abs((p >> 8 & 0xFF) - (q >> 8 & 0xFF)) + Math.abs((p & 0xFF) - (q & 0xFF));
+			}
+		}
+		return sum / (3.0 * a.getWidth() * a.getHeight());
+	}
+
 	private static String className(WinDef.HWND window) {
 		char[] name = new char[256];
 		User32.INSTANCE.GetClassName(window, name, name.length);
-		return com.sun.jna.Native.toString(name);
+		return Native.toString(name);
 	}
 
 	/** The frame's RGBA bytes as a picture. */
