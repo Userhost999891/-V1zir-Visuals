@@ -84,11 +84,27 @@ public final class Browser {
 			browser = api.createBrowser(first, false);
 			// Without MCEF's field, the page's own client, as soon as the page exists.
 			if (client == null) FocusLoop.guard(browser.getCefBrowser().getClient());
+			// Small on the HUD it needs no more than 30 frames a second; full screen gets 60 (BrowserScreen).
+			fullScreen(false);
 			width = -1;
 			height = -1;
 		} catch (Throwable t) {
 			failure = describe(t);
 			V1zir.LOGGER.warn("Browser could not start", t);
+		}
+	}
+
+	/**
+	 * How often Chromium draws the page: 30 times a second while it is the HUD's small window (each frame it draws is
+	 * copied into the game, which costs the game frames), 60 full screen.
+	 */
+	public static void fullScreen(boolean on) {
+		MCEFBrowser page = browser;
+		if (page == null) return;
+		try {
+			page.getCefBrowser().setWindowlessFrameRate(on ? 60 : 30);
+		} catch (RuntimeException e) {
+			V1zir.LOGGER.debug("Could not set the browser's frame rate", e);
 		}
 	}
 

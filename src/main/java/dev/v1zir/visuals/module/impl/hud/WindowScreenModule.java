@@ -201,7 +201,7 @@ public final class WindowScreenModule extends Module implements WorldEffect {
 		// Apps swap the window that takes the mouse (Chromium's render widget, on a new page): looked for again each second.
 		WinDef.HWND in = input;
 		long now = System.currentTimeMillis();
-		if (in == null || now - inputFoundAt > 1000L || !User32.INSTANCE.IsWindow(in) || !User32.INSTANCE.IsWindowVisible(in)) {
+		if (in == null || now - inputFoundAt > 1000L || !User32.INSTANCE.IsWindow(in)) {
 			input = WindowLookup.inputOf(window);
 			inputFoundAt = now;
 		}

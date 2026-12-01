@@ -116,6 +116,10 @@ public final class WindowLookup {
 			return true;
 		}, null);
 		if (widget[0] != null) return widget[0];
+		// No render widget that says it is visible (some report none while the app is behind the game): any render
+		// widget, as before, which takes clicks all the same.
+		WinDef.HWND any = User32.INSTANCE.FindWindowEx(frame, null, "Chrome_RenderWidgetHostHWND", null);
+		if (any != null) return any;
 		return child[0] != null ? child[0] : frame;
 	}
 

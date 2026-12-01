@@ -58,6 +58,7 @@ public final class BrowserScreen extends Screen {
 
 	@Override
 	protected void init() {
+		Browser.fullScreen(true);
 		String typed = address != null ? address.getText() : null;
 		address = new TextFieldWidget(textRenderer, 0, 0, 100, 12, Text.literal("Address"));
 		address.setMaxLength(2048);
@@ -291,6 +292,7 @@ public final class BrowserScreen extends Screen {
 	@Override
 	public void removed() {
 		Browser.focus(false);
+		Browser.fullScreen(false);
 	}
 
 	private static float lerp(float a, float b, float t) {

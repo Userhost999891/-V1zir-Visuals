@@ -135,30 +135,20 @@ final class AccountsPanel {
 		float alpha = Render2D.alpha();
 		Render2D.setAlpha(alpha * a);
 		int accent = Theme.accent();
-		int accent2 = Theme.accent2();
 		boolean glass = BackdropBlur.available();
-		Render2D.shadow(ctx, x, y + 3f, WIDTH, h, 12f, 18f, 0x70000000);
+		Render2D.shadow(ctx, x, y + 3f, WIDTH, h, 12f, 18f, 0x66000000);
 		int base = Theme.preset().base();
-		if (glass) Render2D.glass(ctx, x, y, WIDTH, h, 12f, 0, ShapeElement.MATTE, ColorUtil.withAlpha(base, 160));
+		// The panel frosted (the menu's background does not show through sharp), its buttons and rows liquid glass.
+		if (glass) Render2D.glass(ctx, x, y, WIDTH, h, 12f, 0, ShapeElement.MATTE | ShapeElement.FROSTED, ColorUtil.withAlpha(base, 150));
 		else Render2D.matte(ctx, x, y, WIDTH, h, 12f, ColorUtil.withAlpha(base, 235), 0);
-		// The theme's colours glowing down from the top, and its rim round the panel.
-		Render2D.gradientV(ctx, x, y, WIDTH, HEADER * 2.2f, 12f, ColorUtil.withAlpha(accent, 58), ColorUtil.withAlpha(accent2, 0));
-		Render2D.outline(ctx, x, y, WIDTH, h, 12f, 0.8f, ColorUtil.withAlpha(ColorUtil.lerp(accent, 0xFFFFFF, 0.6f), 70),
-			ColorUtil.withAlpha(0xFFFFFF, 34), ColorUtil.withAlpha(0xFFFFFF, 18), ColorUtil.withAlpha(0xFFFFFF, 34));
 
 		SdfFont bold = Fonts.semibold();
 		SdfFont font = Fonts.medium();
-		// The header: the icon in a round of the theme's colours, the title, and how many accounts in a badge.
-		float iconX = x + PAD + 6f, iconY = y + HEADER / 2f + 1f;
-		Render2D.gradientH(ctx, iconX - 6.5f, iconY - 6.5f, 13f, 13f, 6.5f, accent, accent2);
-		Render2D.icon(ctx, Icons.USERS, iconX, iconY, 7f, 0xFFFFFFFF);
-		Render2D.textMiddle(ctx, bold, "Accounts", x + PAD + 16f, iconY, 7.5f, 0xF2FFFFFF);
+		float iconY = y + HEADER / 2f + 1f;
+		Render2D.icon(ctx, Icons.USERS, x + PAD + 6f, iconY, 8f, accent);
+		Render2D.textMiddle(ctx, bold, "Accounts", x + PAD + 14f, iconY, 7.5f, 0xF2FFFFFF);
 		String total = String.valueOf(count);
-		float badgeW = font.width(total, 6f) + 8f;
-		float badgeX = x + WIDTH - PAD - badgeW;
-		if (glass) Render2D.liquid(ctx, badgeX, iconY - 5f, badgeW, 10f, 5f, LockWidgets.liquidTint(accent, 0.3f, 0f));
-		else Render2D.round(ctx, badgeX, iconY - 5f, badgeW, 10f, 5f, ColorUtil.withAlpha(accent, 150));
-		Render2D.textMiddle(ctx, font, total, badgeX + 4f, iconY, 6f, 0xF2FFFFFF);
+		Render2D.textMiddle(ctx, font, total, x + WIDTH - PAD - 4f - font.width(total, 6f), iconY, 6f, 0x80FFFFFF);
 
 		listY = y + HEADER;
 		Accounts.Account current = Accounts.current();
@@ -170,31 +160,28 @@ final class AccountsPanel {
 			// Each row slides in after the one above as the panel opens, and lights up smoothly under the pointer.
 			float rowIn = Anim.easeOutCubic(Anim.clamp01(a * 1.7f - row * 0.12f));
 			float lit = hover(first + row).target(over ? 1f : 0f).get();
-			float slide = (1f - rowIn) * 12f;
-			float rx = x + 4f + slide, rw = WIDTH - 8f;
+			float rx = x + 4f + (1f - rowIn) * 12f, rw = WIDTH - 8f;
 			Render2D.setAlpha(alpha * a * rowIn);
 			if (using) {
-				// The account in use: a pill of liquid glass in the theme's colours.
-				if (glass) Render2D.liquid(ctx, rx, ry, rw, ROW - 2f, 8f, LockWidgets.liquidTint(accent, 0.35f + 0.4f * lit, 0f));
-				Render2D.gradientH(ctx, rx, ry, rw, ROW - 2f, 8f, ColorUtil.withAlpha(accent, glass ? 70 : 120), ColorUtil.withAlpha(accent2, glass ? 40 : 90));
+				// The account in use: a pill of liquid glass with the theme's colour in it.
+				if (glass) Render2D.liquid(ctx, rx, ry, rw, ROW - 2f, (ROW - 2f) / 2f, LockWidgets.liquidTint(accent, 0.25f + 0.35f * lit, 0f));
+				else Render2D.round(ctx, rx, ry, rw, ROW - 2f, (ROW - 2f) / 2f, ColorUtil.withAlpha(accent, over ? 70 : 50));
 			} else if (lit > 0.01f) {
 				int tint = LockWidgets.liquidTint(base, lit, 0f);
-				if (glass) Render2D.liquid(ctx, rx, ry, rw, ROW - 2f, 8f, ColorUtil.withAlpha(tint, Math.round((tint >>> 24) * lit)));
-				else Render2D.round(ctx, rx, ry, rw, ROW - 2f, 8f, ColorUtil.withAlpha(0xFFFFFF, Math.round(22 * lit)));
+				if (glass) Render2D.liquid(ctx, rx, ry, rw, ROW - 2f, (ROW - 2f) / 2f, ColorUtil.withAlpha(tint, Math.round((tint >>> 24) * lit)));
+				else Render2D.round(ctx, rx, ry, rw, ROW - 2f, (ROW - 2f) / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(16 * lit)));
 			}
 			float head = ROW - 8f;
-			float hx = rx + 4f + lit * 1f;
+			float hx = rx + 5f;
 			float hy = ry + 3f;
-			if (using) Render2D.ring(ctx, hx + head / 2f, hy + head / 2f, head / 2f + 1.6f, 1.2f, ColorUtil.withAlpha(0xFFFFFF, 200));
 			SkinTextures skin = skin(client, account);
 			if (skin != null) Heads.skin(ctx, skin, hx, hy, head, 3f, 0xFFFFFFFF);
 			else Render2D.icon(ctx, Icons.USER, hx + head / 2f, hy + head / 2f, head * 0.7f, 0xCCFFFFFF);
-			if (using) Render2D.circle(ctx, hx + head - 0.5f, hy + head - 0.5f, 2.4f, 0xFF3DDC84);
 			float tx = hx + head + 6f;
 			float maxText = WIDTH - (tx - x) - 24f;
 			Render2D.textMiddle(ctx, bold, bold.trim(account.name(), 7f, maxText), tx, ry + ROW / 2f - 4.5f, 7f, 0xF2FFFFFF);
 			Render2D.textMiddle(ctx, font, account.launcher() ? "Launcher account" : "Offline · cracked servers", tx, ry + ROW / 2f + 3.5f,
-				5.5f, using ? 0xB3FFFFFF : 0x8CFFFFFF);
+				5.5f, 0x8CFFFFFF);
 			float ix = x + WIDTH - 15f;
 			float iy = ry + (ROW - 2f) / 2f;
 			if (over && !account.launcher()) {
@@ -212,10 +199,10 @@ final class AccountsPanel {
 			float trackH = visible * ROW - 4f;
 			float barH = Math.max(10f, trackH * visible / count);
 			float barY = listY + 1f + (trackH - barH) * first / (float) (count - visible);
-			Render2D.gradientV(ctx, x + WIDTH - 4f, barY, 2f, barH, 1f, ColorUtil.withAlpha(accent, 200), ColorUtil.withAlpha(accent2, 200));
+			Render2D.round(ctx, x + WIDTH - 4f, barY, 2f, barH, 1f, ColorUtil.withAlpha(0xFFFFFF, 60));
 		}
 
-		// The field for a new nickname, in liquid glass, with its add button; a rejected name shakes it red.
+		// The field for a new nickname, a pill of liquid glass, with its add button; a rejected name shakes it red.
 		fieldY = listY + visible * ROW + PAD;
 		boolean error = System.nanoTime() < errorUntil;
 		float jolt = shake.target(0f).get();
@@ -223,10 +210,9 @@ final class AccountsPanel {
 		float fw = WIDTH - PAD * 2f;
 		boolean overField = Ui.inside(mouseX, mouseY, fx, fieldY, fw, FIELD);
 		float fieldLit = field.target(typing ? 1f : overField ? 0.5f : 0f).get();
-		if (glass) Render2D.liquid(ctx, fx, fieldY, fw, FIELD, FIELD / 2f, LockWidgets.liquidTint(typing ? accent : base, 0.15f + 0.45f * fieldLit, 0f));
+		if (glass) Render2D.liquid(ctx, fx, fieldY, fw, FIELD, FIELD / 2f, LockWidgets.liquidTint(base, 0.1f + 0.4f * fieldLit, 0f));
 		else Render2D.round(ctx, fx, fieldY, fw, FIELD, FIELD / 2f, ColorUtil.withAlpha(0x000000, Math.round(55 + 35 * fieldLit)));
-		Render2D.outline(ctx, fx, fieldY, fw, FIELD, FIELD / 2f, 0.8f,
-			error ? DANGER : ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFF, accent, fieldLit), Math.round(34 + 166 * fieldLit)));
+		if (error) Render2D.outline(ctx, fx, fieldY, fw, FIELD, FIELD / 2f, 0.8f, DANGER);
 		float cy = fieldY + FIELD / 2f;
 		if (!typing && draft.isEmpty()) {
 			Render2D.icon(ctx, Icons.PLUS, fx + 10f, cy, 6.5f, ColorUtil.lerp(0x99FFFFFF, 0xFFFFFFFF, fieldLit));
@@ -239,8 +225,8 @@ final class AccountsPanel {
 			float bx = fx + fw - FIELD / 2f;
 			boolean overButton = ok && Ui.inside(mouseX, mouseY, bx - FIELD / 2f, fieldY, FIELD, FIELD);
 			float br = FIELD / 2f - 3f;
-			if (ok) Render2D.gradientH(ctx, bx - br, cy - br, br * 2f, br * 2f, br, ColorUtil.lerp(accent, 0xFFFFFFFF, overButton ? 0.18f : 0f), accent2);
-			else Render2D.circle(ctx, bx, cy, br, ColorUtil.withAlpha(0xFFFFFF, 26));
+			if (glass) Render2D.liquid(ctx, bx - br, cy - br, br * 2f, br * 2f, br, LockWidgets.liquidTint(ok ? accent : base, overButton ? 0.6f : 0.3f, 0f));
+			else Render2D.circle(ctx, bx, cy, br, ok ? ColorUtil.lerp(accent, 0xFFFFFFFF, overButton ? 0.18f : 0f) : ColorUtil.withAlpha(0xFFFFFF, 26));
 			Render2D.icon(ctx, Icons.PLUS, bx, cy, 6.5f, ok ? 0xFFFFFFFF : 0x80FFFFFF);
 		}
 		String hint = !Accounts.available() ? "Switching accounts is unavailable"
