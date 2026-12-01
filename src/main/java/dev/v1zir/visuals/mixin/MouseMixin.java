@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.mixin;
 
+import dev.v1zir.visuals.gui.hud.HudDrag;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.CameraTweaksModule;
 import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
@@ -30,6 +31,8 @@ public abstract class MouseMixin {
 	/** Window Screen: a click with the crosshair on the app's panel goes to the app, not to the game. */
 	@Inject(method = "onMouseButton", at = @At("HEAD"), cancellable = true)
 	private void v1zir$windowScreenClick(long window, MouseInput input, int action, CallbackInfo ci) {
+		// A HUD element dragged in the chat or the HUD editor is let go with the left button, wherever it is released.
+		HudDrag.mouseButton(input.button(), action);
 		if (WindowScreenModule.click(input.button(), action)) ci.cancel();
 	}
 }

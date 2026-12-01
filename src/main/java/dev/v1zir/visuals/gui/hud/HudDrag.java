@@ -8,7 +8,6 @@ import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import org.lwjgl.glfw.GLFW;
 
@@ -58,6 +57,14 @@ public final class HudDrag {
 		offsetY = my - hud.y(height);
 	}
 
+	/**
+	 * A mouse button as the game gets it (MouseMixin, whatever screen is open): the left one let go ends the dragging.
+	 * Taken from the game's input rather than asked of the window, so a release over another screen is not missed.
+	 */
+	public static void mouseButton(int button, int action) {
+		if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && action == GLFW.GLFW_RELEASE) release();
+	}
+
 	/** The button let go: the element stays where it is. */
 	public static void release() {
 		dragging = null;
@@ -86,12 +93,6 @@ public final class HudDrag {
 	 */
 	public static void follow(double mx, double my, int width, int height) {
 		if (dragging == null) return;
-		// The release can be missed (it came over another screen): the button is looked at too.
-		long window = MinecraftClient.getInstance().getWindow().getHandle();
-		if (GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
-			release();
-			return;
-		}
 		float w = dragging.width(), h = dragging.height();
 		float x = (float) (mx - offsetX), y = (float) (my - offsetY);
 		// The lines it can snap to: the screen's edges and middle, the other elements' edges and middles.
