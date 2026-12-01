@@ -52,6 +52,8 @@ public final class LoadingScreen {
 	/** The overlay being drawn, and when it first showed: a new one starts its intro again. */
 	private static Object overlay;
 	private static long shownAt;
+	/** Seconds the loading screen has shown, counted frame by frame (see render). */
+	private static float clock;
 	private static long lastFrame;
 	/** The game's first load has played its sound (the PS5 style's swell as the load is done). */
 	private static boolean booted;
@@ -90,8 +92,17 @@ public final class LoadingScreen {
 	}
 
 	/** Seconds since the loading screen being drawn showed (tests: which moment of the intro a picture is). */
+	/**
+	 * Whether the game's first loading screen should stay a little after the load is done: until its intro has played
+	 * (the logo formed and the name in), at most eight seconds of it on screen (SplashOverlayMixin).
+	 */
+	public static boolean holding() {
+		return overlay != null && introOverlay && particles != null && clock < LogoParticles.DONE + 0.4f
+			&& System.nanoTime() - shownAt < 8_000_000_000L;
+	}
+
 	public static float shownSeconds() {
-		return overlay == null ? -1f : (System.nanoTime() - shownAt) / 1.0e9f;
+		return overlay == null ? -1f : clock;
 	}
 
 	/** Whether the loading screen replaces the Mojang one (Theme, Loading screen). */
@@ -113,6 +124,7 @@ public final class LoadingScreen {
 			overlay = owner;
 			shownAt = now;
 			shown = 0f;
+			clock = 0f;
 			lastFrame = now;
 			introOverlay = !reloading || introNext;
 			introNext = false;
@@ -121,6 +133,9 @@ public final class LoadingScreen {
 		}
 		float dt = Math.min((now - lastFrame) / 1.0e9f, 0.1f);
 		lastFrame = now;
+		// The screen's own clock: at most a tenth of a second a frame, so a game that stalls as it starts (a frame of
+		// seconds) does not run the intro off unseen; it goes on from where it was.
+		clock += dt;
 		long ms = Util.getMeasuringTimeMs();
 		float f = completeTime > -1L ? (ms - completeTime) / 1000f : -1f;
 		float g = startTime > -1L ? (ms - startTime) / 500f : -1f;
@@ -153,7 +168,7 @@ public final class LoadingScreen {
 		int w = mc.getWindow().getFramebufferWidth();
 		int h = mc.getWindow().getFramebufferHeight();
 		if (!broken && (title == null || w != madeW || h != madeH)) make(w, h);
-		float t = (now - shownAt) / 1.0e9f * (reloading && !introOverlay ? 1.6f : 1f);
+		float t = clock * (reloading && !introOverlay ? 1.6f : 1f);
 		float scale = (float) mc.getWindow().getScaleFactor();
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
@@ -292,15 +307,16 @@ public final class LoadingScreen {
 				logo = register(V1zir.id("loading/logo"), shrink(image, Math.max(16, longer)));
 				// The game's first start only: the specks the logo forms out of, more on a larger screen.
 				if (introOverlay) {
-					int count = Math.max(900, Math.min(3000, Math.round(logo.width * logo.height * 0.09f)));
+					// Fewer, a little larger on a large screen: cheap enough for the busy first seconds of the game.
+					int count = Math.max(700, Math.min(1600, Math.round(logo.width * logo.height * 0.05f)));
 					particles = LogoParticles.of(image, count, Theme.accent(), Theme.accent2());
 					for (int i = 0; i < DOTS.length; i++) {
 						int dotSize = LogoParticles.DOT_SIZES[i];
 						DOTS[i] = register(V1zir.id("loading/dot_" + dotSize), LogoParticles.dot(dotSize)).id;
 					}
-					// The glow round the logo, made at the size it shows at.
-					int haloH = Math.min(1024, Math.round(logo.height * 3.2f));
-					halo = register(V1zir.id("loading/halo"), LogoParticles.halo(Math.min(1536, Math.round(haloH * 1.5f)), haloH));
+					// The glow round the logo, made at half the size it shows at (it is soft: drawn twice as large).
+					int haloH = Math.min(512, Math.round(logo.height * 1.6f));
+					halo = register(V1zir.id("loading/halo"), LogoParticles.halo(Math.min(768, Math.round(haloH * 1.5f)), haloH));
 				}
 			}
 		} catch (IOException | RuntimeException e) {

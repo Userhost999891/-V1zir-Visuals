@@ -120,6 +120,7 @@ public static class FakePlayer {
 	$pending = $bridge.StandardOutput.ReadLineAsync()
 	$watch = [System.Diagnostics.Stopwatch]::StartNew()
 	$step = 0
+	$askedPause = $false
 	$reports = 0
 	$ended = $false
 	$last = ''
@@ -136,6 +137,13 @@ public static class FakePlayer {
 			$step = 2
 			Write-Host ('--- ' + $t + ' ms: the second song gets its cover')
 			Set-Cover $coverB
+		}
+		if ($step -eq 2 -and $t -ge 10000 -and -not $askedPause) {
+			# The game's pause: the bridge answers how it went ({"cmd":"pause","ok":1} when the player took it).
+			$askedPause = $true
+			Write-Host ('--- ' + $t + ' ms: the game asks for a pause')
+			$bridge.StandardInput.WriteLine('pause')
+			$bridge.StandardInput.Flush()
 		}
 		if ($step -eq 2 -and $t -ge 12000) {
 			$step = 3

@@ -18,6 +18,10 @@ public interface SplashOverlayAccessor {
 	@Accessor("reloadCompleteTime")
 	long v1zir$reloadCompleteTime();
 
+	/** Moves when the load counts as done (the first loading screen stays while its intro plays). */
+	@Accessor("reloadCompleteTime")
+	void v1zir$setReloadCompleteTime(long time);
+
 	/** When a reload's overlay first showed, -1 until then (and always at start). */
 	@Accessor("reloadStartTime")
 	long v1zir$reloadStartTime();

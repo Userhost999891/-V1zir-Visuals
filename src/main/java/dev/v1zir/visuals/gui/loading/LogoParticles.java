@@ -99,11 +99,13 @@ final class LogoParticles {
 		}
 		for (int i = 0; i < placed; i++) {
 			// Small bright specks most of all, some softer, larger ones among them.
+			// A little larger when there are fewer, so the logo forms as fully.
+			float grow = (float) Math.max(1.0, Math.min(1.35, Math.sqrt(2400.0 / Math.max(1, count))));
 			if (random.nextFloat() < 0.82f) {
-				out.size[i] = 0.026f + random.nextFloat() * 0.02f;
+				out.size[i] = (0.026f + random.nextFloat() * 0.02f) * grow;
 				out.strength[i] = 1f;
 			} else {
-				out.size[i] = 0.06f + random.nextFloat() * 0.05f;
+				out.size[i] = (0.06f + random.nextFloat() * 0.05f) * grow;
 				out.strength[i] = 0.45f;
 			}
 			float du = out.u[i] - 0.5f, dv = out.v[i] - 0.5f;
@@ -161,7 +163,7 @@ final class LogoParticles {
 
 	/**
 	 * The specks at time t (seconds from the start) for the logo drawn in the box (x, y, w, h) of a screen sw x sh
-	 * pixels; dots are the soft disc at DOT_SIZES, halo the glow texture made for this logo's size (haloW x haloH).
+	 * pixels; dots are the soft disc at DOT_SIZES, halo the glow texture (haloW x haloH), drawn twice that size.
 	 * alpha is how much of the screen the loading screen covers.
 	 */
 	void draw(DrawContext ctx, Identifier[] dots, Identifier halo, int haloW, int haloH, float t, float x, float y, float w, float h, int sw,
@@ -171,7 +173,7 @@ final class LogoParticles {
 		float pulse = smooth((t - (FORMED - 0.35f)) / 0.35f) * (0.55f + 0.45f * (1f - smooth((t - FORMED) / 1.2f)));
 		if (halo != null && pulse > 0.002f) {
 			float hx = x + w / 2f, hy = y + h / 2f;
-			image(ctx, halo, haloW, haloH, hx - haloW / 2f, hy - haloH / 2f, haloW, haloH, haloColor, alpha * 0.22f * pulse);
+			image(ctx, halo, haloW, haloH, hx - haloW, hy - haloH, haloW * 2f, haloH * 2f, haloColor, alpha * 0.22f * pulse);
 		}
 		// The specks give way to the sharp logo as it shows.
 		float leave = 1f - smooth((t - FORMED) / (DONE - FORMED));

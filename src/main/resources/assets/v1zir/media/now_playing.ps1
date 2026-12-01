@@ -1,7 +1,7 @@
 # Now playing bridge of V1zir Visuals for Windows 10/11, started hidden by WindowsMediaSource.
 # Prints one JSON line about every 300 ms from the system media transport controls (the Spotify
-# session if there is one, else the current session) and runs playpause / next / previous read
-# from stdin. It exits when stdin closes. Only ASCII is printed (everything else is \u escaped),
+# session if there is one, else the current session) and runs play / pause / playpause / next / previous
+# read from stdin, answering each with {"cmd":..., "ok":0 or 1}. It exits when stdin closes. Only ASCII is printed (everything else is \u escaped),
 # so the console code page does not matter.
 # A session manager kept for long goes stale: it can keep reporting a song that changed by itself
 # (Spotify's next song) until playback is paused or resumed. So it is requested afresh every second,
@@ -167,11 +167,28 @@ while ($true) {
 			} else {
 				$session = Find-Session
 				if ($null -ne $session) {
-					switch ($command.Trim()) {
-						'playpause' { $null = Await ($session.TryTogglePlayPauseAsync()) ([bool]) }
-						'next' { $null = Await ($session.TrySkipNextAsync()) ([bool]) }
-						'previous' { $null = Await ($session.TrySkipPreviousAsync()) ([bool]) }
+					# Play and pause as asked, not a toggle (Spotify's session does not always take one), the toggle
+					# only if that is refused; the game hears how it went and presses the media key if nothing worked.
+					$asked = $command.Trim()
+					$ok = $false
+					switch ($asked) {
+						'play' {
+							$ok = [bool](Await ($session.TryPlayAsync()) ([bool]))
+							if (-not $ok) { $ok = [bool](Await ($session.TryTogglePlayPauseAsync()) ([bool])) }
+						}
+						'pause' {
+							$ok = [bool](Await ($session.TryPauseAsync()) ([bool]))
+							if (-not $ok) { $ok = [bool](Await ($session.TryTogglePlayPauseAsync()) ([bool])) }
+						}
+						'playpause' { $ok = [bool](Await ($session.TryTogglePlayPauseAsync()) ([bool])) }
+						'next' { $ok = [bool](Await ($session.TrySkipNextAsync()) ([bool])) }
+						'previous' { $ok = [bool](Await ($session.TrySkipPreviousAsync()) ([bool])) }
 					}
+					[Console]::Out.WriteLine('{"cmd":' + (Json $asked) + ',"ok":' + $(if ($ok) { '1' } else { '0' }) + '}')
+					[Console]::Out.Flush()
+				} else {
+					[Console]::Out.WriteLine('{"cmd":' + (Json $command.Trim()) + ',"ok":0}')
+					[Console]::Out.Flush()
 				}
 			}
 		} catch { }

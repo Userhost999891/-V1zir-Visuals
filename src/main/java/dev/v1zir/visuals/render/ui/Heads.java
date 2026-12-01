@@ -171,14 +171,34 @@ public final class Heads {
 			if (head == null) return;
 			collect(head, 0f, 0f, 0f);
 			float[] l = layer;
-			// The skull is the first cuboid; its front, cropped to a centred square, frames the face.
-			float side = Math.min(l[2] - l[0], l[3] - l[1]);
-			if (layers == 0 || side <= 0f) {
+			// The skull: the largest front that is about square (not a llama's neck, a chicken's beak, a wolf's ear or a
+			// snout that comes first in its model), else the largest. Its front, cropped to a centred square, frames the
+			// face, so every mob's face fills the box alike.
+			int skull = -1, largest = -1;
+			float best = 0f, largestArea = 0f;
+			for (int i = 0; i < layers; i++) {
+				int o = i * 8;
+				float fw = l[o + 2] - l[o], fh = l[o + 3] - l[o + 1];
+				if (fw <= 0f || fh <= 0f) continue;
+				float area = fw * fh;
+				if (area > largestArea) {
+					largestArea = area;
+					largest = i;
+				}
+				if (Math.min(fw, fh) / Math.max(fw, fh) >= 0.6f && area > best) {
+					best = area;
+					skull = i;
+				}
+			}
+			if (skull < 0) skull = largest;
+			if (skull < 0) {
 				layers = 0;
 				return;
 			}
-			float fx = (l[0] + l[2] - side) * 0.5f;
-			float fy = (l[1] + l[3] - side) * 0.5f;
+			int so = skull * 8;
+			float side = Math.min(l[so + 2] - l[so], l[so + 3] - l[so + 1]);
+			float fx = (l[so] + l[so + 2] - side) * 0.5f;
+			float fy = (l[so + 1] + l[so + 3] - side) * 0.5f;
 			int kept = 0;
 			for (int i = 0; i < layers; i++) {
 				int o = i * 8;

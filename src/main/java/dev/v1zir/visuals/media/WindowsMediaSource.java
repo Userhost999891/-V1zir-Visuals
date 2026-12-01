@@ -337,6 +337,15 @@ final class WindowsMediaSource extends MediaSource {
 	private boolean handle(String line) {
 		try {
 			JsonObject o = JsonParser.parseString(line).getAsJsonObject();
+			if (o.has("cmd")) {
+				// How a command went: refused by the media controls, the media key does it.
+				if (o.has("ok") && o.get("ok").getAsInt() == 0) {
+					String asked = o.get("cmd").getAsString();
+					V1zir.LOGGER.info("Media controls refused {}; pressing the media key", asked);
+					pressKey(asked.equals("next") ? Media.Command.NEXT : asked.equals("previous") ? Media.Command.PREVIOUS : Media.Command.PLAY_PAUSE);
+				}
+				return true;
+			}
 			String title = MacMediaSource.text(o, "t");
 			if (o.has("none") || title.isEmpty()) {
 				bridgeInfo = "nothing playing";
@@ -419,13 +428,24 @@ final class WindowsMediaSource extends MediaSource {
 		}
 		try {
 			input.write(switch (command) {
-				case PLAY_PAUSE -> "playpause\n";
+				// The state wanted (Media flipped it already), not a toggle, which Spotify's session does not always take.
+				case PLAY_PAUSE -> Media.now().playing() ? "play\n" : "pause\n";
 				case NEXT -> "next\n";
 				case PREVIOUS -> "previous\n";
 			});
 			input.flush();
 		} catch (IOException ignored) {
-			// The bridge is restarting.
+			// The bridge is restarting: the media key does it.
+			pressKey(command);
+		}
+	}
+
+	/** The system's media key, for when the media controls refused a command. */
+	private static void pressKey(Media.Command command) {
+		try {
+			SpotifyWindow.command(command);
+		} catch (Throwable ignored) {
+			// No JNA: nothing to press.
 		}
 	}
 

@@ -22,7 +22,7 @@ float v1zirSmoothMin(float a, float b, float k) {
 // Two shapes melted into one (corner masks of 16 and up; ShapeElement.tabMask and bubbleMask). The quad's box is
 // the whole of both.
 // 16 to 79: a panel under a tab (bkclient's joined HUD headers): the tab is centred on the top, shape.w wide and
-//   (mask - 16) / 2 tall; the panel starts 16/18 of the tab's height down and they melt over 8/18 of it.
+//   (mask - 16) / 2 tall; the panel starts 16/18 of the tab's height down and they melt over 3/18 of it.
 // 80 to 126: the island's pill with a bubble at its right end (bkclient's Dynamic Dock): the pill is shape.w wide
 //   from the box's left, the bubble a circle as tall as the box at its right end; they melt over (mask - 80) / 4.
 float v1zirJoinedDistance(vec2 p, vec4 shape, int m) {
@@ -35,7 +35,8 @@ float v1zirJoinedDistance(vec2 p, vec4 shape, int m) {
 		if (tabH < 0.5) return body;
 		vec2 tabHalf = vec2(min(shape.w * 0.5, hs.x), tabH * 0.5);
 		float tab = v1zirRoundBox(p - vec2(0.0, tabHalf.y - hs.y), tabHalf, min(shape.z, min(tabHalf.x, tabHalf.y)));
-		return v1zirSmoothMin(body, tab, 8.0 * tabH / 18.0);
+		// A small fillet where the tab stands on the panel: a wide one flared out like horns.
+		return v1zirSmoothMin(body, tab, 3.0 * tabH / 18.0);
 	}
 	float r = hs.y;
 	vec2 pillHalf = vec2(clamp(shape.w * 0.5, r, hs.x), hs.y);

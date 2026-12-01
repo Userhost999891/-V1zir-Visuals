@@ -55,6 +55,7 @@ import dev.v1zir.visuals.module.impl.effects.JumpCirclesModule;
 import dev.v1zir.visuals.module.impl.effects.KillEffectsModule;
 import dev.v1zir.visuals.module.impl.effects.PopChamsModule;
 import dev.v1zir.visuals.module.impl.effects.TargetEspModule;
+import dev.v1zir.visuals.module.impl.effects.HitParticlesModule;
 import dev.v1zir.visuals.module.impl.hud.ArmorModule;
 import dev.v1zir.visuals.module.impl.hud.ArrayListModule;
 import dev.v1zir.visuals.module.impl.hud.ClockModule;
@@ -1623,8 +1624,27 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hud.armor.reset();
 			hud.setEnabled(wasOn, false);
 		});
+		hitParticles(context);
 		singleplayer.getServer().runCommand("kill @e[tag=v1zir_target]");
 		context.waitTicks(25);
+	}
+
+	/** Hit Particles on the pig: a plain hit, then a critical one (more, larger, brighter, with sparkles), as they spread. */
+	private static void hitParticles(ClientGameTestContext context) {
+		boolean wasOn = context.computeOnClient(client -> ModuleManager.get(HitParticlesModule.class).isEnabled());
+		for (boolean critical : new boolean[]{false, true}) {
+			context.runOnClient(client -> {
+				HitParticlesModule particles = ModuleManager.get(HitParticlesModule.class);
+				particles.setEnabled(true, false);
+				if (client.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult hit) particles.spawn(hit.getEntity(), critical);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot(critical ? "hit-particles-crit" : "hit-particles");
+			context.waitTicks(8);
+			context.takeScreenshot(critical ? "hit-particles-crit-later" : "hit-particles-later");
+			context.waitTicks(30);
+		}
+		context.runOnClient(client -> ModuleManager.get(HitParticlesModule.class).setEnabled(wasOn, false));
 	}
 
 	/**

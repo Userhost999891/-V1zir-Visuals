@@ -112,7 +112,8 @@ zamknięcie menu wczytuje wybrane tekstury, Reset wraca do zwykłych).
 **Chams** (gracze i opcjonalnie moby jako Glass – szkło z jasną krawędzią, Glow – świecąca
 sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z paskiem zdrowia),
 Target ESP (tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring,
-Cubes i Gravity), Hit Particles, **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
+Cubes i Gravity), **Hit Particles** (płynne, miękko świecące cząsteczki z miejsca uderzenia, z błyskiem; przy krycie
+dwa razy więcej, większe i jaśniejsze, z białym błyskiem i iskierkami; styl Sparks to dawne iskry), **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
 Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (domyślnie Frag z bkclient – fala skanu przechodząca
 po terenie aż po horyzont, wybuch iskier i winieta – oraz ich Lightning, świetlna kolumna aż do nieba; dalej słup
 światła z nieba, rozgałęziony piorun,

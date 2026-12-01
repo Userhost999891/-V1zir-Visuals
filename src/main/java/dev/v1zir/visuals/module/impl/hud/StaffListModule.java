@@ -16,7 +16,7 @@ public final class StaffListModule extends HudModule {
 	private final BkStaff bk = new BkStaff(this);
 
 	public StaffListModule() {
-		super("Staff List", "Shows the server's staff from the player list", 0.008f, 0.6f);
+		super("Staff List", "Shows the server's staff from the player list", 0.2f, 0.3f);
 		setSubCategory("Info");
 	}
 

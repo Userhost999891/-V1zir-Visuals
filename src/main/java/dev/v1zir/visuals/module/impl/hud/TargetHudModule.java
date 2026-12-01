@@ -87,7 +87,10 @@ public final class TargetHudModule extends HudModule {
 	public boolean hasContent() {
 		boolean show = held() != null || editing();
 		appear.target(show ? 1f : 0f);
-		return appear.get() > 0.01f;
+		boolean visible = appear.get() > 0.01f;
+		// Gone: the contents come in again with the panel next time.
+		if (!visible) content.snap(0f);
+		return visible;
 	}
 
 
@@ -106,8 +109,9 @@ public final class TargetHudModule extends HudModule {
 		LivingEntity e = shown;
 		float a = appear.value();
 		Render2D.setAlpha(a);
-		// The contents come in with the panel (never an empty panel waiting for them), and go with it.
-		content.update(appear.target() > 0.5f);
+		// The contents come in with the panel (never an empty panel waiting for them). Going, they stay where they are
+		// and fade with it: sliding back as the panel left, the face flew off sideways.
+		if (appear.target() > 0.5f) content.update(true);
 		float max = Math.max(1f, e.getMaxHealth());
 		float hp = Math.max(0f, e.getHealth());
 		healthTween.update(Math.min(1f, hp / max));

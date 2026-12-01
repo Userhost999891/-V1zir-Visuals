@@ -3,6 +3,7 @@ package dev.v1zir.visuals.mixin;
 import dev.v1zir.visuals.gui.loading.LoadingScreen;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.SplashOverlay;
+import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,6 +24,11 @@ public abstract class SplashOverlayMixin {
 	private void v1zir$hideMojang(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
 		v1zir$replaced = LoadingScreen.enabled();
 		if (v1zir$replaced) context.enableScissor(0, 0, 0, 0);
+		// The game's first load done while the intro still plays: the screen stays until it has (a few seconds at most).
+		SplashOverlayAccessor overlay = (SplashOverlayAccessor) this;
+		if (v1zir$replaced && overlay.v1zir$reloadCompleteTime() > -1L && LoadingScreen.holding()) {
+			overlay.v1zir$setReloadCompleteTime(Util.getMeasuringTimeMs());
+		}
 	}
 
 	@Inject(method = "render", at = @At("TAIL"))

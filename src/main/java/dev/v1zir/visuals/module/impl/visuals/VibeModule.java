@@ -92,6 +92,8 @@ public final class VibeModule extends Module implements WorldEffect {
 
 	private float[] data = new float[0];
 	private final float[] basis = new float[9];
+	/** Points of a leaf being drawn, kept to draw the next without allocating. */
+	private final double[][] spot = new double[4][3];
 	private long lastFrame = System.nanoTime();
 	private int shownTheme = -1;
 	// World position the particle offsets are stored against (floats stay precise near it).
@@ -250,9 +252,10 @@ public final class VibeModule extends Module implements WorldEffect {
 			float size = data[o + 8] * scale;
 			int color = ColorUtil.lerp(m.colorA(), m.colorB(), variety);
 			switch (kind) {
-				case PETAL -> leaf(body, glow, x, y, z, size, phase, variety, t, 2.2f, 0.55f, color, ColorUtil.lerp(color, 0xFFFFFFFF, 0.55f), alpha);
+				case PETAL -> leaf(body, glow, x, y, z, size, phase, variety, t, 2.2f, 0.55f, color, ColorUtil.lerp(color, 0xFFFFFFFF, 0.55f), alpha,
+					true);
 				case LEAF -> leaf(body, glow, x, y, z, size, phase, variety, t, 1.6f, 0.62f, autumn(variety), ColorUtil.lerp(autumn(variety), 0xFFFFE9B0, 0.3f),
-					alpha);
+					alpha, false);
 				case SNOW -> {
 					glow.orb(x, y, z, size * 1.9f, ColorUtil.withAlpha(0xFFF2F6FF, Math.round(80 * alpha)));
 					glow.orb(x, y, z, size * 0.8f, ColorUtil.withAlpha(0xFFFFFFFF, Math.round(220 * alpha)));
@@ -325,28 +328,80 @@ public final class VibeModule extends Module implements WorldEffect {
 		}
 	}
 
+	// The outline of a leaf and of a cherry petal: half widths (of the blade's width) at points along it, root to tip.
+	private static final float[] ALONG = {0f, 0.12f, 0.3f, 0.5f, 0.7f, 0.86f, 1f};
+	/** A leaf: narrow at its stalk, widest about the middle, drawn out to a point. */
+	private static final float[] LEAF_WIDTH = {0.08f, 0.55f, 0.9f, 1f, 0.82f, 0.48f, 0f};
+	/** A cherry petal: from a narrow foot to a round end, notched in its middle. */
+	private static final float[] PETAL_WIDTH = {0.18f, 0.45f, 0.72f, 0.9f, 1f, 0.98f, 0.8f};
+
 	/**
-	 * A petal or a leaf: a pointed blade tumbling about an axis of its own as it falls, filled in its colour from a
-	 * lighter tip, with a faint glow so it still reads in the dark.
+	 * A petal or a leaf, tumbling about an axis of its own as it falls: a blade of six strips each side of its middle,
+	 * folded a little along it (the halves fall away from the lighter vein) and cupped along its length, lighter at its
+	 * tip; a leaf has its pointed outline and a stalk, a petal its round end with the notch. A faint glow keeps it
+	 * readable in the dark.
 	 */
 	private void leaf(WorldEffectRenderer.Mesh body, WorldEffectRenderer.Mesh glow, double x, double y, double z, float size, float phase,
-					  float variety, float t, float spin, float widthRatio, int color, int tip, float alpha) {
+					  float variety, float t, float spin, float widthRatio, int color, int tip, float alpha, boolean petal) {
 		float ax = (float) Math.sin(phase * 1.7f), ay = 0.6f + 0.4f * (float) Math.cos(phase), az = (float) Math.cos(phase * 2.3f);
 		float al = (float) Math.sqrt(ax * ax + ay * ay + az * az);
 		Draw3D.rotation(basis, ax / al, ay / al, az / al, t * spin * (0.7f + variety * 0.6f) + phase * 3f);
-		float len = size;
-		float wid = size * widthRatio;
 		float[] b = basis;
+		float length = size * 1.62f;
+		float wid = size * widthRatio;
+		float fold = petal ? 0.16f : 0.3f;
+		float[] widths = petal ? PETAL_WIDTH : LEAF_WIDTH;
 		int a = Math.round(235 * alpha);
-		int base = ColorUtil.withAlpha(color, a);
-		int light = ColorUtil.withAlpha(tip, a);
-		int dark = ColorUtil.withAlpha(ColorUtil.darken(color, 0.15f), a);
-		// Tip, side, root, side: a blade a little pointed at its tip and rounder at its root.
-		body.vertex(x + b[0] * len, y + b[1] * len, z + b[2] * len, 3f, 0f, light);
-		body.vertex(x + b[3] * wid, y + b[4] * wid, z + b[5] * wid, 3f, 0f, base);
-		body.vertex(x - b[0] * len * 0.62f, y - b[1] * len * 0.62f, z - b[2] * len * 0.62f, 3f, 0f, dark);
-		body.vertex(x - b[3] * wid, y - b[4] * wid, z - b[5] * wid, 3f, 0f, base);
+		int edge = ColorUtil.withAlpha(color, a);
+		int vein = ColorUtil.withAlpha(ColorUtil.lerp(color, tip, 0.7f), a);
+		int foot = ColorUtil.withAlpha(ColorUtil.darken(color, 0.2f), a);
+		int lit = ColorUtil.withAlpha(tip, a);
+		// The root, 0.62 of the size behind the middle as the blade turns about it.
+		double rx = x - b[0] * size * 0.62f, ry = y - b[1] * size * 0.62f, rz = z - b[2] * size * 0.62f;
+		for (int k = 0; k + 1 < ALONG.length; k++) {
+			for (int side = -1; side <= 1; side += 2) {
+				// Two points along the vein and the edge beside them, this strip of this side.
+				int k1 = k + 1;
+				double[] m0 = point(spot[0], rx, ry, rz, b, k, length, 0f, 0f, petal);
+				double[] m1 = point(spot[1], rx, ry, rz, b, k1, length, 0f, 0f, petal);
+				double[] e0 = point(spot[2], rx, ry, rz, b, k, length, side * widths[k] * wid, fold * widths[k] * wid, false);
+				double[] e1 = point(spot[3], rx, ry, rz, b, k1, length, side * widths[k1] * wid, fold * widths[k1] * wid, false);
+				int c0 = k == 0 ? foot : ALONG[k] > 0.7f ? ColorUtil.lerp(vein, lit, (ALONG[k] - 0.7f) / 0.3f) : vein;
+				int c1 = ALONG[k1] > 0.7f ? ColorUtil.lerp(vein, lit, (ALONG[k1] - 0.7f) / 0.3f) : vein;
+				int d0 = k == 0 ? foot : edge;
+				body.vertex(m0[0], m0[1], m0[2], 3f, 0f, c0);
+				body.vertex(e0[0], e0[1], e0[2], 3f, 0f, d0);
+				body.vertex(e1[0], e1[1], e1[2], 3f, 0f, ALONG[k1] > 0.86f ? ColorUtil.lerp(edge, lit, 0.5f) : edge);
+				body.vertex(m1[0], m1[1], m1[2], 3f, 0f, c1);
+			}
+		}
+		if (!petal) {
+			// The stalk: a thin dark strip on from the root.
+			float stalk = size * 0.26f, thin = wid * 0.07f;
+			int brown = ColorUtil.withAlpha(ColorUtil.lerp(ColorUtil.darken(color, 0.45f), 0xFF5A3A1E, 0.6f), a);
+			body.vertex(rx + b[3] * thin, ry + b[4] * thin, rz + b[5] * thin, 3f, 0f, brown);
+			body.vertex(rx - b[3] * thin, ry - b[4] * thin, rz - b[5] * thin, 3f, 0f, brown);
+			body.vertex(rx - b[0] * stalk - b[3] * thin * 0.6f, ry - b[1] * stalk - b[4] * thin * 0.6f, rz - b[2] * stalk - b[5] * thin * 0.6f, 3f, 0f, brown);
+			body.vertex(rx - b[0] * stalk + b[3] * thin * 0.6f, ry - b[1] * stalk + b[4] * thin * 0.6f, rz - b[2] * stalk + b[5] * thin * 0.6f, 3f, 0f, brown);
+		}
 		glow.orb(x, y, z, size * 1.6f, ColorUtil.withAlpha(color, Math.round(26 * alpha)));
+	}
+
+	/**
+	 * A point of the blade: k along it (ALONG), across it by sideways (blade widths, along the basis' second axis) and
+	 * fallen back by drop (along its normal, the third), the blade cupped along its length; a petal's vein ends short of
+	 * its tip, which is its notch.
+	 */
+	private static double[] point(double[] out, double rx, double ry, double rz, float[] b, int k, float length, float sideways, float drop,
+								  boolean notch) {
+		float along = ALONG[k];
+		if (notch && k == ALONG.length - 1) along = 0.9f;
+		float cup = -0.12f * length * (along - 0.5f) * (along - 0.5f) - drop;
+		float l = along * length;
+		out[0] = rx + b[0] * l + b[3] * sideways + b[6] * cup;
+		out[1] = ry + b[1] * l + b[4] * sideways + b[7] * cup;
+		out[2] = rz + b[2] * l + b[5] * sideways + b[8] * cup;
+		return out;
 	}
 
 	/** Autumn's leaves: red, orange, golden and brown. */
