@@ -1606,26 +1606,26 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.setScreen(() -> new ChatScreen("typing...", false));
 		context.waitTicks(20);
 		context.takeScreenshot("chat-open");
-		// Moving an element with the chat open: Keybinds pressed and dragged right and down, lifted, its edges snapping
-		// to the lines in reach (V1ZIR-DRAG, where it was and where it went); then put back.
-		float[] keybinds = context.computeOnClient(client -> {
-			KeybindsModule k = ModuleManager.get(KeybindsModule.class);
+		// Moving an element with the chat open: Potions (shown: two effects) pressed and dragged right and down, lifted,
+		// its edges snapping to the lines in reach (V1ZIR-DRAG, where it was and where it went); then put back.
+		float[] potions = context.computeOnClient(client -> {
+			PotionsModule p = ModuleManager.get(PotionsModule.class);
 			int sw = client.getWindow().getScaledWidth(), sh = client.getWindow().getScaledHeight();
-			return new float[]{k.x(sw), k.y(sh), (float) client.getWindow().getScaleFactor()};
+			return new float[]{p.x(sw), p.y(sh), (float) client.getWindow().getScaleFactor()};
 		});
-		context.getInput().setCursorPos((keybinds[0] + 12f) * keybinds[2], (keybinds[1] + 8f) * keybinds[2]);
+		context.getInput().setCursorPos((potions[0] + 20f) * potions[2], (potions[1] + 8f) * potions[2]);
 		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		context.waitTicks(2);
-		context.getInput().setCursorPos((keybinds[0] + 132f) * keybinds[2], (keybinds[1] + 38f) * keybinds[2]);
+		context.getInput().setCursorPos((potions[0] + 140f) * potions[2], (potions[1] - 30f) * potions[2]);
 		context.waitTicks(6);
 		context.takeScreenshot("hud-drag-chat");
 		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		context.waitTicks(4);
-		System.out.println("V1ZIR-DRAG Keybinds from " + keybinds[0] + ", " + keybinds[1] + " to " + context.computeOnClient(client -> {
-			KeybindsModule k = ModuleManager.get(KeybindsModule.class);
+		System.out.println("V1ZIR-DRAG Potions from " + potions[0] + ", " + potions[1] + " to " + context.computeOnClient(client -> {
+			PotionsModule p = ModuleManager.get(PotionsModule.class);
 			int sw = client.getWindow().getScaledWidth(), sh = client.getWindow().getScaledHeight();
-			String moved = k.x(sw) + ", " + k.y(sh);
-			k.moveTo(keybinds[0], keybinds[1], sw, sh);
+			String moved = p.x(sw) + ", " + p.y(sh);
+			p.moveTo(potions[0], potions[1], sw, sh);
 			return moved;
 		}));
 		context.setScreen(() -> null);
