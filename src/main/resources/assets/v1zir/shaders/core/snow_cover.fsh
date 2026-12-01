@@ -42,10 +42,13 @@ void main() {
 	vec2 column = column3.xy;
 	// Columns not known yet stay clear (far water must not turn white).
 	if (column.x < -1.0e8) discard;
-	int material = rMaterial(inside);
-	if (material == AIR || material == WATER || material == LAVA) discard;
 	// World position: x and z modulo 4096, y as it is.
 	vec3 world = CameraPos.xyz + pos;
+	int material = rMaterial(inside);
+	// The top of a column is what its column says (that map keeps up with the camera at once): the block grid near the
+	// camera can lag behind when flying fast, water in it read as ground (snow on water for a moment) or ground as air.
+	if (n.y > 0.5 && abs(world.y - column.x) < 0.6) material = int(column3.y);
+	if (material == AIR || material == WATER || material == LAVA) discard;
 	float cover = 0.0;
 	// How much of it lies in a tree's shade, under its leaves.
 	float shade = 0.0;

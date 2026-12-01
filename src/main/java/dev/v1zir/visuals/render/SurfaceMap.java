@@ -154,6 +154,7 @@ public final class SurfaceMap {
 		}
 		// The columns that came into the window as the camera moved are written at once, not when the rolling refresh
 		// reaches their rows: nothing at the window's edge is ever stale or unknown while you walk, run or fly.
+		if (!fresh && materials && (x != lastX || y != lastY || z != lastZ)) revealLayers(lastX, lastY, lastZ, x, y, z);
 		if (!fresh && (x != lastX || z != lastZ)) {
 			revealColumns(lastX, lastZ, x, z);
 			// The far map too: flying fast, the trees and ground ahead have their snow as soon as they are in reach,
@@ -535,13 +536,72 @@ public final class SurfaceMap {
 		}
 	}
 
-	private static void refreshLayers(int cx, int cy, int cz) {
-		int x0 = cx - GRID / 2;
+	/**
+	 * The material grid's blocks that came into it as the camera moved, written now: its columns along the side moved
+	 * to (every layer of them) and its layers above or below. Flying fast, the rolling refresh (two layers a tick) fell
+	 * behind, and the grid, which wraps round, still held the blocks of 64 back: water read as ground took snow for a
+	 * moment, and ground read as air or water showed grass in stripes.
+	 */
+	private static void revealLayers(int ox, int oy, int oz, int x, int y, int z) {
+		int half = GRID / 2;
+		if (x != ox) {
+			int from = x > ox ? Math.max(ox + half, x - half) : x - half;
+			int to = x > ox ? x + half : Math.min(ox - half, x + half);
+			for (int bx = from; bx < to; bx++) {
+				for (int bz = z - half; bz < z + half; bz++) gridColumn(bx, bz, y);
+			}
+		}
+		if (z != oz) {
+			int from = z > oz ? Math.max(oz + half, z - half) : z - half;
+			int to = z > oz ? z + half : Math.min(oz - half, z + half);
+			for (int bz = from; bz < to; bz++) {
+				for (int bx = x - half; bx < x + half; bx++) gridColumn(bx, bz, y);
+			}
+		}
+		if (y != oy) {
+			int layers = LAYERS / 2;
+			int from = y > oy ? Math.max(oy + layers, y - layers) : y - layers;
+			int to = y > oy ? y + layers : Math.min(oy - layers, y + layers);
+			for (int by = from; by < to; by++) refreshLayer(Math.floorMod(by, LAYERS), x, y, z);
+		}
+		dirtyTiles = (1 << LAYERS / 4) - 1;
+	}
+
+	/** Every layer of the grid's column (bx, bz) around height cy. */
+	private static void gridColumn(int bx, int bz, int cy) {
 		int y0 = cy - LAYERS / 2;
-		int z0 = cz - GRID / 2;
+		int sectionY = Integer.MIN_VALUE;
+		ChunkSection section = null;
+		for (int y = y0; y < y0 + LAYERS; y++) {
+			if (y >> 4 != sectionY) {
+				sectionY = y >> 4;
+				section = section(bx >> 4, bz >> 4, y);
+			}
+			byte material = AIR;
+			if (section != null) {
+				POS.set(bx, y, bz);
+				material = classify(section.getBlockState(bx & 15, y & 15, bz & 15));
+			}
+			int layer = y & LAYERS - 1;
+			grid.put((layer >> 2) * GRID * GRID * 4 + (layer & 3) + (bz & GRID - 1) * GRID * 4 + (bx & GRID - 1) * 4, material);
+		}
+	}
+
+	private static void refreshLayers(int cx, int cy, int cz) {
 		for (int n = 0; n < LAYERS_PER_TICK; n++) {
 			int layer = nextLayer;
 			nextLayer = (nextLayer + 1) % LAYERS;
+			refreshLayer(layer, cx, cy, cz);
+			if (freshLayers < LAYERS) freshLayers++;
+		}
+	}
+
+	/** One layer of the grid (the y in it within the window round cy), all of it. */
+	private static void refreshLayer(int layer, int cx, int cy, int cz) {
+		int x0 = cx - GRID / 2;
+		int y0 = cy - LAYERS / 2;
+		int z0 = cz - GRID / 2;
+		{
 			int y = y0 + Math.floorMod(layer - y0, LAYERS);
 			int base = (layer >> 2) * GRID * GRID * 4 + (layer & 3);
 			// Chunk by chunk, so each section is looked up once and empty ones are skipped whole.
@@ -566,7 +626,6 @@ public final class SurfaceMap {
 				}
 			}
 			dirtyTiles |= 1 << (layer >> 2);
-			if (freshLayers < LAYERS) freshLayers++;
 		}
 	}
 
