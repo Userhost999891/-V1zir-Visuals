@@ -5,6 +5,7 @@ import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
+import dev.v1zir.visuals.render.cosmetic.CustomCapes;
 import dev.v1zir.visuals.render.cosmetic.TextureCape;
 import dev.v1zir.visuals.render.model.Wearable;
 import dev.v1zir.visuals.render.model.Wearables;
@@ -16,13 +17,24 @@ import java.util.List;
 /**
  * Cosmetics: what your player wears, drawn client side (others see nothing; you can also show your choice on other
  * players): bkclient's hats, wings, backpacks, ears, tails, paws, stockings and animal heads (Wearables), capes that
- * are a picture (bkclient's and the AV cape, TextureCape), and this mod's own hats, wings and capes. One item per
+ * are a picture (bkclient's, and your own pictures and GIFs: TextureCape, CustomCapes), and this mod's own hats and wings. One item per
  * slot; a hat, wings or cape setting holds either kind. The Cosmetics tab of the click GUI is this module's page.
  */
 public final class CosmeticsModule extends Module {
 	public final ModeSetting hat = add(new ModeSetting("Hat", Cosmetic.NONE, titles(Cosmetic.Slot.HAT, Wearable.Slot.HAT)));
 	public final ModeSetting wings = add(new ModeSetting("Wings", Cosmetic.NONE, titles(Cosmetic.Slot.WINGS, Wearable.Slot.WINGS)));
-	public final ModeSetting cape = add(new ModeSetting("Cape", Cosmetic.NONE, capes()));
+	/** A picture cape: bkclient's, or one of your own (config/v1zir/capes), which stays chosen while it loads. */
+	public final ModeSetting cape = add(new ModeSetting("Cape", Cosmetic.NONE, capes()) {
+		@Override
+		public void set(String value) {
+			if (value != null && !value.isBlank() && !modes().contains(value)) {
+				List<String> more = new ArrayList<>(modes());
+				more.add(value);
+				setModes(more);
+			}
+			super.set(value);
+		}
+	});
 	public final ModeSetting back = add(new ModeSetting("Back", Cosmetic.NONE, titles(null, Wearable.Slot.BACKPACK)));
 	public final ModeSetting ears = add(new ModeSetting("Ears", Cosmetic.NONE, titles(null, Wearable.Slot.EARS)));
 	public final ModeSetting tail = add(new ModeSetting("Tail", Cosmetic.NONE, titles(null, Wearable.Slot.TAIL)));
@@ -40,18 +52,17 @@ public final class CosmeticsModule extends Module {
 	private final Wearable[] worn = new Wearable[Wearable.Slot.values().length];
 	private String capeFor;
 	private TextureCape textureCape;
+	private int capeVersion = -1;
 
 	public CosmeticsModule() {
 		super("Cosmetics", "Hats, wings, capes and more on your player", Category.COSMETICS);
 	}
 
-	/** "None", the picture capes, then this mod's own. */
+	/** "None", bkclient's capes, then your own. */
 	private static String[] capes() {
 		List<String> out = new ArrayList<>();
 		out.add(Cosmetic.NONE);
 		out.addAll(TextureCape.titles());
-		String[] own = Cosmetic.titles(Cosmetic.Slot.CAPE);
-		for (int i = 1; i < own.length; i++) out.add(own[i]);
 		return out.toArray(new String[0]);
 	}
 
@@ -91,6 +102,8 @@ public final class CosmeticsModule extends Module {
 	/** This mod's own item worn in a slot, or null (nothing, or one of bkclient's). */
 	@Nullable
 	public Cosmetic item(Cosmetic.Slot slot) {
+		// Capes are pictures only: bkclient's and your own.
+		if (slot == Cosmetic.Slot.CAPE) return null;
 		String title = setting(slot).get();
 		int i = slot.ordinal();
 		if (!title.equals(resolvedFor[i])) {
@@ -116,7 +129,15 @@ public final class CosmeticsModule extends Module {
 	@Nullable
 	public TextureCape textureCape() {
 		String title = cape.get();
-		if (!title.equals(capeFor)) {
+		int version = CustomCapes.version();
+		if (!title.equals(capeFor) || version != capeVersion) {
+			if (version != capeVersion) {
+				// Your own capes changed: they become the choices (with the one worn, even if it is gone for now).
+				capeVersion = version;
+				List<String> choices = new ArrayList<>(List.of(capes()));
+				if (!choices.contains(title)) choices.add(title);
+				cape.setModes(choices);
+			}
 			capeFor = title;
 			textureCape = TextureCape.byTitle(title);
 		}

@@ -68,8 +68,11 @@ więc ziemia pod nogami się nie rusza; działa w zwykłym rendererze gry i w So
 **Cosmetics** (to, co nosi twoja postać; widzisz to tylko ty, a w ustawieniach można to pokazać też na innych
 graczach): kosmetyki z bkclient – 40 czapek, 20 par skrzydeł (anielskie, demoniczne i smocze machają same, szybciej
 w locie, a na elytrze szybują), na plecy Labubu, Snoopy i laska maga, 16 par uszu, 16 ogonów, 16 par łapek, 12 par
-pończoch i 16 zwierzęcych głów; 30 peleryn z bkclient i nasza z logo AV, na tym samym falującym materiale co nasze
-peleryny – oraz nasze własne czapki, skrzydła i peleryny z fizyką materiału. Każda rzecz rusza
+pończoch i 16 zwierzęcych głów; 30 peleryn z bkclient na falującym materiale z fizyką – oraz nasze własne czapki
+i skrzydła. **Własne peleryny**: wrzuć zdjęcie albo GIF do `config/v1zir/capes` (nazwa pliku to nazwa peleryny),
+a pojawi się na półce Capes przy następnym otwarciu Click GUI. Obrazek 2:1 to gotowa tekstura peleryny (64×32
+albo większa), 22×17 to sama jej część z szablonu, a każde inne zdjęcie zostaje przycięte do kształtu peleryny
+(środek kadru) i dostaje podszewkę i brzegi w swoim kolorze; GIF się odtwarza (do 240 klatek). Każda rzecz rusza
 się razem z ciałem i ma swoją animację; czapki, głowy i uszy chowają się pod hełmem, a plecak ustępuje elytrze.
 Zakładka: twoja postać w tym, co ma na sobie (obracana myszą), półki Hats, Wings, Capes, Back, Ears, Tails, Paws,
 Stockings i Heads oraz karta każdej rzeczy z żywym podglądem tego, jak leży na postaci. Modele z zakładek Cosmetics,
@@ -206,9 +209,9 @@ tam, gdzie się pojawiły, pojawiają się przed graczem z wyprzedzeniem jego ru
 kamery także z góry i z dołu i są zawsze na wierzchu (przez bloki i nad ręką); style **Scatter**
 (każde słowo w innym miejscu, świecące w kolorze okładki), Shine i Extruded. W Window i Karaoke podświetlenie
 **Read**: linijka jest przyciemniona, a rozjaśnia się tylko śpiewane słowo i potem gaśnie, jakby ktoś czytał.
-W Karaoke śpiewana linijka pokazuje się też na **Dynamic Island** (jak w bkclient): przyciemniona, z jasnym
-wypełnieniem tam, gdzie już zaśpiewana, poprzednia ucieka w górę, a dłuższa przewija się w trakcie (Dynamic Island
-i Subtitles można włączać osobno).
+W Karaoke śpiewana linijka pokazuje się na **Dynamic Island** (jak w bkclient): przyciemniona, z jasnym
+wypełnieniem tam, gdzie już zaśpiewana, poprzednia ucieka w górę, a dłuższa przewija się w trakcie. Tekst nad
+hotbarem jest domyślnie wyłączony (ustawienie Text over hotbar).
 
 ### Optymalizacje (wbudowane, nie moduły)
 Ukrywanie bytów i bloków z zawartością schowanych za ścianami, odcinanie z dystansu tekstu na

@@ -43,6 +43,7 @@ import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
+import dev.v1zir.visuals.render.cosmetic.CustomCapes;
 import dev.v1zir.visuals.module.impl.visuals.WinterModule;
 import dev.v1zir.visuals.module.impl.effects.ChamsModule;
 import dev.v1zir.visuals.module.impl.effects.ChinaHatModule;
@@ -2384,6 +2385,46 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 	}
 
+	/** Capes of your own for the test: a photo of another shape than a cape's and a GIF of three frames. */
+	private static void writeTestCapes(Path dir) {
+		try {
+			Files.createDirectories(dir);
+			BufferedImage photo = new BufferedImage(300, 420, BufferedImage.TYPE_INT_RGB);
+			java.awt.Graphics2D g = photo.createGraphics();
+			g.setPaint(new GradientPaint(0, 0, new Color(0x2B1055), 0, 420, new Color(0xFF7E5F)));
+			g.fillRect(0, 0, 300, 420);
+			g.setColor(new Color(0xFFD86B));
+			g.fillOval(90, 150, 120, 120);
+			g.setColor(new Color(0x1B0B3A));
+			g.fillRect(0, 300, 300, 120);
+			g.dispose();
+			ImageIO.write(photo, "png", dir.resolve("Sunset Photo.png").toFile());
+			javax.imageio.ImageWriter writer = ImageIO.getImageWritersByFormatName("gif").next();
+			try (javax.imageio.stream.ImageOutputStream out = ImageIO.createImageOutputStream(dir.resolve("Pulse.gif").toFile())) {
+				writer.setOutput(out);
+				writer.prepareWriteSequence(null);
+				int[] colours = {0x00C2FF, 0xFF3D9A, 0x7CFF6B};
+				for (int colour : colours) {
+					BufferedImage frame = new BufferedImage(64, 32, BufferedImage.TYPE_INT_RGB);
+					java.awt.Graphics2D f = frame.createGraphics();
+					f.setColor(new Color(0x101018));
+					f.fillRect(0, 0, 64, 32);
+					f.setColor(new Color(colour));
+					f.fillRect(1, 1, 10, 16);
+					f.setColor(new Color(0xFFFFFF));
+					f.fillRect(4, 6, 4, 6);
+					f.dispose();
+					writer.writeToSequence(new javax.imageio.IIOImage(frame, null, null), null);
+				}
+				writer.endWriteSequence();
+			} finally {
+				writer.dispose();
+			}
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
 	private static void cosmetics(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		look(singleplayer, 30f, 8f);
 		boolean wasOn = context.computeOnClient(client -> {
@@ -2391,7 +2432,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			boolean on = cosmetics.isEnabled();
 			cosmetics.hat.set("Top Hat");
 			cosmetics.wings.set("Angel Wings");
-			cosmetics.cape.set("Galaxy Cape");
+			cosmetics.cape.set("Galaxy");
 			cosmetics.setEnabled(true, false);
 			client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
 			return on;
@@ -2405,7 +2446,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
 			cosmetics.hat.set("Halo");
 			cosmetics.wings.set("Demon Wings");
-			cosmetics.cape.set("Aurora Cape");
+			cosmetics.cape.set("Ice");
 		});
 		context.waitTicks(15);
 		context.takeScreenshot("cosmetics-back-2");
@@ -2473,8 +2514,14 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			context.waitTicks(15);
 			context.takeScreenshot("wearables-" + (i + 1) + "-back");
 		}
-		// The picture capes on the cloth: the AV cape, then one of bkclient's, from behind.
-		String[] capes = {"AV", "Galaxy"};
+		// The picture capes on the cloth: one of bkclient's, then two of your own from the capes folder, a photo (cut to
+		// the cape's shape) and a GIF that plays (V1ZIR-CAPES, what was loaded), from behind.
+		writeTestCapes(CustomCapes.folder());
+		context.runOnClient(client -> CustomCapes.refresh());
+		for (int i = 0; i < 100 && context.computeOnClient(client -> CustomCapes.loaded().size()) < 2; i++) context.waitTicks(2);
+		System.out.println("V1ZIR-CAPES your own: " + context.computeOnClient(client -> CustomCapes.loaded().stream()
+			.map(cape -> cape.title() + " (" + cape.texture() + ")").toList()));
+		String[] capes = {"Galaxy", "Sunset Photo", "Pulse"};
 		for (String cape : capes) {
 			context.runOnClient(client -> {
 				CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
@@ -2483,7 +2530,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 				client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
 			});
 			context.waitTicks(20);
-			context.takeScreenshot("capes-" + cape.toLowerCase(java.util.Locale.ROOT) + "-back");
+			context.takeScreenshot("capes-" + cape.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "-back");
 		}
 		context.runOnClient(client -> {
 			client.options.getFov().setValue(fov);
@@ -2677,9 +2724,9 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			return was;
 		});
 		String[][] sets = {
-			{"Headphones", "Phoenix Wings", "Royal Cape"},
-			{"Cowboy Hat", "Mecha Wings", "Ember Cape"},
-			{"Antlers", "Crystal Wings", "Sakura Cape"},
+			{"Headphones", "Phoenix Wings", "Dark Gold"},
+			{"Cowboy Hat", "Mecha Wings", "Blue Flame"},
+			{"Antlers", "Crystal Wings", "Rose"},
 		};
 		for (int i = 0; i < sets.length; i++) {
 			String[] set = sets[i];
@@ -2701,7 +2748,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
 			cosmetics.hat.set("Propeller Cap");
 			cosmetics.wings.set("None");
-			cosmetics.cape.set("Twilight Cape");
+			cosmetics.cape.set("Purple");
 			client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
 		});
 		context.waitTicks(20);
@@ -2809,7 +2856,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			cosmetics.setEnabled(true, false);
 			cosmetics.hat.set("Santa Hat");
 			cosmetics.wings.set("None");
-			cosmetics.cape.set("Royal Cape");
+			cosmetics.cape.set("Winter");
 			client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
 		});
 		context.waitTicks(20);

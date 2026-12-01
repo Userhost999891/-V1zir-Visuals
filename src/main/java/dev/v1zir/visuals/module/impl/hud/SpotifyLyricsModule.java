@@ -73,8 +73,8 @@ public final class SpotifyLyricsModule extends HudModule implements WorldEffect 
 	public final BoolSetting albumColors = add(new BoolSetting("Album colors", true));
 	/** Karaoke: the sung line on the Dynamic Island too, filling as it is sung (BkIsland), as bkclient's dock shows it. */
 	public final BoolSetting island = add(new BoolSetting("Dynamic Island", true).visibleIf(() -> preset.is("Karaoke")));
-	/** Karaoke: the subtitles above the hotbar; off, only the island shows the line. */
-	public final BoolSetting subtitles = add(new BoolSetting("Subtitles", true).visibleIf(() -> preset.is("Karaoke")));
+	/** Karaoke: the line as text above the hotbar too; off (as it starts), only the island shows it. */
+	public final BoolSetting subtitles = add(new BoolSetting("Text over hotbar", false).visibleIf(() -> preset.is("Karaoke")));
 	public final NumberSetting offset = add(new NumberSetting("Sync offset", 0, -2000, 2000, 50).suffix(" ms"));
 
 	private final Anim appear = new Anim(0f, 10f);

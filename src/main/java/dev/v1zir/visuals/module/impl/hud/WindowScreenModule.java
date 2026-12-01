@@ -74,6 +74,7 @@ public final class WindowScreenModule extends Module implements WorldEffect {
 	private volatile WinDef.HWND target;
 	private volatile WinDef.HWND input;
 	private volatile String targetApp;
+	private long inputFoundAt;
 	private volatile long drawnAt;
 	private Thread thread;
 	// Where the panel hangs: its middle, the way it faces (towards where you stood) and its right.
@@ -89,8 +90,8 @@ public final class WindowScreenModule extends Module implements WorldEffect {
 	private int listTicks;
 
 	public WindowScreenModule() {
-		super("Window Screen", "An app of your PC (Spotify, Discord...) live in the world, clickable", Category.HUD);
-		setSubCategory("Media");
+		super("Window Screen", "An app of your PC (Spotify, Discord...) live in the world, clickable", Category.VISUALS);
+		setSubCategory("World");
 		// The open apps become choices while the click GUI shows.
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (++listTicks % 60 != 0 || !(client.currentScreen instanceof ClickGuiScreen) || !WindowLookup.supported()) return;
@@ -197,8 +198,13 @@ public final class WindowScreenModule extends Module implements WorldEffect {
 			capture.close();
 			V1zir.LOGGER.info("Window Screen: showing \"{}\" of {}", WindowLookup.title(window), wanted);
 		}
+		// Apps swap the window that takes the mouse (Chromium's render widget, on a new page): looked for again each second.
 		WinDef.HWND in = input;
-		if (in == null || !User32.INSTANCE.IsWindow(in)) input = WindowLookup.inputOf(window);
+		long now = System.currentTimeMillis();
+		if (in == null || now - inputFoundAt > 1000L || !User32.INSTANCE.IsWindow(in) || !User32.INSTANCE.IsWindowVisible(in)) {
+			input = WindowLookup.inputOf(window);
+			inputFoundAt = now;
+		}
 		return window;
 	}
 
@@ -333,18 +339,22 @@ public final class WindowScreenModule extends Module implements WorldEffect {
 	 */
 	public static boolean click(int button, int action) {
 		MinecraftClient client = MinecraftClient.getInstance();
-		if (client.currentScreen != null || button > 1) return false;
+		if (button > 1) return false;
 		WindowScreenModule module = ModuleManager.get(WindowScreenModule.class);
-		if (module == null || !module.isEnabled() || module.anchor == null) return false;
+		if (module == null || !module.isEnabled()) return false;
 		boolean left = button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
 		if (action == GLFW.GLFW_RELEASE) {
+			// A press that went to the app always gets its release, wherever the crosshair or a screen is by then: an app
+			// left with its button held down takes no more clicks.
 			int[] at = left ? module.leftDown : module.rightDown;
 			if (at == null) return false;
 			if (left) module.leftDown = null;
 			else module.rightDown = null;
+			module.post(WM_MOUSEMOVE, left ? MK_LBUTTON : MK_RBUTTON, at[0], at[1]);
 			module.post(left ? WM_LBUTTONUP : WM_RBUTTONUP, 0, at[0], at[1]);
-			return true;
+			return client.currentScreen == null;
 		}
+		if (client.currentScreen != null || module.anchor == null) return false;
 		if (action != GLFW.GLFW_PRESS || module.hover == null) return false;
 		int[] at = module.hover;
 		if (left) module.leftDown = at;

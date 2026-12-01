@@ -1579,29 +1579,9 @@ vec3 vSkyBloodMoon(vec3 rd, float t, int quality) {
 	return vToDisplay(vTonemap(col * 1.3));
 }
 
-// The Christmas star, high in the south: a bright core in a soft halo, four long rays (the one pointing down the
-// longest) and four short ones between them, twinkling slowly.
-vec3 vChristmasStar(vec3 rd, float t) {
-	vec3 sd = normalize(vec3(0.3, 0.62, 0.72));
-	if (dot(rd, sd) < 0.95) return vec3(0.0);
-	vec3 sr = normalize(cross(vec3(0.0, 1.0, 0.0), sd));
-	vec3 su = cross(sd, sr);
-	vec2 q = vec2(dot(rd, sr), dot(rd, su));
-	float r = length(q);
-	float twinkle = 0.86 + 0.14 * sin(t * 1.7) * sin(t * 2.9 + 1.3);
-	float w = 0.0016;
-	float core = exp(-r * r / 4.0e-6) * 9.0 + exp(-r / 0.004) * 0.9 + exp(-r / 0.028) * 0.13;
-	float upright = exp(-abs(q.x) / w) * exp(-abs(q.y) / (q.y < 0.0 ? 0.12 : 0.065));
-	float across = exp(-abs(q.y) / w) * exp(-abs(q.x) / 0.058);
-	vec2 d = vec2(q.x + q.y, q.x - q.y) * 0.70710678;
-	float diagonal = exp(-abs(d.x) / (w * 0.8)) * exp(-abs(d.y) / 0.024) + exp(-abs(d.y) / (w * 0.8)) * exp(-abs(d.x) / 0.024);
-	return vec3(1.0, 0.92, 0.76) * (core + (upright + across) * 0.9 + diagonal * 0.45) * twinkle;
-}
-
 // Winter, the Winter module's festive sky: the realistic sky made wintry. By day the air is crisp, a little paler
 // and bluer, the horizon icy, and snow clouds drift low; around sunset the sky glows pink and violet. At night a deep
-// blue full of stars and the Milky Way, a soft aurora of green and red over the north, the moon, and high in the south
-// the Christmas star.
+// blue full of stars, the Milky Way and the moon.
 vec3 vSkyWinter(vec3 rd, float t, int quality) {
 	vec3 sunDir = normalize(SunDir.xyz);
 	vec3 moonDir = normalize(MoonDir.xyz);
@@ -1633,10 +1613,6 @@ vec3 vSkyWinter(vec3 rd, float t, int quality) {
 		// A clear winter night: more stars, a brighter Milky Way.
 		space += vStarsW(rd, t, Settings.z * 1.35, starVis * Timing.w);
 		space += vMilkyWay(rd, 0.75) * starVis;
-		// The aurora, green below and red above, over the northern half of the sky (north is -z).
-		float north = smoothstep(0.35, -0.45, rd.z / max(length(rd.xz), 1e-3));
-		if (north > 0.001) space += vAurora(rd, t, vec3(0.16, 1.0, 0.42), vec3(1.0, 0.16, 0.26), quality) * 0.75 * north * smoothstep(-0.02, 0.03, rd.y) * starVis;
-		space += vChristmasStar(rd, t) * starVis;
 	}
 
 	vec3 col = air + space;

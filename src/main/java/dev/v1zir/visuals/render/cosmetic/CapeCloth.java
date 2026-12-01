@@ -107,12 +107,13 @@ public final class CapeCloth {
 				int i = r * COLS + c;
 				if (r + 1 < ROWS) k = link(k, i, i + COLS, 1f);
 				if (c + 1 < COLS) k = link(k, i, i + 1, 1f);
-				if (r + 2 < ROWS) k = link(k, i, i + 2 * COLS, 0.9f);
+				// Every second row held fully: a little less curl down the length.
+				if (r + 2 < ROWS) k = link(k, i, i + 2 * COLS, 1f);
 				if (c + 2 < COLS) k = link(k, i, i + 2, 0.9f);
 				if (c == 0) k = link(k, i, i + COLS - 1, 1f);
 				if (r + 1 < ROWS && c + 1 < COLS) {
-					k = link(k, i, i + COLS + 1, 0.5f);
-					k = link(k, i + 1, i + COLS, 0.5f);
+					k = link(k, i, i + COLS + 1, 0.55f);
+					k = link(k, i + 1, i + COLS, 0.55f);
 				}
 			}
 		}

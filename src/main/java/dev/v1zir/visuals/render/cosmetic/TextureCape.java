@@ -14,6 +14,7 @@ import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -26,16 +27,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Capes that are a picture: bkclient's, and the AV cape of this mod's own. A cape texture in the game's layout (64 by
- * 32, or any size twice as wide as tall), worn on the same simulated cloth as this mod's own capes (CapeCloth): its
- * outside on the outer face, its inside on the inner one, half a pixel thick with its edges.
+ * Capes that are a picture: bkclient's, and your own (CustomCapes: pictures and GIFs in config/v1zir/capes). A cape
+ * texture in the game's layout (64 by 32, or any size twice as wide as tall), worn on the same simulated cloth as
+ * this mod's other capes (CapeCloth): its outside on the outer face, its inside on the inner one, half a pixel thick
+ * with its edges. A cape of a GIF has a texture per frame and shows the one due.
  * <p>
- * The pictures of the capes other than AV are bkclient's (Copyright (c) 2026 bkclient, used under its licence, see
+ * The pictures of the built-in capes are bkclient's (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md).
  */
-public record TextureCape(String id, String title, Identifier texture) {
-	public static final List<TextureCape> ALL = List.of(
-		cape("av", "AV"),
+public final class TextureCape {
+	/** The capes in the mod (bkclient's). */
+	public static final List<TextureCape> BUILT_IN = List.of(
 		cape("alpha", "Alpha"),
 		cape("azure", "Azure"),
 		cape("blue_flame", "Blue Flame"),
@@ -67,27 +69,84 @@ public record TextureCape(String id, String title, Identifier texture) {
 		cape("padej", "Padej"),
 		cape("winvi", "Winvi"));
 
+	private final String id;
+	private final String title;
+	private final Identifier[] frames;
+	/** When each frame ends, ms into the loop (one frame: none). */
+	private final int[] ends;
+	private final boolean custom;
+
+	private TextureCape(String id, String title, Identifier[] frames, int[] delays, boolean custom) {
+		this.id = id;
+		this.title = title;
+		this.frames = frames;
+		this.custom = custom;
+		ends = new int[frames.length];
+		int at = 0;
+		for (int i = 0; i < frames.length; i++) {
+			at += Math.max(10, delays.length > i ? delays[i] : 100);
+			ends[i] = at;
+		}
+	}
+
+	private static TextureCape cape(String id, String title) {
+		return new TextureCape(id, title, new Identifier[]{V1zir.id("textures/capes/" + id + ".png")}, new int[]{0}, false);
+	}
+
+	/** A cape of your own: its frames' textures and how long each shows (ms). */
+	static TextureCape custom(String id, String title, Identifier[] frames, int[] delays) {
+		return new TextureCape(id, title, frames, delays, true);
+	}
+
+	public String id() {
+		return id;
+	}
+
+	public String title() {
+		return title;
+	}
+
+	/** Whether it is one of your own (from the capes folder). */
+	public boolean custom() {
+		return custom;
+	}
+
+	/** The texture to draw now: of a GIF, the frame due. */
+	public Identifier texture() {
+		if (frames.length == 1) return frames[0];
+		long at = Util.getMeasuringTimeMs() % ends[ends.length - 1];
+		for (int i = 0; i < ends.length; i++) {
+			if (at < ends[i]) return frames[i];
+		}
+		return frames[frames.length - 1];
+	}
+
+	/** bkclient's capes, then your own. */
+	public static List<TextureCape> all() {
+		List<TextureCape> own = CustomCapes.loaded();
+		if (own.isEmpty()) return BUILT_IN;
+		List<TextureCape> out = new ArrayList<>(BUILT_IN);
+		out.addAll(own);
+		return out;
+	}
+
 	/** How far the outer and the inner face lie from the cloth, pixels. */
 	private static final float OUT = 0.25f;
 	private static final float IN = 0.25f;
 	private static final Quaternionf FLIP = new Quaternionf().rotationZ((float) Math.PI);
 	private static final Map<Identifier, Image> IMAGES = new HashMap<>();
 
-	private static TextureCape cape(String id, String title) {
-		return new TextureCape(id, title, V1zir.id("textures/capes/" + id + ".png"));
-	}
-
 	/** Their titles, for the Cape setting. */
 	public static List<String> titles() {
 		List<String> out = new ArrayList<>();
-		for (TextureCape cape : ALL) out.add(cape.title);
+		for (TextureCape cape : all()) out.add(cape.title);
 		return out;
 	}
 
 	/** The cape with this title, or null. */
 	@Nullable
 	public static TextureCape byTitle(String title) {
-		for (TextureCape cape : ALL) {
+		for (TextureCape cape : all()) {
 			if (cape.title.equals(title)) return cape;
 		}
 		return null;
@@ -104,7 +163,7 @@ public record TextureCape(String id, String title, Identifier texture) {
 		matrices.push();
 		matrices.multiply(FLIP);
 		matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
-		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(cape.texture), new Draw(frames, light));
+		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(cape.texture()), new Draw(frames, light));
 		matrices.pop();
 	}
 
@@ -114,15 +173,16 @@ public record TextureCape(String id, String title, Identifier texture) {
 	 */
 	@Nullable
 	public Image image() {
-		AbstractTexture texture = MinecraftClient.getInstance().getTextureManager().getTexture(this.texture);
+		Identifier now = texture();
+		AbstractTexture texture = MinecraftClient.getInstance().getTextureManager().getTexture(now);
 		GpuTextureView view = texture.getGlTextureView();
 		if (view == null) return null;
-		Image image = IMAGES.get(this.texture);
+		Image image = IMAGES.get(now);
 		if (image == null || image.view != view) {
 			boolean pixelArt = texture.getGlTexture().getWidth(0) <= 128;
 			image = new Image(view, TextureSetup.of(view, RenderSystem.getSamplerCache().get(pixelArt ? FilterMode.NEAREST : FilterMode.LINEAR)),
 				pixelArt ? ImageElement.PIXEL_ART : 0);
-			IMAGES.put(this.texture, image);
+			IMAGES.put(now, image);
 		}
 		return image;
 	}

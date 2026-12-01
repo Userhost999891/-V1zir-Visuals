@@ -77,7 +77,7 @@ public final class ModelWarmup {
 					loaded++;
 				}
 			}
-			for (TextureCape cape : TextureCape.ALL) TEXTURES.add(cape.texture());
+			for (TextureCape cape : TextureCape.BUILT_IN) TEXTURES.add(cape.texture());
 			for (Cosmetic cosmetic : Cosmetic.values()) {
 				cosmetic.mesh();
 				loaded++;

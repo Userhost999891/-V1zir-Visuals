@@ -86,19 +86,37 @@ public final class WindowLookup {
 		}
 	}
 
-	/** The window of an app that takes its mouse: Chromium's render widget (Spotify, Discord), else its first child that takes input. */
+	/**
+	 * The window of an app that takes its mouse: the largest visible Chromium render widget among all its windows inside
+	 * (Spotify, Discord; a hidden one is an old page's), else its largest visible child that takes input, else itself.
+	 */
 	public static WinDef.HWND inputOf(WinDef.HWND frame) {
-		WinDef.HWND widget = User32.INSTANCE.FindWindowEx(frame, null, "Chrome_RenderWidgetHostHWND", null);
-		if (widget != null) return widget;
-		WinDef.HWND[] found = {null};
-		User32.INSTANCE.EnumChildWindows(frame, (child, data) -> {
+		WinDef.HWND[] widget = {null};
+		WinDef.HWND[] child = {null};
+		long[] widgetArea = {0L};
+		long[] childArea = {0L};
+		User32.INSTANCE.EnumChildWindows(frame, (hwnd, data) -> {
+			if (!User32.INSTANCE.IsWindowVisible(hwnd)) return true;
 			char[] name = new char[256];
-			User32.INSTANCE.GetClassName(child, name, name.length);
-			if (NO_INPUT.contains(Native.toString(name))) return true;
-			found[0] = child;
-			return false;
+			User32.INSTANCE.GetClassName(hwnd, name, name.length);
+			String type = Native.toString(name);
+			if (NO_INPUT.contains(type)) return true;
+			WinDef.RECT rect = new WinDef.RECT();
+			if (!User32.INSTANCE.GetWindowRect(hwnd, rect)) return true;
+			long area = (long) (rect.right - rect.left) * (rect.bottom - rect.top);
+			if (type.equals("Chrome_RenderWidgetHostHWND")) {
+				if (area > widgetArea[0]) {
+					widgetArea[0] = area;
+					widget[0] = hwnd;
+				}
+			} else if (area > childArea[0]) {
+				childArea[0] = area;
+				child[0] = hwnd;
+			}
+			return true;
 		}, null);
-		return found[0] != null ? found[0] : frame;
+		if (widget[0] != null) return widget[0];
+		return child[0] != null ? child[0] : frame;
 	}
 
 	/** A point inside one window as the same point inside another (the app's frame to the window that takes its input). */

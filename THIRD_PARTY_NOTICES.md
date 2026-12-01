@@ -86,7 +86,7 @@ written without spaces), the catalog cut to the cosmetics this mod draws (its me
 are elsewhere or not included, and its five backpacks with real brands' logos are left out); the content is as
 published.
 
-The **capes** in `assets/v1zir/textures/capes` (all but `av.png`, which is this mod's own) are pictures from
+The **capes** in `assets/v1zir/textures/capes` are pictures from
 bkclient's cape folders (`custom` and `team`), Copyright (c) 2026 bkclient, used under its licence. Changed: renamed;
 the capes of Mojang and Microsoft, those with real brands' or other clients' logos and bkclient's own animated cape
 are left out. They are worn on this mod's own cloth simulation (bkclient's cape renderer is not used). The characters depict internet meme characters; their names

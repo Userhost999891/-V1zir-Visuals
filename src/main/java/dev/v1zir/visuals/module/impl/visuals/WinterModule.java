@@ -32,7 +32,7 @@ import net.minecraft.world.biome.Biome;
  * graphics card (SnowRenderer): one draw, nothing per flake on the CPU. Snow lies on everything under the open sky:
  * close by as real geometry a few sixteenths deep, rounded and hanging a little over open edges (SnowLayer), further
  * off as a cover over the tops of blocks (render/Reflections, snow_cover.fsh). The sky turns festive: crisp and cold
- * by day, at night full of stars with a green and red aurora and the Christmas star (sky preset Winter). Out under
+ * by day, at night full of stars and the Milky Way (sky preset Winter). Out under
  * the sky every step crunches in snow. On screen, frost creeps in from the edges (it thaws by a fire, a campfire, lava
  * or any warmth, a little indoors, and creeps back in the cold), the world takes a cold cast, a string of Christmas
  * lights twinkles along the top, and snow falls in the menus and lies on their panels.

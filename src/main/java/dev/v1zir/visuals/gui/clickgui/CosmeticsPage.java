@@ -7,6 +7,7 @@ import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
 import dev.v1zir.visuals.render.cosmetic.CosmeticMotion;
 import dev.v1zir.visuals.render.cosmetic.CosmeticPreview;
+import dev.v1zir.visuals.render.cosmetic.CustomCapes;
 import dev.v1zir.visuals.render.cosmetic.TextureCape;
 import dev.v1zir.visuals.render.model.Wearable;
 import dev.v1zir.visuals.render.model.Wearables;
@@ -138,6 +139,8 @@ final class CosmeticsPage {
 	private long lastFrame;
 
 	CosmeticsPage(Consumer<Module> openSettings) {
+		// Your own capes: the folder looked at again each time the click GUI opens.
+		CustomCapes.refresh();
 		this.openSettings = openSettings;
 		for (int i = 0; i < SLOTS.length; i++) {
 			chipHover[i] = new Anim(0f, 22f);
@@ -544,6 +547,7 @@ final class CosmeticsPage {
 		private final Cosmetic.Slot ours;
 		private final Wearable.Slot theirs;
 		private List<Object> items;
+		private int itemsVersion = -1;
 
 		Shelf(String title, Cosmetic.Slot ours, Wearable.Slot theirs) {
 			this.title = title;
@@ -551,14 +555,14 @@ final class CosmeticsPage {
 			this.theirs = theirs;
 		}
 
-		/** Its cards: bkclient's first, then this mod's own. */
+		/** Its cards: bkclient's first, then this mod's own; the capes are bkclient's and your own pictures. */
 		List<Object> items() {
-			if (items == null) {
+			if (items == null || ours == Cosmetic.Slot.CAPE && itemsVersion != CustomCapes.version()) {
+				itemsVersion = CustomCapes.version();
 				List<Object> out = new ArrayList<>();
 				if (theirs != null) out.addAll(Wearables.of(theirs));
-				// The picture capes (the AV cape and bkclient's) before this mod's own cloth capes.
-				if (ours == Cosmetic.Slot.CAPE) out.addAll(TextureCape.ALL);
-				if (ours != null) out.addAll(Cosmetic.of(ours));
+				if (ours == Cosmetic.Slot.CAPE) out.addAll(TextureCape.all());
+				else if (ours != null) out.addAll(Cosmetic.of(ours));
 				items = List.copyOf(out);
 			}
 			return items;
