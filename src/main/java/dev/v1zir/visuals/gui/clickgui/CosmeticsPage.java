@@ -84,8 +84,9 @@ final class CosmeticsPage {
 	private final Scroller scroller = new Scroller();
 	private final Anim[] chipHover = new Anim[SLOTS.length];
 	private final Anim[] chipActive = new Anim[SLOTS.length];
-	private final Anim[] cardHover = new Anim[ALL.size()];
-	private final Anim[] cardOn = new Anim[ALL.size()];
+	// Per card, by its item: your own capes come in after the page was made (CustomCapes), so made when first drawn.
+	private final Map<Object, Anim> cardHover = new IdentityHashMap<>();
+	private final Map<Object, Anim> cardOn = new IdentityHashMap<>();
 	private final Anim power = new Anim(0f, 18f);
 	private final Anim powerHover = new Anim(0f, 22f);
 	private final Anim gearHover = new Anim(0f, 22f);
@@ -147,10 +148,7 @@ final class CosmeticsPage {
 			chipActive[i] = new Anim(i == slot.ordinal() ? 1f : 0f, 16f);
 			chipWidth[i] = new Label();
 		}
-		for (int i = 0; i < cardHover.length; i++) {
-			cardHover[i] = new Anim(0f, 20f);
-			cardOn[i] = new Anim(0f, 14f);
-		}
+
 		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
 		if (module != null) power.snap(module.isEnabled() ? 1f : 0f);
 	}
@@ -364,15 +362,14 @@ final class CosmeticsPage {
 		float alpha = Render2D.alpha();
 		for (int i = 0; i < items.size(); i++) {
 			Object item = items.get(i);
-			int id = INDEX.get(item);
 			float cx = gridX + (i % cols) * (cardW + CARD_GAP);
 			float cy = gridY + (i / cols) * (CARD_H + CARD_GAP) - scroll;
 			boolean hovered = Ui.inside(cmx, cmy, cx, cy, cardW, CARD_H);
-			float hv = cardHover[id].target(hovered ? 1f : 0f).get();
+			float hv = cardHover.computeIfAbsent(item, k -> new Anim(0f, 20f)).target(hovered ? 1f : 0f).get();
 			boolean worn = item instanceof Wearable w ? module.wears(w)
 				: item instanceof TextureCape c ? module.textureCape() == c
 				: module.item(((Cosmetic) item).slot) == item;
-			float on = cardOn[id].target(worn ? 1f : 0f).get();
+			float on = cardOn.computeIfAbsent(item, k -> new Anim(0f, 14f)).target(worn ? 1f : 0f).get();
 			if (cy + CARD_H < gridY || cy > gridY + gridH) continue;
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + CARD_H, gridY, gridY + gridH));
 			float top = cy - hv * 1.5f;
