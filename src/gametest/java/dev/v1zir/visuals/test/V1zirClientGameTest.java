@@ -978,11 +978,19 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 				Thread.currentThread().interrupt();
 			}
 		}
+		// The wallpapers before, put back after.
+		String[] before = context.computeOnClient(client -> {
+			Wallpapers.Screen[] screens = Wallpapers.Screen.values();
+			String[] ids = new String[screens.length];
+			for (int i = 0; i < screens.length; i++) ids[i] = Wallpapers.selected(screens[i]).id;
+			return ids;
+		});
 		String found = context.computeOnClient(client -> {
 			Wallpapers.refresh();
 			for (Wallpaper wallpaper : Wallpapers.all()) {
 				if (wallpaper.video()) {
-					Wallpapers.apply(Wallpapers.Screen.LOCK, wallpaper, new WallpaperStyle());
+					// On both screens: the menu the test opens may show either.
+					for (Wallpapers.Screen screen : Wallpapers.Screen.values()) Wallpapers.apply(screen, wallpaper, new WallpaperStyle());
 					return wallpaper.id;
 				}
 			}
@@ -996,8 +1004,11 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		context.takeScreenshot("wallpaper-video-2");
 		context.runOnClient(client -> {
-			for (Wallpaper wallpaper : Wallpapers.all()) {
-				if (wallpaper.id.equals("live:ember")) Wallpapers.apply(Wallpapers.Screen.LOCK, wallpaper, new WallpaperStyle());
+			Wallpapers.Screen[] screens = Wallpapers.Screen.values();
+			for (int i = 0; i < screens.length; i++) {
+				for (Wallpaper wallpaper : Wallpapers.all()) {
+					if (wallpaper.id.equals(before[i])) Wallpapers.apply(screens[i], wallpaper, new WallpaperStyle());
+				}
 			}
 		});
 		context.waitTicks(5);
