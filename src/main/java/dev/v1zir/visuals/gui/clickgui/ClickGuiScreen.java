@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.controller.Targets;
 import dev.v1zir.visuals.gui.UiSounds;
+import dev.v1zir.visuals.gui.hud.HudDrag;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
@@ -442,6 +443,7 @@ public final class ClickGuiScreen extends Screen {
 				if (!hud.isEnabled()) Render2D.textMiddle(ctx, font, "off", x + 2 + nw + 3f, ly + 5.5f, 6.5f, 0x99FFFFFF);
 			}
 		}
+		HudDrag.renderEditor(ctx, mouseX, mouseY, width, height);
 		renderToolbar(ctx, mouseX, mouseY);
 	}
 
@@ -594,6 +596,7 @@ public final class ClickGuiScreen extends Screen {
 					draggingHud = hud;
 					hudDragX = mx - x;
 					hudDragY = my - y;
+					HudDrag.begin(hud, mx, my, width, height);
 				}
 				return true;
 			}
@@ -604,7 +607,8 @@ public final class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
 		if (draggingHud != null) {
-			draggingHud.moveTo((float) (click.x() - hudDragX), (float) (click.y() - hudDragY), width, height);
+			// It follows the pointer, snapping to the screen's lines and the other elements (HudDrag).
+			HudDrag.follow(click.x(), click.y(), width, height);
 			return true;
 		}
 		double mx = toSpaceX(click.x());
@@ -620,6 +624,7 @@ public final class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseReleased(Click click) {
 		draggingHud = null;
+		HudDrag.release();
 		double mx = toSpaceX(click.x());
 		double my = toSpaceY(click.y());
 		topBar.pressHud(false);

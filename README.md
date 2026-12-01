@@ -46,7 +46,8 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   Enter (włącz/wyłącz), Shift+Enter (ustawienia), Tab (zakładki).
 - **Profile konfiguracji** w stopce paska bocznego: przełączanie, nowy profil (kopia obecnych
   ustawień), zmiana nazwy i usuwanie; zapisywane w `config/v1zir/configs`.
-- **Settings**: motywy (domyślny V1zir – pomarańczowy gradient), styl paneli GUI i HUD – **Glass**
+- **Settings**: motywy (domyślny Aesthetic – bursztyn w koral; także Midnight, Sakura, Ocean, Aurora, Sunset i inne –
+  każdy to dwa bliskie sobie kolory na ciemnym tle w ich odcieniu, więc panele, poświaty i akcenty tworzą jedną całość), styl paneli GUI i HUD – **Glass**
   (panele z oszronionego szkła: świat za nimi rozproszony szronem, mleczna mgiełka i cienki odcień dla
   czytelności, a zaokrąglona krawędź tafli lekko załamuje światło i łapie blask; przyciski menu z czystego
   szkła; domyślny) albo Normal (pełna czerń), edytor motywu, animacje
@@ -153,7 +154,9 @@ Performance (FPS i wykres czasu klatki), Keystrokes (z CPS), Inventory, Armor, I
 powiadomienia (**Dynamic Island** u góry ekranu albo klasyczne dymki), **Staff List** (z bkclient: administracja serwera
 z listy graczy, rozpoznawana po randze w prefiksie drużyny albo w nicku z TAB-a – także po polsku i rosyjsku,
 małymi kapitalikami i znaczkami z paczek serwerów – z głową gracza, rangą w plakietce, czerwoną dla adminów,
-i stanem Online albo Spectator). Wszystko przesuwa się w edytorze HUD.
+i stanem Online albo Spectator). Wszystko przesuwa się w edytorze HUD, a także **przy otwartym czacie**: chwyć element
+i przeciągnij – unosi się z cieniem i szklaną poświatą, a jego krawędzie i środek przyciągają się do brzegów i środka
+ekranu oraz do krawędzi innych elementów (z linią w kolorze motywu); tak samo w edytorze HUD.
 
 Cały HUD ma wygląd **bkclient**: szklane
 panele z ciemnym wypełnieniem i miękką poświatą koloru motywu od lewej, nagłówek-zakładka zlany z panelem

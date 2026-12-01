@@ -6,16 +6,22 @@ import dev.v1zir.visuals.module.impl.client.ThemeModule;
 /** Palette used by every UI element, derived from the Theme module. */
 public final class Theme {
 	public enum Preset {
-		/** The default: warm amber into a soft deep orange over a neutral matte dark. */
-		V1ZIR("Aesthetic", 0xFFF6A64B, 0xFFE8693F, 0xFF0F0F11),
-		MIDNIGHT("Midnight", 0xFF5B8CFF, 0xFF8F6BFF, 0xFF0B0E17),
-		NEVERLOSE("Neverlose", 0xFF00A6FF, 0xFF00E1FF, 0xFF070B12),
-		FATALITY("Fatality", 0xFFE5175F, 0xFF8A2BE2, 0xFF120A14),
-		SKEET("Skeet", 0xFF9DDB3A, 0xFF4CB79A, 0xFF0D0F0D),
-		PRIMO("Primo", 0xFFFF6A3D, 0xFFFFB347, 0xFF130D0B),
-		FEMBOY("Femboy", 0xFFFF8DC7, 0xFFB7A6FF, 0xFF140E15),
-		MONO("Mono", 0xFFFFFFFF, 0xFF9A9A9A, 0xFF0B0B0B),
-		CATLEAN_GRAY("Catlean Gray", 0xFFBFC6D4, 0xFF8792A6, 0xFF12141A),
+		// Each one is two colours close on the colour wheel (the second a little deeper) over a near black tinted with
+		// them, so panels, glows and accents read as one.
+		/** The default: warm amber into a soft coral over a warm matte dark. */
+		V1ZIR("Aesthetic", 0xFFF7A94F, 0xFFEE6A43, 0xFF100D0B),
+		MIDNIGHT("Midnight", 0xFF6B93FF, 0xFF9B72FF, 0xFF0A0D18),
+		NEVERLOSE("Neverlose", 0xFF1AA7FF, 0xFF2EE6F5, 0xFF06101A),
+		FATALITY("Fatality", 0xFFF0306E, 0xFFB53CFF, 0xFF13091A),
+		SKEET("Skeet", 0xFFA6E04A, 0xFF3FC1A0, 0xFF0B110D),
+		PRIMO("Primo", 0xFFFF7246, 0xFFFFC15A, 0xFF140D09),
+		FEMBOY("Femboy", 0xFFFF93CC, 0xFFBBA8FF, 0xFF150D17),
+		SAKURA("Sakura", 0xFFFFB7D0, 0xFFFF7FA8, 0xFF160C12),
+		OCEAN("Ocean", 0xFF3DDBD9, 0xFF3A86FF, 0xFF07111A),
+		AURORA("Aurora", 0xFF5EF2A0, 0xFF37C8FF, 0xFF07130F),
+		SUNSET("Sunset", 0xFFFF8A5B, 0xFFE2467F, 0xFF150A0F),
+		MONO("Mono", 0xFFF2F2F2, 0xFFA6A6A6, 0xFF0C0C0D),
+		CATLEAN_GRAY("Catlean Gray", 0xFFC6CDDA, 0xFF8C98AE, 0xFF11141B),
 		CUSTOM("Custom", 0, 0, 0xFF0D0E14);
 
 		private final String title;

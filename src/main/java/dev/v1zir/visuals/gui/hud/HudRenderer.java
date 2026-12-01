@@ -69,14 +69,18 @@ public final class HudRenderer {
 		// With the chat open, HUD elements can be clicked (the Spotify buttons), and the bubbles' links and Send.
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof ChatScreen chat) {
+				// What no element or bubble took starts moving the element under it (HudDrag).
 				ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
-					!(BkChat.on() && BkChat.click(chat, click.x(), click.y(), click.button())) && !click(click.x(), click.y(), click.button()));
+					!(BkChat.on() && BkChat.click(chat, click.x(), click.y(), click.button())) && !click(click.x(), click.y(), click.button())
+						&& !HudDrag.press(click.x(), click.y(), click.button(), s.width, s.height));
 				ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
 					!(BkChat.on() && BkChat.scroll(mouseX, mouseY, vertical)));
 				if (BkChat.on()) BkChat.layoutField(chat);
 				ScreenEvents.beforeRender(screen).register((s, ctx, mouseX, mouseY, delta) -> {
 					if (BkChat.on()) BkChat.renderInput(ctx, chat);
 				});
+				ScreenEvents.afterRender(screen).register((s, ctx, mouseX, mouseY, delta) -> HudDrag.render(ctx, mouseX, mouseY, s.width, s.height));
+				ScreenEvents.remove(screen).register(s -> HudDrag.release());
 			}
 			// The island shows the click GUI opening and closing, drawn over it while it is open. Screen events
 			// are renewed on every init (a resize too), so only the first init of a screen counts as opening.
