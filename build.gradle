@@ -73,6 +73,11 @@ loom {
 	}
 }
 
+configurations {
+	// The Browser HUD's Chromium for 64-bit Windows (jcefmaven's natives), only to be unpacked into the mod's jar.
+	chromium
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
@@ -82,7 +87,8 @@ dependencies {
 	implementation "javazoom:jlayer:1.0.1"
 	include "javazoom:jlayer:1.0.1"
 	// The Browser HUD's Chromium: MCEF Modern by DimasKama (LGPL-2.1), inside the mod's jar as a jar of its own, so
-	// nothing has to be installed. It downloads Chromium for the system the first time the browser is used.
+	// nothing has to be installed. On 64-bit Windows Chromium itself is in the mod's jar too (the chromium
+	// configuration below); elsewhere it is downloaded the first time the browser is used.
 	modImplementation "maven.modrinth:mcef-modern:${project.mcef_modern_version}"
 	include "maven.modrinth:mcef-modern:${project.mcef_modern_version}"
 	// MCEF's own libraries, java-cef's API and jcefmaven (which downloads Chromium), are inside its jar, two jars deep
@@ -100,6 +106,11 @@ dependencies {
 	// Sodium's config API, to be built against only: with Sodium there, its Video Settings get the GPU page
 	// (SodiumGpuOption); the oldest 0.8 release for 1.21.11, whose API the later ones keep.
 	modCompileOnly "net.caffeinemc:sodium-fabric-api:0.8.0+mc1.21.11"
+	// Chromium itself, the build of the java-cef API above, for 64-bit Windows: inside the mod, so the browser has
+	// nothing to download there (jcefmaven unpacks it from the jar on the first start). Elsewhere it is downloaded.
+	chromium("me.friwi:jcef-natives-windows-amd64:${project.jcef_api_version}") {
+		transitive = false
+	}
 }
 
 processResources {
@@ -108,6 +119,11 @@ processResources {
 
 	filesMatching('fabric.mod.json') {
 		expand props
+	}
+	// Chromium's archive at the root of the jar, where jcefmaven looks before it downloads one
+	// (/jcef-natives-windows-amd64-<the java-cef build>.tar.gz).
+	from({ configurations.chromium.collect { zipTree(it) } }) {
+		include '*.tar.gz'
 	}
 }
 

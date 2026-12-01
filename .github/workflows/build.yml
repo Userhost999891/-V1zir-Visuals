@@ -298,6 +298,43 @@ jobs:
           java -cp "window-out;$cp" .github/window/WindowCaptureCheck.java
           exit $LASTEXITCODE
 
+  chromium:
+    name: Windows bundled Chromium
+    runs-on: windows-latest
+    needs: build
+    # The Browser HUD's Chromium is inside the mod's jar for 64-bit Windows: jcefmaven (as MCEF runs it) installs it
+    # from the built jar without downloading anything ("CHROMIUM", .github/chromium/BundledChromiumCheck.java).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: v1zir-visuals-jar
+          path: built
+      - name: Install Chromium from the mod's jar
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $mod = Get-ChildItem built -Filter *.jar | Where-Object { $_.Name -notlike '*-sources*' } | Select-Object -First 1
+          Write-Host ('mod jar: ' + $mod.Name + ', ' + [math]::Round($mod.Length / 1MB) + ' MB')
+          $libs = 'chromium-libs'
+          New-Item -ItemType Directory -Force $libs | Out-Null
+          $jcef = 'jcef-d3de827%2Bcef-146.0.10%2Bg8219561%2Bchromium-146.0.7680.179'
+          $jars = @(
+            "me/friwi/jcef-api/$jcef/jcef-api-$jcef.jar",
+            'me/friwi/jcefmaven/146.0.10/jcefmaven-146.0.10.jar',
+            'org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar',
+            'commons-io/commons-io/2.20.0/commons-io-2.20.0.jar',
+            'org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar',
+            'com/google/code/gson/gson/2.11.0/gson-2.11.0.jar')
+          foreach ($jar in $jars) { Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$jar" -OutFile (Join-Path $libs ([uri]::UnescapeDataString((Split-Path $jar -Leaf)))) }
+          $cp = ((Get-ChildItem $libs -Filter *.jar | ForEach-Object { $_.FullName }) + $mod.FullName) -join ';'
+          java -cp $cp .github/chromium/BundledChromiumCheck.java
+          exit $LASTEXITCODE
+
   sodium:
     name: Dev client with Sodium
     runs-on: ubuntu-24.04

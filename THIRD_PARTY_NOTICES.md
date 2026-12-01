@@ -11,9 +11,10 @@ Aesthetic Visuals is original work, apart from the components below, which are u
   Modern by DimasKama.
 - Licence: GNU Lesser General Public License v2.1 (LGPL-2.1). The licence text ships in its jar
   (`LICENSE_mcef-modern`). Source: https://github.com/DimasKama/mcef-modern
-- MCEF Modern uses **java-cef** (JCEF, BSD licence) and **jcefmaven** by FriwiDev (Apache License 2.0). On first use of
-  the browser it downloads the Chromium Embedded Framework (CEF, BSD licence; Chromium, BSD-style licences) for your
-  system into `config/mcef-modern`.
+- MCEF Modern uses **java-cef** (JCEF, BSD licence) and **jcefmaven** by FriwiDev (Apache License 2.0). For 64-bit
+  Windows the mod's jar carries jcefmaven's build of the **Chromium Embedded Framework** for it (`jcef-natives-windows-amd64`,
+  unmodified: CEF, BSD licence; Chromium, BSD-style licences, whose notices ship inside that archive), unpacked on
+  the first use of the browser; on other systems it is downloaded from jcefmaven's mirrors on first use.
 
 ### JLayer
 - MP3 decoding for the player's own UI sounds: **JLayer** 1.0.1 (JavaZOOM), LGPL-2.1, bundled unmodified.

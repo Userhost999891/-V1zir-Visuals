@@ -17,8 +17,9 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * The one Chromium browser of the Browser HUD, run by MCEF Modern (DimasKama, LGPL-2.1, bundled in the mod's jar).
- * MCEF starts only when the browser is first wanted: the first time, it downloads Chromium for this system (about 150
- * MB, into config/mcef-modern), which status() reports. Everything here runs on the render thread; coordinates are
+ * MCEF starts only when the browser is first wanted: the first time it installs Chromium into config/mcef-modern, on
+ * 64-bit Windows unpacked from the mod's own jar (jcefmaven finds it there), elsewhere downloaded (about 150 MB), which
+ * status() reports. Everything here runs on the render thread; coordinates are
  * the browser's own pixels.
  */
 public final class Browser {

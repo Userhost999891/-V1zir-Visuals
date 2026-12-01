@@ -31,7 +31,7 @@ import java.util.List;
 /**
  * A small Chromium browser on the HUD, as MCEF gives: a live view of the page in a window, with Search, YouTube and
  * Discord at hand in its bar. With the chat open, a click on the page opens it full screen to use it (BrowserScreen);
- * Escape brings it back to the HUD. Chromium is MCEF Modern's, bundled in the mod (the first start downloads it).
+ * Escape brings it back to the HUD. Chromium is MCEF Modern's, in the mod's jar on 64-bit Windows (the first start unpacks it; elsewhere it downloads it).
  */
 public final class BrowserModule extends HudModule {
 	/** Room kept between the window and the edges of the game's window. */
