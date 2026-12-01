@@ -961,6 +961,23 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	 * (V1ZIR-VIDEO), and the default comes back after.
 	 */
 	private static void videoWallpaper(ClientGameTestContext context) {
+		// The test video is made here, into the wallpapers folder: the game test clears its run folder before it starts,
+		// so one put there by the workflow beforehand is gone by now.
+		java.nio.file.Path ffmpeg = FFmpeg.binary();
+		if (ffmpeg != null) {
+			try {
+				java.nio.file.Path video = Wallpapers.folder().resolve("ci-video.mp4");
+				Files.createDirectories(video.getParent());
+				Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+					"testsrc2=size=640x360:rate=24", "-t", "4", "-pix_fmt", "yuv420p", video.toString()).redirectErrorStream(true).start();
+				String said = new String(make.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
+				System.out.println("V1ZIR-VIDEO test video made: exit " + make.waitFor() + (said.isEmpty() ? "" : ", " + said));
+			} catch (IOException e) {
+				System.out.println("V1ZIR-VIDEO could not make the test video: " + e);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
 		String found = context.computeOnClient(client -> {
 			Wallpapers.refresh();
 			for (Wallpaper wallpaper : Wallpapers.all()) {
