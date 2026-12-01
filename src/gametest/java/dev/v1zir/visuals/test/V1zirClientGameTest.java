@@ -621,14 +621,20 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		context.waitTicks(2);
 		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-		context.waitTicks(15);
+		// Caught while it unrolls from the pill, then open.
+		context.waitTicks(1);
+		context.takeScreenshot("main-menu-accounts-opening");
+		context.waitTicks(14);
 		context.takeScreenshot("main-menu-accounts");
 
 		context.getInput().typeChars("V1zirTester");
 		context.waitTicks(5);
 		context.takeScreenshot("main-menu-accounts-typing");
 		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
-		context.waitTicks(15);
+		// Caught as the new row comes in, the pill glides down to it, its tick pops in and the name pill's head turns over.
+		context.waitTicks(2);
+		context.takeScreenshot("main-menu-accounts-adding");
+		context.waitTicks(13);
 		context.runOnClient(client -> {
 			String name = client.getSession().getUsername();
 			if (!"V1zirTester".equals(name)) throw new AssertionError("Playing as " + name + " after adding V1zirTester");
@@ -640,7 +646,32 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.takeScreenshot("main-menu-accounts-added");
 
-		// Its row is the second: hovered, the cross shows at its right end, and a click there forgets it.
+		// Back to the launcher's account (the first row): the pill glides up to it.
+		double[] firstRow = context.computeOnClient(client -> {
+			Object panel = field(client.currentScreen, V1zirMainMenu.class, "accounts");
+			Class<?> type = panel.getClass();
+			float x = (float) field(panel, type, "x");
+			float listY = (float) field(panel, type, "listY");
+			float width = (float) field(null, type, "WIDTH");
+			float row = (float) field(null, type, "ROW");
+			double scale = client.getWindow().getScaleFactor();
+			return new double[]{(x + width / 2f) * scale, (listY + (row - 2f) / 2f) * scale};
+		});
+		context.getInput().setCursorPos(firstRow[0], firstRow[1]);
+		context.waitTicks(4);
+		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(1);
+		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		context.takeScreenshot("main-menu-accounts-switching");
+		context.waitTicks(12);
+		context.takeScreenshot("main-menu-accounts-switched");
+		context.runOnClient(client -> {
+			String name = client.getSession().getUsername();
+			if (!launcher.equals(name)) throw new AssertionError("Playing as " + name + " after picking " + launcher);
+		});
+
+		// V1zirTester's row is the second: hovered, the cross shows at its right end, and a click there forgets it.
 		double[] cross = context.computeOnClient(client -> {
 			Object panel = field(client.currentScreen, V1zirMainMenu.class, "accounts");
 			Class<?> type = panel.getClass();
@@ -657,7 +688,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		context.waitTicks(2);
 		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-		context.waitTicks(5);
+		// Caught as its row closes up and the panel shrinks round the one left.
+		context.waitTicks(1);
+		context.takeScreenshot("main-menu-accounts-removing");
+		context.waitTicks(4);
 		context.runOnClient(client -> {
 			String name = client.getSession().getUsername();
 			if (!launcher.equals(name)) throw new AssertionError("Playing as " + name + " after forgetting V1zirTester, not as " + launcher);
@@ -2931,6 +2965,21 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("winter-third-person");
+		// Walking, running and sneaking on the snow: the cape swings back low over the ground and keeps its own colours
+		// (the snow lies on the ground's top face only, not on what stands on it).
+		context.getInput().holdKey(options -> options.forwardKey);
+		context.waitTicks(12);
+		context.takeScreenshot("winter-cape-walk");
+		context.getInput().holdKey(options -> options.sprintKey);
+		context.waitTicks(12);
+		context.takeScreenshot("winter-cape-run");
+		context.getInput().releaseKey(options -> options.sprintKey);
+		context.getInput().holdKey(options -> options.sneakKey);
+		context.waitTicks(12);
+		context.takeScreenshot("winter-cape-sneak");
+		context.getInput().releaseKey(options -> options.sneakKey);
+		context.getInput().releaseKey(options -> options.forwardKey);
+		context.waitTicks(10);
 		context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
 		context.waitTicks(15);
 		context.takeScreenshot("winter-santa-hat");

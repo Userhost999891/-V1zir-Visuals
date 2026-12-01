@@ -47,7 +47,15 @@ void main() {
 	int material = rMaterial(inside);
 	// The top of a column is what its column says (that map keeps up with the camera at once): the block grid near the
 	// camera can lag behind when flying fast, water in it read as ground (snow on water for a moment) or ground as air.
-	if (n.y > 0.5 && abs(world.y - column.x) < 0.6) material = int(column3.y);
+	// Only the column's own top face takes its material, exactly where it lies: whatever stands on the ground (a
+	// player's cape, a mob, a boat) is above it and keeps what the grid says there, which is air. Water and lava stay
+	// clear right down to their surface, a little below the column's top.
+	if (n.y > 0.5) {
+		float dy = world.y - column.x;
+		int top = int(column3.y);
+		if ((top == WATER || top == LAVA) && dy > -0.3 && dy < 0.05) discard;
+		if (abs(dy) < 0.03) material = top;
+	}
 	if (material == AIR || material == WATER || material == LAVA) discard;
 	float cover = 0.0;
 	// How much of it lies in a tree's shade, under its leaves.

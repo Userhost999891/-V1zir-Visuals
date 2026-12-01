@@ -112,6 +112,15 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 	private final AccountsPanel accounts = new AccountsPanel();
 	private final Anim pillHover = new Anim(0f, 20f);
 	private final Anim pillOpen = new Anim(0f, 16f);
+	/** The pill's width, following the name in it; and a switch of account: the head turns over, the names roll. */
+	private final Anim pillWidth = new Anim(-1f, 14f);
+	private String pillUser;
+	private String pillOldUser = "";
+	@Nullable
+	private SkinTextures pillOldSkin;
+	@Nullable
+	private SkinTextures pillSkin;
+	private long pillSwitchedAt;
 	private float pillX;
 	private float pillY;
 	private float pillW;
@@ -521,7 +530,23 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 		float nameSize = 7.5f;
 		pillH = 18f;
 		float head = pillH - 6f;
-		pillW = 3f + head + 6f + nameFont.width(user, nameSize) + 6f + 8f + 6f;
+		Accounts.Account account = Accounts.current();
+		SkinTextures skin = account != null ? accounts.skin(client, account) : null;
+		// Another account picked: the head turns over to the new one and the old name rolls up as the new one comes.
+		if (pillUser == null) {
+			pillUser = user;
+		} else if (!pillUser.equals(user)) {
+			pillOldUser = pillUser;
+			pillOldSkin = pillSkin;
+			pillUser = user;
+			pillSwitchedAt = System.nanoTime();
+		}
+		pillSkin = skin;
+		float switched = Anim.clamp01((System.nanoTime() - pillSwitchedAt) / 0.45e9f);
+		boolean switching = switched < 1f && !pillOldUser.isEmpty();
+		float wanted = 3f + head + 6f + nameFont.width(user, nameSize) + 6f + 8f + 6f;
+		if (pillWidth.target() < 0f) pillWidth.snap(wanted);
+		pillW = pillWidth.target(wanted).get();
 		pillX = 10f;
 		pillY = 9f;
 		boolean over = Ui.inside(mouseX, mouseY, pillX, pillY, pillW, pillH);
@@ -533,12 +558,33 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 			ColorUtil.lerp(0x22FFFFFF, ColorUtil.withAlpha(Theme.accent(), 170), op * 0.8f + hv * 0.2f));
 		float hx = pillX + 3f;
 		float hy = pillY + 3f;
-		Accounts.Account account = Accounts.current();
-		SkinTextures skin = account != null ? accounts.skin(client, account) : null;
-		if (skin != null) Heads.skin(ctx, skin, hx, hy, head, head / 2f, 0xFFFFFFFF);
+		// The head turns over (narrowing to an edge and widening again), the old one before the turn, the new one after.
+		float flip = switching ? Math.abs((float) Math.cos(Math.PI * Anim.easeInOutSine(switched))) : 1f;
+		SkinTextures face = switching && switched < 0.5f ? pillOldSkin : skin;
+		ctx.getMatrices().pushMatrix();
+		ctx.getMatrices().translate(hx + head / 2f, hy + head / 2f);
+		ctx.getMatrices().scale(Math.max(0.02f, flip), 1f);
+		ctx.getMatrices().translate(-(hx + head / 2f), -(hy + head / 2f));
+		if (face != null) Heads.skin(ctx, face, hx, hy, head, head / 2f, 0xFFFFFFFF);
 		else Render2D.icon(ctx, Icons.USER, hx + head / 2f, hy + head / 2f, 9f, 0xCCFFFFFF);
+		ctx.getMatrices().popMatrix();
 		float tx = hx + head + 6f;
-		Render2D.textMiddle(ctx, nameFont, user, tx, pillY + pillH / 2f, nameSize, 0xEEFFFFFF);
+		float cyName = pillY + pillH / 2f;
+		if (switching) {
+			// The names roll inside the pill: the old one up and out, the new one up from below.
+			float out = Anim.easeInCubic(Anim.clamp01(switched / 0.6f));
+			float in = Anim.easeOutCubic(Anim.clamp01((switched - 0.25f) / 0.75f));
+			ctx.enableScissor((int) Math.floor(tx - 1f), (int) Math.floor(pillY + 1f), (int) Math.ceil(pillX + pillW - 16f), (int) Math.ceil(pillY + pillH - 1f));
+			float alpha = Render2D.alpha();
+			Render2D.setAlpha(alpha * (1f - out));
+			Render2D.textMiddle(ctx, nameFont, pillOldUser, tx, cyName - 9f * out, nameSize, 0xEEFFFFFF);
+			Render2D.setAlpha(alpha * in);
+			Render2D.textMiddle(ctx, nameFont, user, tx, cyName + 9f * (1f - in), nameSize, 0xEEFFFFFF);
+			Render2D.setAlpha(alpha);
+			ctx.disableScissor();
+		} else {
+			Render2D.textMiddle(ctx, nameFont, user, tx, cyName, nameSize, 0xEEFFFFFF);
+		}
 		float cx = pillX + pillW - 10f;
 		float cy = pillY + pillH / 2f;
 		// The chevron turns over as the panel opens.
