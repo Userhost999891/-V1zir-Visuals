@@ -171,19 +171,24 @@ final class AccountsPanel {
 				if (glass) Render2D.liquid(ctx, rx, ry, rw, ROW - 2f, (ROW - 2f) / 2f, ColorUtil.withAlpha(tint, Math.round((tint >>> 24) * lit)));
 				else Render2D.round(ctx, rx, ry, rw, ROW - 2f, (ROW - 2f) / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(16 * lit)));
 			}
-			float head = ROW - 8f;
-			float hx = rx + 5f;
-			float hy = ry + 3f;
+			// The head a round, in the pill's rounded left end and sharing its middle; the cross or the tick in its right end.
+			float pill = ROW - 2f;
+			float head = pill - 4f;
+			float hx = rx + 2f;
+			float hy = ry + 2f;
 			SkinTextures skin = skin(client, account);
-			if (skin != null) Heads.skin(ctx, skin, hx, hy, head, 3f, 0xFFFFFFFF);
-			else Render2D.icon(ctx, Icons.USER, hx + head / 2f, hy + head / 2f, head * 0.7f, 0xCCFFFFFF);
+			if (skin != null) Heads.skin(ctx, skin, hx, hy, head, head / 2f, 0xFFFFFFFF);
+			else {
+				Render2D.circle(ctx, hx + head / 2f, hy + head / 2f, head / 2f, ColorUtil.withAlpha(0xFFFFFF, 30));
+				Render2D.icon(ctx, Icons.USER, hx + head / 2f, hy + head / 2f, head * 0.55f, 0xCCFFFFFF);
+			}
 			float tx = hx + head + 6f;
 			float maxText = WIDTH - (tx - x) - 24f;
 			Render2D.textMiddle(ctx, bold, bold.trim(account.name(), 7f, maxText), tx, ry + ROW / 2f - 4.5f, 7f, 0xF2FFFFFF);
 			Render2D.textMiddle(ctx, font, account.launcher() ? "Launcher account" : "Offline · cracked servers", tx, ry + ROW / 2f + 3.5f,
 				5.5f, 0x8CFFFFFF);
-			float ix = x + WIDTH - 15f;
-			float iy = ry + (ROW - 2f) / 2f;
+			float ix = rx + rw - pill / 2f;
+			float iy = ry + pill / 2f;
 			if (over && !account.launcher()) {
 				boolean onCross = Ui.inside(mouseX, mouseY, ix - 7f, iy - 7f, 14f, 14f);
 				if (glass) Render2D.liquid(ctx, ix - 6.5f, iy - 6.5f, 13f, 13f, 6.5f, LockWidgets.liquidTint(onCross ? DANGER : base, onCross ? 0.5f : 0.2f, 0f));
@@ -396,7 +401,7 @@ final class AccountsPanel {
 			float ry = listY + row * ROW;
 			if (!Ui.inside(mx, my, x + 3f, ry, WIDTH - 6f, ROW - 2f)) continue;
 			Accounts.Account account = accounts.get(first + row);
-			float ix = x + WIDTH - 15f;
+			float ix = x + WIDTH - 4f - (ROW - 2f) / 2f;
 			float iy = ry + (ROW - 2f) / 2f;
 			if (!account.launcher() && Ui.inside(mx, my, ix - 7f, iy - 7f, 14f, 14f)) Accounts.remove(client, account);
 			else Accounts.use(client, account);
