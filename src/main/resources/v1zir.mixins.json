@@ -64,6 +64,8 @@
     "TooltipBackgroundRendererMixin",
     "WeatherRenderingMixin",
     "WorldRendererMixin",
+    "browser.MCEFBrowserImplMixin",
+    "browser.MCEFModernMixin",
     "optimize.BackgroundFpsMixin",
     "optimize.BannerPatternsMixin",
     "optimize.BlockEntityCullingMixin",

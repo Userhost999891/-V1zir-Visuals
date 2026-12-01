@@ -92,8 +92,12 @@ public final class VibeModule extends Module implements WorldEffect {
 
 	private float[] data = new float[0];
 	private final float[] basis = new float[9];
-	/** Points of a leaf being drawn, kept to draw the next without allocating. */
-	private final double[][] spot = new double[4][3];
+	/** The outline of the leaf being drawn (its vein and both edges, with colours), kept to draw the next without allocating. */
+	private final double[][] spine = new double[7][3];
+	private final double[][] sideA = new double[7][3];
+	private final double[][] sideB = new double[7][3];
+	private final int[] spineColor = new int[7];
+	private final int[] sideColor = new int[7];
 	private long lastFrame = System.nanoTime();
 	private int shownTheme = -1;
 	// World position the particle offsets are stored against (floats stay precise near it).
@@ -253,9 +257,9 @@ public final class VibeModule extends Module implements WorldEffect {
 			int color = ColorUtil.lerp(m.colorA(), m.colorB(), variety);
 			switch (kind) {
 				case PETAL -> leaf(body, glow, x, y, z, size, phase, variety, t, 2.2f, 0.55f, color, ColorUtil.lerp(color, 0xFFFFFFFF, 0.55f), alpha,
-					true);
+					true, detail(size, dist));
 				case LEAF -> leaf(body, glow, x, y, z, size, phase, variety, t, 1.6f, 0.62f, autumn(variety), ColorUtil.lerp(autumn(variety), 0xFFFFE9B0, 0.3f),
-					alpha, false);
+					alpha, false, detail(size, dist));
 				case SNOW -> {
 					glow.orb(x, y, z, size * 1.9f, ColorUtil.withAlpha(0xFFF2F6FF, Math.round(80 * alpha)));
 					glow.orb(x, y, z, size * 0.8f, ColorUtil.withAlpha(0xFFFFFFFF, Math.round(220 * alpha)));
@@ -336,13 +340,28 @@ public final class VibeModule extends Module implements WorldEffect {
 	private static final float[] PETAL_WIDTH = {0.18f, 0.45f, 0.72f, 0.9f, 1f, 0.98f, 0.8f};
 
 	/**
-	 * A petal or a leaf, tumbling about an axis of its own as it falls: a blade of six strips each side of its middle,
-	 * folded a little along it (the halves fall away from the lighter vein) and cupped along its length, lighter at its
-	 * tip; a leaf has its pointed outline and a stalk, a petal its round end with the notch. A faint glow keeps it
-	 * readable in the dark.
+	 * The points of the blade drawn at each detail: all seven up close, every other one further off, then the root, the
+	 * middle and the tip (two strips a side, still folded and cupped) where a leaf is a few pixels across.
+	 */
+	private static final int[][] DETAIL = {{0, 1, 2, 3, 4, 5, 6}, {0, 2, 4, 6}, {0, 3, 6}};
+	/** The detail by how large a leaf looks (its size over its distance): full above the first, the fewest below the second. */
+	private static final float FULL_DETAIL = 0.035f;
+	private static final float HALF_DETAIL = 0.018f;
+
+	/** The detail (an index of DETAIL) a leaf of this size gets this far from the eyes. */
+	private static int detail(float size, float dist) {
+		float looks = size / Math.max(0.1f, dist);
+		return looks > FULL_DETAIL ? 0 : looks > HALF_DETAIL ? 1 : 2;
+	}
+
+	/**
+	 * A petal or a leaf, tumbling about an axis of its own as it falls: a blade of strips each side of its middle (six up
+	 * close, fewer further off: detail), folded a little along it (the halves fall away from the lighter vein) and cupped
+	 * along its length, lighter at its tip; a leaf has its pointed outline and a stalk, a petal its round end with the
+	 * notch. A faint glow keeps it readable in the dark. Each point of the outline is worked out once (spine, sides).
 	 */
 	private void leaf(WorldEffectRenderer.Mesh body, WorldEffectRenderer.Mesh glow, double x, double y, double z, float size, float phase,
-					  float variety, float t, float spin, float widthRatio, int color, int tip, float alpha, boolean petal) {
+					  float variety, float t, float spin, float widthRatio, int color, int tip, float alpha, boolean petal, int detail) {
 		float ax = (float) Math.sin(phase * 1.7f), ay = 0.6f + 0.4f * (float) Math.cos(phase), az = (float) Math.cos(phase * 2.3f);
 		float al = (float) Math.sqrt(ax * ax + ay * ay + az * az);
 		Draw3D.rotation(basis, ax / al, ay / al, az / al, t * spin * (0.7f + variety * 0.6f) + phase * 3f);
@@ -358,24 +377,23 @@ public final class VibeModule extends Module implements WorldEffect {
 		int lit = ColorUtil.withAlpha(tip, a);
 		// The root, 0.62 of the size behind the middle as the blade turns about it.
 		double rx = x - b[0] * size * 0.62f, ry = y - b[1] * size * 0.62f, rz = z - b[2] * size * 0.62f;
-		for (int k = 0; k + 1 < ALONG.length; k++) {
-			for (int side = -1; side <= 1; side += 2) {
-				// Two points along the vein and the edge beside them, this strip of this side.
-				int k1 = k + 1;
-				double[] m0 = point(spot[0], rx, ry, rz, b, k, length, 0f, 0f, petal);
-				double[] m1 = point(spot[1], rx, ry, rz, b, k1, length, 0f, 0f, petal);
-				double[] e0 = point(spot[2], rx, ry, rz, b, k, length, side * widths[k] * wid, fold * widths[k] * wid, false);
-				double[] e1 = point(spot[3], rx, ry, rz, b, k1, length, side * widths[k1] * wid, fold * widths[k1] * wid, false);
-				int c0 = k == 0 ? foot : ALONG[k] > 0.7f ? ColorUtil.lerp(vein, lit, (ALONG[k] - 0.7f) / 0.3f) : vein;
-				int c1 = ALONG[k1] > 0.7f ? ColorUtil.lerp(vein, lit, (ALONG[k1] - 0.7f) / 0.3f) : vein;
-				int d0 = k == 0 ? foot : edge;
-				body.vertex(m0[0], m0[1], m0[2], 3f, 0f, c0);
-				body.vertex(e0[0], e0[1], e0[2], 3f, 0f, d0);
-				body.vertex(e1[0], e1[1], e1[2], 3f, 0f, ALONG[k1] > 0.86f ? ColorUtil.lerp(edge, lit, 0.5f) : edge);
-				body.vertex(m1[0], m1[1], m1[2], 3f, 0f, c1);
-			}
+		int[] at = DETAIL[detail];
+		// The vein's points and the edge's on either side, with their colours: the foot dark, the tip lighter.
+		for (int j = 0; j < at.length; j++) {
+			int k = at[j];
+			float half = widths[k] * wid;
+			point(spine[j], rx, ry, rz, b, k, length, 0f, 0f, petal);
+			point(sideA[j], rx, ry, rz, b, k, length, -half, fold * half, false);
+			point(sideB[j], rx, ry, rz, b, k, length, half, fold * half, false);
+			spineColor[j] = k == 0 ? foot : ALONG[k] > 0.7f ? ColorUtil.lerp(vein, lit, (ALONG[k] - 0.7f) / 0.3f) : vein;
+			sideColor[j] = k == 0 ? foot : ALONG[k] > 0.86f ? ColorUtil.lerp(edge, lit, 0.5f) : edge;
 		}
-		if (!petal) {
+		// Each strip: two points along the vein and the edge beside them, on this side and the other.
+		for (int j = 0; j + 1 < at.length; j++) {
+			strip(body, spine[j], sideA[j], sideA[j + 1], spine[j + 1], spineColor[j], sideColor[j], sideColor[j + 1], spineColor[j + 1]);
+			strip(body, spine[j], sideB[j], sideB[j + 1], spine[j + 1], spineColor[j], sideColor[j], sideColor[j + 1], spineColor[j + 1]);
+		}
+		if (!petal && detail < 2) {
 			// The stalk: a thin dark strip on from the root.
 			float stalk = size * 0.26f, thin = wid * 0.07f;
 			int brown = ColorUtil.withAlpha(ColorUtil.lerp(ColorUtil.darken(color, 0.45f), 0xFF5A3A1E, 0.6f), a);
@@ -385,6 +403,14 @@ public final class VibeModule extends Module implements WorldEffect {
 			body.vertex(rx - b[0] * stalk + b[3] * thin * 0.6f, ry - b[1] * stalk + b[4] * thin * 0.6f, rz - b[2] * stalk + b[5] * thin * 0.6f, 3f, 0f, brown);
 		}
 		glow.orb(x, y, z, size * 1.6f, ColorUtil.withAlpha(color, Math.round(26 * alpha)));
+	}
+
+	/** One strip of a blade: vein, edge, the next edge point and the next vein point. */
+	private static void strip(WorldEffectRenderer.Mesh body, double[] m0, double[] e0, double[] e1, double[] m1, int c0, int d0, int d1, int c1) {
+		body.vertex(m0[0], m0[1], m0[2], 3f, 0f, c0);
+		body.vertex(e0[0], e0[1], e0[2], 3f, 0f, d0);
+		body.vertex(e1[0], e1[1], e1[2], 3f, 0f, d1);
+		body.vertex(m1[0], m1[1], m1[2], 3f, 0f, c1);
 	}
 
 	/**

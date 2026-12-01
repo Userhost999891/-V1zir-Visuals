@@ -6,7 +6,9 @@ Aesthetic Visuals is original work, apart from the components below, which are u
 
 ### MCEF Modern (Browser HUD)
 - The Browser HUD runs on **MCEF Modern** (Minecraft Chromium Embedded Framework) by **DimasKama**, bundled
-  unmodified inside the mod's jar (Fabric jar-in-jar), so nothing has to be installed separately.
+  unmodified inside the mod's jar (Fabric jar-in-jar), so nothing has to be installed separately. Two of its methods
+  are changed only while the game runs, by Mixin (its jar stays as it is): the copy of a painted page into the game
+  sends only the part that changed, and quitting the game no longer waits without limit for Chromium.
 - MCEF was originally created by **montoyo**, then rewritten by the **CinemaMod Group**, then rewritten again as MCEF
   Modern by DimasKama.
 - Licence: GNU Lesser General Public License v2.1 (LGPL-2.1). The licence text ships in its jar

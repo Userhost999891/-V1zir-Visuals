@@ -46,6 +46,19 @@ public final class Browser {
 	private static float sampleProgress = -1f;
 	private static long sampleTime;
 	private static float rate = -1f;
+	/**
+	 * How often Chromium draws the page while it is on the screen (30 on the HUD, 60 full screen), what it was told last,
+	 * and when the page was last drawn: one not drawn for a second (another screen, the HUD hidden) is drawn once a
+	 * second, which costs next to nothing, until it shows again.
+	 */
+	private static int frameRate = 30;
+	private static int toldRate = -1;
+	private static long drawnAt;
+	private static final long ASLEEP_AFTER_MS = 1000L;
+	/** Pages that are never drawn (Discord's app in the background): what they paint is not copied into the game. */
+	private static final java.util.Set<Object> UNSEEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+	/** The longest the game waits for Chromium to close when it quits. */
+	private static final long SHUTDOWN_WAIT_MS = 3000L;
 
 	private Browser() {
 	}
@@ -85,6 +98,8 @@ public final class Browser {
 			// Without MCEF's field, the page's own client, as soon as the page exists.
 			if (client == null) FocusLoop.guard(browser.getCefBrowser().getClient());
 			// Small on the HUD it needs no more than 30 frames a second; full screen gets 60 (BrowserScreen).
+			toldRate = -1;
+			drawnAt = System.currentTimeMillis();
 			fullScreen(false);
 			width = -1;
 			height = -1;
@@ -99,12 +114,58 @@ public final class Browser {
 	 * copied into the game, which costs the game frames), 60 full screen.
 	 */
 	public static void fullScreen(boolean on) {
+		frameRate = on ? 60 : 30;
+		pace();
+	}
+
+	/** Each tick: a page that has not been drawn for a second goes down to one frame a second. */
+	public static void tick() {
+		pace();
+	}
+
+	/** Tells Chromium the frame rate the page should have now, only when it changed. */
+	private static void pace() {
 		MCEFBrowser page = browser;
 		if (page == null) return;
+		int wanted = System.currentTimeMillis() - drawnAt > ASLEEP_AFTER_MS ? 1 : frameRate;
+		if (wanted == toldRate) return;
+		toldRate = wanted;
 		try {
-			page.getCefBrowser().setWindowlessFrameRate(on ? 60 : 30);
+			page.getCefBrowser().setWindowlessFrameRate(wanted);
 		} catch (RuntimeException e) {
 			V1zir.LOGGER.debug("Could not set the browser's frame rate", e);
+		}
+	}
+
+	/** Whether what a page paints is copied into the game (MCEF's paint, MCEFBrowserImplMixin): not for pages never drawn. */
+	public static boolean shown(Object page) {
+		return !UNSEEN.contains(page);
+	}
+
+	/**
+	 * The game is quitting (instead of MCEF's own close, which waits for Chromium to finish starting however long that
+	 * takes): the pages close, then Chromium, if it is running, given a few seconds at most; still starting, it is left
+	 * to end with the game.
+	 */
+	public static void shutdown() {
+		close();
+		try {
+			MCEFApi.Initialization init = net.dimaskama.mcef.impl.MCEFApiImpl.getInitialization();
+			if (init == null) return;
+			MCEFApi api = init.getFuture().getNow(null);
+			if (!(api instanceof net.dimaskama.mcef.impl.MCEFApiImpl running)) {
+				V1zir.LOGGER.info("Browser: Chromium was still starting as the game quit; not waiting for it");
+				return;
+			}
+			Thread closer = new Thread(running::close, "V1zir browser shutdown");
+			closer.setDaemon(true);
+			closer.start();
+			closer.join(SHUTDOWN_WAIT_MS);
+			if (closer.isAlive()) V1zir.LOGGER.warn("Browser: Chromium did not close within {} ms; the game quits without waiting", SHUTDOWN_WAIT_MS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} catch (Throwable t) {
+			V1zir.LOGGER.warn("Browser: Chromium did not close cleanly", t);
 		}
 	}
 
@@ -242,10 +303,13 @@ public final class Browser {
 		return Math.round((1f - p) / rate);
 	}
 
-	/** The browser's page as a texture, or null before it has painted. */
+	/** The browser's page as a texture, or null before it has painted; asked for only where it is drawn (it wakes the page). */
 	@Nullable
 	public static GpuTextureView view() {
-		return browser != null ? browser.getTextureView() : null;
+		if (browser == null) return null;
+		drawnAt = System.currentTimeMillis();
+		if (toldRate != frameRate) pace();
+		return browser.getTextureView();
 	}
 
 	/** The page's size in pixels; only an actual change goes to Chromium. */
@@ -266,6 +330,7 @@ public final class Browser {
 			MCEFApi api = MCEFApi.initialize().getFuture().getNow(null);
 			if (api == null) return null;
 			MCEFBrowser page = api.createBrowser(url, false);
+			UNSEEN.add(page);
 			page.resize(w, h);
 			try {
 				page.getCefBrowser().setWindowlessFrameRate(1);
@@ -299,6 +364,7 @@ public final class Browser {
 			}
 		}
 		browser = null;
+		toldRate = -1;
 		width = -1;
 		height = -1;
 		zoomLevel = Double.NaN;

@@ -102,6 +102,8 @@ public final class BrowserModule extends HudModule {
 
 	@Override
 	public void onTick() {
+		// Not on the screen for a second (another screen, the HUD hidden): the page draws once a second until it shows.
+		Browser.tick();
 		// In Discord's app (a conversation or a server open): the account is logged in, so alerts can run from now on.
 		if (!discordUsed.on() && Browser.ready() && Browser.url().contains("discord.com/channels/")) discordUsed.set(true);
 		DiscordAlerts.tick(discordAlerts.on() && discordUsed.on());

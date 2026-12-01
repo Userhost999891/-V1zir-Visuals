@@ -185,7 +185,9 @@ a strona ma w niej układ jak na komputerze, pomniejszony do okna (Page width, d
 klika, przewija i pisze (pasek z wstecz, dalej, odśwież i adresem); Escape zmniejsza je z powrotem.
 Silnik to wbudowany MCEF Modern, a **Chromium jest w samym modzie** (dla 64-bitowego Windowsa): przy pierwszym
 włączeniu zostaje tylko rozpakowany z jara do `config/mcef-modern`, nic się nie pobiera. Na innych systemach
-pobiera się przy pierwszym włączeniu (ok. 150 MB).
+pobiera się przy pierwszym włączeniu (ok. 150 MB). Do gry trafia tylko ta część strony, która się zmieniła,
+a strona, której nie widać (inny ekran, ukryty HUD), rysuje się raz na sekundę, więc nie zabiera klatek.
+Wyjście z gry czeka na zamknięcie Chromium najwyżej kilka sekund.
 
 **Discord alerts** (w module Browser, domyślnie włączone) – gdy ktoś napisze do ciebie na Discordzie, w grze
 pojawia się dymek z jego zdjęciem, nickiem i treścią; kliknięcie otwiera tę rozmowę w przeglądarce na cały ekran,
