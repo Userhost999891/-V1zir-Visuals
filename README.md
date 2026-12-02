@@ -20,7 +20,9 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   6 animowanych tapet (Żar, Toń, Jedwab, Gwiezdny pył, Poświata, Wydmy), wszystkie niebiosa shadera
   oraz własne obrazy PNG / JPG / animowane GIF, a także **filmy** (MP4, WebM, MKV, MOV, AVI) z `config/v1zir/wallpapers`:
   film gra w pętli jako tapeta, a karta w wyborze tapet pokazuje jego klatkę. Na Windowsie mod ma w sobie małego
-  ffmpeg (tylko do czytania filmów, LGPL), więc niczego nie trzeba instalować; gdzie indziej używa ffmpeg z systemu.
+  ffmpeg (tylko do czytania filmów, LGPL; H.264, HEVC, AV1, VP8, VP9, MPEG-4), więc niczego nie trzeba instalować;
+  gdzie indziej używa ffmpeg z systemu. Film, którego nie da się odtworzyć, mówi na swojej karcie dlaczego (np.
+  ffmpeg zablokowany przez antywirusa albo format, którego ffmpeg nie czyta).
 - **Przytrzymaj** lewy przycisk myszy przez 3 s na pustym miejscu ekranu, żeby zmienić jego tapetę:
   karuzela kart z podglądem na żywo, rozmycie i przyciemnienie, dla obrazów Wypełnij / Dopasuj i ruch,
   „Dodaj obraz…”, folder, usuwanie oraz opcja „Na obu ekranach”.

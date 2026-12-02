@@ -247,21 +247,31 @@ jobs:
     name: Windows ffmpeg
     runs-on: windows-latest
     # The ffmpeg the mod ships for its video wallpapers (src/main/resources/v1zir/ffmpeg) runs on Windows and decodes a
-    # video to the raw frames the game reads: all 48 frames of a two-second test video.
+    # video to the raw frames the game reads: all 48 frames of a two-second test video, in H.264 and in AV1, from a
+    # folder whose name has spaces and brackets (as a downloaded copy of the project has).
     steps:
       - uses: actions/checkout@v4
-      - name: Decode a test video with the bundled ffmpeg
+      - name: Decode test videos with the bundled ffmpeg
         shell: pwsh
         timeout-minutes: 3
         run: |
           $exe = 'src\main\resources\v1zir\ffmpeg\windows-x86_64\ffmpeg.exe'
           & $exe -hide_banner -version | Select-Object -First 1
-          & $exe -nostdin -hide_banner -loglevel error -i .github\ffmpeg\test.mp4 -an -sn -dn -vf scale=160:90:flags=bilinear -pix_fmt rgba -f rawvideo frames.raw
-          if ($LASTEXITCODE -ne 0) { Write-Host "ffmpeg failed with $LASTEXITCODE"; exit 1 }
-          $bytes = (Get-Item frames.raw).Length
-          $frames = $bytes / (160 * 90 * 4)
-          Write-Host "FFMPEG decoded $bytes bytes, $frames frames"
-          if ($frames -lt 40) { exit 1 }
+          $dir = Join-Path $env:RUNNER_TEMP 'wallpapers (21) a b'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $failed = $false
+          foreach ($name in 'test.mp4', 'test-av1.mp4') {
+            $video = Join-Path $dir $name
+            Copy-Item (Join-Path '.github\ffmpeg' $name) $video
+            $raw = Join-Path $dir "$name.raw"
+            & $exe -nostdin -hide_banner -loglevel error -i $video -an -sn -dn -vf scale=160:90:flags=bilinear -pix_fmt rgba -f rawvideo $raw
+            if ($LASTEXITCODE -ne 0) { Write-Host "FFMPEG $name failed with $LASTEXITCODE"; $failed = $true; continue }
+            $bytes = (Get-Item $raw).Length
+            $frames = $bytes / (160 * 90 * 4)
+            Write-Host "FFMPEG $name decoded $bytes bytes, $frames frames"
+            if ($frames -lt 40) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
 
   window-screen:
     name: Windows window capture

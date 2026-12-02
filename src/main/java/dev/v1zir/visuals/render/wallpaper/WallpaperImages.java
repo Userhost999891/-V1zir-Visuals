@@ -76,6 +76,8 @@ public final class WallpaperImages {
 		private long lastUsed = System.nanoTime();
 		/** A video playing (the full size of a video wallpaper): its frames come from ffmpeg (VideoStream). */
 		private volatile VideoStream stream;
+		/** Why a video could not be read (see reason), or null. */
+		private volatile String why;
 
 		private Picture(Path file, boolean small) {
 			this.file = file;
@@ -246,11 +248,31 @@ public final class WallpaperImages {
 		return worker;
 	}
 
+	/**
+	 * Why a video wallpaper could not be read, once it failed: "blocked" (Windows or an antivirus stopped ffmpeg),
+	 * "missing" (no ffmpeg), "codec:av1" (a format ffmpeg here cannot read), "no-video" (no picture in the file), else
+	 * ffmpeg's own words. Null while it loads or plays, and for pictures.
+	 */
+	@Nullable
+	public static String reason(Wallpaper wallpaper, boolean small) {
+		if (!wallpaper.video()) return null;
+		Picture picture = (small ? SMALL : FULL).get(wallpaper.id);
+		return picture != null && picture.failed ? picture.why : null;
+	}
+
+	/** Why videos cannot play at all (no working ffmpeg), or null when they can. */
+	@Nullable
+	private static String noFfmpeg() {
+		return FFmpeg.available() ? null : String.valueOf(FFmpeg.problem());
+	}
+
 	/** Starts a video playing for a wallpaper (ffmpeg, on the wallpapers' thread). */
 	private static void play(Picture picture) {
 		worker().execute(() -> {
-			VideoStream video = FFmpeg.available() ? VideoStream.open(picture.file, VIDEO_SIZE) : null;
+			String missing = noFfmpeg();
+			VideoStream video = missing == null ? VideoStream.open(picture.file, VIDEO_SIZE) : null;
 			if (video == null) {
+				picture.why = missing != null ? missing : "no-video";
 				picture.failed = true;
 			} else if (picture.failed) {
 				// Freed while ffmpeg was starting.
@@ -265,14 +287,21 @@ public final class WallpaperImages {
 	private static void thumbnail(Picture picture) {
 		worker().execute(() -> {
 			Decoded decoded = null;
+			String why = noFfmpeg();
 			try {
-				int[] size = FFmpeg.available() ? FFmpeg.size(picture.file) : null;
+				int[] size = why == null ? FFmpeg.size(picture.file) : null;
+				if (why == null && size == null) why = "no-video";
 				if (size != null) {
 					float scale = Math.min(1f, SMALL_SIZE / (float) Math.max(size[0], size[1]));
 					int w = Math.max(2, Math.round(size[0] * scale));
 					int h = Math.max(2, Math.round(size[1] * scale));
-					byte[] rgba = FFmpeg.frame(picture.file, w, h, 1.0);
-					if (rgba == null) rgba = FFmpeg.frame(picture.file, w, h, 0.0);
+					FFmpeg.Frame frame = FFmpeg.frame(picture.file, w, h, 1.0);
+					if (frame.rgba() == null) frame = FFmpeg.frame(picture.file, w, h, 0.0);
+					byte[] rgba = frame.rgba();
+					if (rgba == null) {
+						why = frame.error();
+						V1zir.LOGGER.warn("Video wallpaper {} gives no picture: {} (codec {})", picture.file.getFileName(), why, FFmpeg.codec(picture.file));
+					}
 					if (rgba != null) {
 						int[] argb = new int[w * h];
 						for (int i = 0; i < argb.length; i++) {
@@ -284,9 +313,14 @@ public final class WallpaperImages {
 				}
 			} catch (Exception | LinkageError e) {
 				V1zir.LOGGER.warn("Could not read a frame of the video wallpaper {}", picture.file, e);
+				why = String.valueOf(e.getMessage());
 			}
-			if (decoded != null) DECODED.add(decoded);
-			else picture.failed = true;
+			if (decoded != null) {
+				DECODED.add(decoded);
+			} else {
+				picture.why = why;
+				picture.failed = true;
+			}
 		});
 	}
 

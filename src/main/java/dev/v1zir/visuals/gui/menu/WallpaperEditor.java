@@ -18,6 +18,7 @@ import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.TextureSetup;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
 
@@ -388,6 +389,30 @@ final class WallpaperEditor {
 		Render2D.icon(ctx, Icons.IMAGE, cx, cy - 5f, 14f, 0x66FFFFFF);
 		String text = failed ? (polish ? "Nie można odczytać pliku" : "Can't read this file") : (polish ? "Wczytywanie…" : "Loading…");
 		Render2D.textCentered(ctx, Fonts.medium(), text, cx, cy + 6f, 6.5f, 0x80FFFFFF);
+		// A video that cannot play says why: ffmpeg blocked or missing, a format it cannot read.
+		String why = failed ? why(WallpaperImages.reason(wallpaper, true)) : null;
+		if (why != null) {
+			why = Fonts.medium().trim(why, 5.5f, w - 12f);
+			Render2D.textCentered(ctx, Fonts.medium(), why, cx, cy + 15f, 5.5f, 0xB3FF8A8A);
+		}
+	}
+
+	/** What a video's failure means, in words for its card; null if there is nothing to say. */
+	@Nullable
+	private String why(@Nullable String reason) {
+		if (reason == null || reason.isBlank()) return null;
+		return switch (reason) {
+			case "blocked" -> polish ? "Windows lub antywirus blokuje ffmpeg" : "Windows or an antivirus blocks ffmpeg";
+			case "missing" -> polish ? "Brak ffmpeg do filmów" : "No ffmpeg to play videos";
+			case "no-video" -> polish ? "W pliku nie ma obrazu wideo" : "No video picture in this file";
+			default -> {
+				if (reason.startsWith("codec:")) {
+					String codec = reason.substring(6).toUpperCase(java.util.Locale.ROOT);
+					yield polish ? "Format " + codec + " nieobsługiwany, zapisz jako MP4 (H.264)" : codec + " is not supported, save it as MP4 (H.264)";
+				}
+				yield reason;
+			}
+		};
 	}
 
 	private void drawAddCard(DrawContext ctx, float x, float y, float w, float h, float radius, float near) {
@@ -399,8 +424,9 @@ final class WallpaperEditor {
 		Render2D.circle(ctx, cx, cy - r * 0.4f, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 20 * near)));
 		Render2D.icon(ctx, Icons.PLUS, cx, cy - r * 0.4f, r * 1.1f, 0xE6FFFFFF);
 		float size = Math.max(6.5f, Math.min(8.5f, h * 0.06f));
-		Render2D.textCentered(ctx, Fonts.semibold(), polish ? "Dodaj obraz" : "Add image", cx, cy + r * 0.8f + 2f, size, 0xE6FFFFFF);
-		Render2D.textCentered(ctx, Fonts.medium(), polish ? "PNG, JPG lub GIF" : "PNG, JPG or GIF", cx, cy + r * 0.8f + size + 5f, size * 0.85f, 0x80FFFFFF);
+		Render2D.textCentered(ctx, Fonts.semibold(), polish ? "Dodaj obraz lub film" : "Add image or video", cx, cy + r * 0.8f + 2f, size, 0xE6FFFFFF);
+		Render2D.textCentered(ctx, Fonts.medium(), polish ? "PNG, JPG, GIF, MP4 lub WebM" : "PNG, JPG, GIF, MP4 or WebM", cx, cy + r * 0.8f + size + 5f, size * 0.85f,
+			0x80FFFFFF);
 	}
 
 	/** Trash button in the corner of a focused picture; the first press arms it, the second deletes the file. */

@@ -43,6 +43,10 @@ git tag `n7.1.5` (commit `3a0867c2bfda4a4d4309ca1a8cbdc6175e67f587`); `tools/ffm
 configures and builds it exactly so. The mod runs it as a separate program to decode video wallpapers into frames;
 it does not link to it, and it can be replaced with any other ffmpeg. FFmpeg is a trademark of Fabrice Bellard,
 originator of the FFmpeg project.
+- AV1 videos are decoded by **dav1d 1.5.1** (https://code.videolan.org/videolan/dav1d), unchanged, built into that
+  ffmpeg.exe: Copyright (c) 2018-2019, VideoLAN and dav1d authors, **BSD 2-Clause licence** (its text ships as
+  `v1zir/ffmpeg/LICENSE-dav1d-BSD-2-Clause.txt`). Source: dav1d's git tag `1.5.1` (commit
+  `42b2b24fb8819f1ed3643aa9cf2a62f03868e3aa`).
 
 ## Code adapted from bkclient
 
