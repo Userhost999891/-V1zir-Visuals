@@ -2659,7 +2659,6 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 	}
 
-	/** The emote wheel, then four emotes on the player seen from the front: a wave, a dance, a bow halfway down and a spin. */
 	/**
 	 * Characters: your player turned into one (third person, from the front), standing and then walking, and another
 	 * one; the click GUI's Characters tab with its cards is shot with the other tabs.
@@ -2691,6 +2690,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 	}
 
+	/** The emote wheel, then every emote on the player seen from the front. */
 	private static void emotes(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		look(singleplayer, 30f, 10f);
 		boolean wasOn = context.computeOnClient(client -> {
@@ -2709,10 +2709,14 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(12);
 		context.takeScreenshot("emote-wheel-hover");
 		context.setScreen(() -> null);
-		for (String id : List.of("wave", "dance", "bow", "spin")) {
-			context.runOnClient(client -> EmotePlayer.play(Emote.byId(id)));
-			context.waitTicks(id.equals("bow") ? 8 : 12);
-			context.takeScreenshot("emote-" + id);
+		// Every emote, caught where its arms come closest to the body: the wave out at the side, the clap as the hands
+		// meet, the cheer at the top, the bow halfway down, the salute held at the brow, the shrug held.
+		String[][] moments = {{"wave", "12"}, {"clap", "15"}, {"cheer", "8"}, {"bow", "8"}, {"salute", "20"}, {"shrug", "14"},
+			{"dance", "12"}, {"spin", "12"}};
+		for (String[] moment : moments) {
+			context.runOnClient(client -> EmotePlayer.play(Emote.byId(moment[0])));
+			context.waitTicks(Integer.parseInt(moment[1]));
+			context.takeScreenshot("emote-" + moment[0]);
 		}
 		context.runOnClient(client -> {
 			EmotePlayer.reset();

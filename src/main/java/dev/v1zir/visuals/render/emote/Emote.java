@@ -146,8 +146,10 @@ public final class Emote {
 
 	// ------------------------------------------------------------------ the emotes
 	// Angles are the model's: an arm's pitch -90 points it forward and -180 straight up; its roll turns it outwards
-	// (positive for the right arm, negative for the left); a leg's pitch below zero swings it forward; the head's pitch
-	// above zero looks down. The root leans forward with its first value, turns with its second, tilts with its third.
+	// while it hangs below the shoulder (positive for the right arm, negative for the left) and the other way once it is
+	// raised above it; a leg's pitch below zero swings it forward; the head's pitch above zero looks down. The root leans
+	// forward with its first value, turns with its second, tilts with its third. Every emote is posed so that no arm or
+	// leg goes into the torso, the head or the other arm, for wide and slim arms alike (checked frame by frame).
 
 	private static final int S = 1;
 	private static final int OUT = 2;
@@ -155,16 +157,18 @@ public final class Emote {
 
 	static {
 		add(new Emote("wave", "Wave", Icons.HAND, 1.2f, true)
-			.rot(RIGHT_ARM, 0f, -165f, 0f, 22f, S, 0.3f, -165f, 0f, -8f, S, 0.6f, -165f, 0f, 22f, S, 0.9f, -165f, 0f, -8f, S, 1.2f, -165f, 0f, 22f, S)
+			.rot(RIGHT_ARM, 0f, -160f, 0f, -30f, S, 0.3f, -160f, 0f, -8f, S, 0.6f, -160f, 0f, -30f, S, 0.9f, -160f, 0f, -8f, S, 1.2f, -160f, 0f, -30f, S)
 			.rot(LEFT_ARM, 0f, 0f, 0f, -5f, S)
 			.rot(HEAD, 0f, -6f, -8f, 5f, S, 0.6f, -6f, -8f, 8f, S, 1.2f, -6f, -8f, 5f, S));
 		add(new Emote("clap", "Clap", Icons.SPARKLES, 0.5f, true)
-			.rot(RIGHT_ARM, 0f, -72f, -12f, 0f, S, 0.25f, -76f, -38f, 0f, IN, 0.5f, -72f, -12f, 0f, OUT)
-			.rot(LEFT_ARM, 0f, -72f, 12f, 0f, S, 0.25f, -76f, 38f, 0f, IN, 0.5f, -72f, 12f, 0f, OUT)
+			.rot(RIGHT_ARM, 0f, -80f, -8f, 0f, S, 0.25f, -84f, -26f, 0f, IN, 0.5f, -80f, -8f, 0f, OUT)
+			.shift(RIGHT_ARM, 0f, 0f, 0f, -0.8f, S)
+			.rot(LEFT_ARM, 0f, -80f, 8f, 0f, S, 0.25f, -84f, 26f, 0f, IN, 0.5f, -80f, 8f, 0f, OUT)
+			.shift(LEFT_ARM, 0f, 0f, 0f, -0.8f, S)
 			.rot(HEAD, 0f, 4f, 0f, 0f, S, 0.25f, -2f, 0f, 0f, S, 0.5f, 4f, 0f, 0f, S));
 		add(new Emote("cheer", "Cheer", Icons.PARTY_POPPER, 0.8f, true)
-			.rot(RIGHT_ARM, 0f, -168f, 0f, 20f, S, 0.4f, -176f, 0f, 30f, S, 0.8f, -168f, 0f, 20f, S)
-			.rot(LEFT_ARM, 0f, -168f, 0f, -20f, S, 0.4f, -176f, 0f, -30f, S, 0.8f, -168f, 0f, -20f, S)
+			.rot(RIGHT_ARM, 0f, -168f, 0f, -20f, S, 0.4f, -174f, 0f, -30f, S, 0.8f, -168f, 0f, -20f, S)
+			.rot(LEFT_ARM, 0f, -168f, 0f, 20f, S, 0.4f, -174f, 0f, 30f, S, 0.8f, -168f, 0f, 20f, S)
 			.rot(HEAD, 0f, -16f, 0f, 0f, S)
 			.rot(RIGHT_LEG, 0f, 6f, 0f, 3f, S, 0.4f, -4f, 0f, 3f, S, 0.8f, 6f, 0f, 3f, S)
 			.rot(LEFT_LEG, 0f, -4f, 0f, -3f, S, 0.4f, 6f, 0f, -3f, S, 0.8f, -4f, 0f, -3f, S)
@@ -177,7 +181,8 @@ public final class Emote {
 			.rot(LEFT_ARM, 0f, 0f, 0f, 0f, S, 0.6f, 25f, 25f, 0f, S, 1.6f, 25f, 25f, 0f, S, 2.4f, 0f, 0f, 0f, S)
 			.rot(HEAD, 0f, 0f, 0f, 0f, S, 0.6f, 18f, 0f, 0f, S, 1.6f, 18f, 0f, 0f, S, 2.4f, 0f, 0f, 0f, S));
 		add(new Emote("salute", "Salute", Icons.SHIELD, 2.0f, false)
-			.rot(RIGHT_ARM, 0f, 0f, 0f, 0f, S, 0.3f, -140f, -50f, 0f, OUT, 1.6f, -140f, -50f, 0f, S, 2.0f, 0f, 0f, 0f, S)
+			.rot(RIGHT_ARM, 0f, 0f, 0f, 0f, S, 0.16f, -120f, 0f, -26f, S, 0.3f, -150f, -24f, -12f, OUT, 1.6f, -150f, -24f, -12f, S, 1.72f, -135f, 0f, -26f,
+				S, 2.0f, 0f, 0f, 0f, S)
 			.rot(HEAD, 0f, 0f, 0f, 0f, S, 0.3f, -4f, 0f, 0f, S, 1.6f, -4f, 0f, 0f, S, 2.0f, 0f, 0f, 0f, S)
 			.rot(LEFT_ARM, 0f, 0f, 0f, -3f, S));
 		add(new Emote("shrug", "Shrug", Icons.SMILE, 1.4f, false)
@@ -189,8 +194,8 @@ public final class Emote {
 		add(new Emote("dance", "Dance", Icons.MUSIC, 1.0f, true)
 			.rot(ROOT, 0f, 0f, -12f, 0f, S, 0.5f, 0f, 12f, 0f, S, 1.0f, 0f, -12f, 0f, S)
 			.shift(ROOT, 0f, 0f, 0f, 0f, S, 0.25f, 0f, 0.07f, 0f, OUT, 0.5f, 0f, 0f, 0f, IN, 0.75f, 0f, 0.07f, 0f, OUT, 1.0f, 0f, 0f, 0f, IN)
-			.rot(RIGHT_ARM, 0f, -120f, 0f, 15f, S, 0.25f, -60f, 0f, 10f, S, 0.5f, -120f, 0f, 15f, S, 0.75f, -60f, 0f, 10f, S, 1.0f, -120f, 0f, 15f, S)
-			.rot(LEFT_ARM, 0f, -60f, 0f, -10f, S, 0.25f, -120f, 0f, -15f, S, 0.5f, -60f, 0f, -10f, S, 0.75f, -120f, 0f, -15f, S, 1.0f, -60f, 0f, -10f, S)
+			.rot(RIGHT_ARM, 0f, -120f, 0f, -12f, S, 0.25f, -60f, 0f, 10f, S, 0.5f, -120f, 0f, -12f, S, 0.75f, -60f, 0f, 10f, S, 1.0f, -120f, 0f, -12f, S)
+			.rot(LEFT_ARM, 0f, -60f, 0f, -10f, S, 0.25f, -120f, 0f, 12f, S, 0.5f, -60f, 0f, -10f, S, 0.75f, -120f, 0f, 12f, S, 1.0f, -60f, 0f, -10f, S)
 			.rot(RIGHT_LEG, 0f, -18f, 0f, 4f, S, 0.5f, 14f, 0f, 4f, S, 1.0f, -18f, 0f, 4f, S)
 			.rot(LEFT_LEG, 0f, 14f, 0f, -4f, S, 0.5f, -18f, 0f, -4f, S, 1.0f, 14f, 0f, -4f, S)
 			.rot(HEAD, 0f, 6f, 0f, -6f, S, 0.25f, -4f, 0f, 0f, S, 0.5f, 6f, 0f, 6f, S, 0.75f, -4f, 0f, 0f, S, 1.0f, 6f, 0f, -6f, S));

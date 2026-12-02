@@ -20,6 +20,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # Every emote, frame by frame: no arm or leg through the torso, the head or the other arm.
+      - name: Emotes stay out of the body
+        run: python3 tools/emotes/check.py src/main/java/dev/v1zir/visuals/render/emote/Emote.java
       - name: Build
         run: ./gradlew build --stacktrace
       - uses: actions/upload-artifact@v4
