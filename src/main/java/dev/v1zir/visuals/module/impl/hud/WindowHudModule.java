@@ -223,9 +223,9 @@ public final class WindowHudModule extends HudModule {
 			buttonY = barY - BUTTON / 2f;
 			boolean over = enlarged && mc.currentScreen instanceof ChatScreen && onButton(mouseX(), mouseY());
 			float lit = buttonLit.target(over ? 1f : 0f).get();
-			Render2D.round(ctx, buttonX, buttonY, BUTTON, BUTTON, 3f, ColorUtil.withAlpha(0xFFFFFFFF, Math.round((14f + 30f * lit) * t)));
-			int iconColor = ColorUtil.withAlpha(lit > 0.5f ? Theme.text() : Theme.textDim(), Math.round(255f * t));
-			Render2D.icon(ctx, Icons.MINUS, buttonX + BUTTON / 2f, barY, 6f, iconColor);
+			Render2D.round(ctx, buttonX, buttonY, BUTTON, BUTTON, 3f, ColorUtil.withAlpha(0xFFFFFFFF, Math.round((34f + 46f * lit) * t)));
+			Render2D.outline(ctx, buttonX, buttonY, BUTTON, BUTTON, 3f, 0.8f, ColorUtil.withAlpha(0xFFFFFFFF, Math.round((40f + 60f * lit) * t)));
+			Render2D.icon(ctx, Icons.MINUS, buttonX + BUTTON / 2f, barY, 6.5f, ColorUtil.withAlpha(Theme.text(), Math.round(255f * t)));
 			titleEnd = buttonX - 4f;
 		}
 		String name = suffix();
@@ -286,7 +286,7 @@ public final class WindowHudModule extends HudModule {
 		Render2D.outline(ctx, viewX, viewY, viewW, viewH, 4f, 1.2f, ColorUtil.withAlpha(Theme.accent(), held ? 230 : 160));
 	}
 
-	/** The picture in its place under the mouse: lit round its edge, and a label at its foot saying a click enlarges it. */
+	/** The picture in its place under the mouse: lit round its edge, and a label in its middle saying a click enlarges it. */
 	private void hint(DrawContext ctx, float shown) {
 		Render2D.outline(ctx, viewX, viewY, viewW, viewH, 4f, 1.2f, ColorUtil.withAlpha(Theme.accent(), Math.round(170f * shown)));
 		float size = 5f;
@@ -295,7 +295,8 @@ public final class WindowHudModule extends HudModule {
 		float labelW = Fonts.medium().width(label, size) + 10f;
 		float labelH = 10f;
 		float cx = viewX + viewW / 2f;
-		float top = viewY + viewH - labelH - 4f + (1f - shown) * 3f;
+		// In the middle: the chat's lines often cover the foot of a window in its place.
+		float top = viewY + (viewH - labelH) / 2f + (1f - shown) * 3f;
 		Render2D.round(ctx, cx - labelW / 2f, top, labelW, labelH, 5f, ColorUtil.withAlpha(0xFF000000, Math.round(170f * shown)));
 		Render2D.textCentered(ctx, Fonts.medium(), label, cx, Render2D.middle(Fonts.medium(), top + labelH / 2f, size), size,
 			ColorUtil.withAlpha(0xFFFFFFFF, Math.round(235f * shown)));
