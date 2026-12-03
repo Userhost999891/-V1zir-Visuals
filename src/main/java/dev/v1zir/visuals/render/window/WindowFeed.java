@@ -148,6 +148,11 @@ public final class WindowFeed {
 		}
 	}
 
+	/** Render thread: a picture shown as if the app had sent it (previews and the game tests). */
+	public void show(WindowCapture.Frame picture) {
+		texture.upload(picture);
+	}
+
 	/** Each client tick: after a click, the game stays in front of the app (WindowLookup.keepFront). */
 	public void tick() {
 		WindowLookup.keepFront(target);

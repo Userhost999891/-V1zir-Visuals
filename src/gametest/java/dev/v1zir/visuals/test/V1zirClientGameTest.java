@@ -20,6 +20,7 @@ import dev.v1zir.visuals.render.wallpaper.WallpaperStyle;
 import dev.v1zir.visuals.render.wallpaper.Wallpaper;
 import dev.v1zir.visuals.render.wallpaper.FFmpeg;
 import dev.v1zir.visuals.mixin.ChatHudAccessor;
+import dev.v1zir.visuals.render.window.WindowCapture;
 import dev.v1zir.visuals.render.world.ChunkAnimation;
 import dev.v1zir.visuals.module.impl.visuals.ChunkAnimatorModule;
 import dev.v1zir.visuals.gui.menu.ConsoleMenu;
@@ -66,6 +67,7 @@ import dev.v1zir.visuals.module.impl.hud.InventoryModule;
 import dev.v1zir.visuals.module.impl.hud.ItemCounterModule;
 import dev.v1zir.visuals.module.impl.hud.KeybindsModule;
 import dev.v1zir.visuals.module.impl.hud.StaffListModule;
+import dev.v1zir.visuals.module.impl.hud.WindowHudModule;
 import dev.v1zir.visuals.module.impl.hud.PlayerInfoModule;
 import dev.v1zir.visuals.module.impl.hud.RadarModule;
 import dev.v1zir.visuals.module.impl.hud.WorldInfoModule;
@@ -156,6 +158,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -1668,11 +1671,76 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			ModuleManager.get(KeybindsModule.class).show.set("Active binds");
 			ModuleManager.get(StaffListModule.class).count.reset();
 		});
+		windowHud(context);
 		singleplayer.getServer().runCommand("team remove v1zir_staff");
 		singleplayer.getServer().runCommand("clear @a");
 		singleplayer.getServer().runCommand("effect clear @a minecraft:strength");
 		singleplayer.getServer().runCommand("effect clear @a minecraft:fire_resistance");
 		context.runOnClient(client -> client.options.getParticles().setValue(particles));
+	}
+
+	/**
+	 * Window HUD with a picture of its own (there is no app to show on Linux): with the chat open, the mouse over it
+	 * shows the hint, a click brings it up large over the chat (V1ZIR-WINDOW-HUD: up large, true), a click beside it
+	 * takes it back (false).
+	 */
+	private static void windowHud(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			WindowHudModule window = ModuleManager.get(WindowHudModule.class);
+			window.app.set("Notepad.exe");
+			window.preview(testWindow(640, 400));
+		});
+		context.setScreen(() -> new ChatScreen("", false));
+		context.waitTicks(5);
+		float[] at = context.computeOnClient(client -> {
+			WindowHudModule window = ModuleManager.get(WindowHudModule.class);
+			int sw = client.getWindow().getScaledWidth(), sh = client.getWindow().getScaledHeight();
+			return new float[]{window.x(sw), window.y(sh), window.width(), window.height(), (float) client.getWindow().getScaleFactor()};
+		});
+		context.getInput().setCursorPos((at[0] + at[2] / 2f) * at[4], (at[1] + at[3] / 2f + 6f) * at[4]);
+		context.waitTicks(10);
+		context.takeScreenshot("window-hud-hint");
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(3);
+		context.takeScreenshot("window-hud-growing");
+		context.waitTicks(17);
+		context.takeScreenshot("window-hud-enlarged");
+		System.out.println("V1ZIR-WINDOW-HUD up large " + context.computeOnClient(client -> ModuleManager.get(WindowHudModule.class).modal()));
+		context.getInput().setCursorPos(4 * at[4], 4 * at[4]);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(20);
+		System.out.println("V1ZIR-WINDOW-HUD up large after a click beside it " + context.computeOnClient(client -> ModuleManager.get(WindowHudModule.class).modal()));
+		context.takeScreenshot("window-hud-back");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> ModuleManager.get(WindowHudModule.class).setEnabled(false, false));
+	}
+
+	/** A made-up app's window: a dark page with a sidebar, a search field, three cards and a list (RGBA, rows from the top). */
+	private static WindowCapture.Frame testWindow(int w, int h) {
+		ByteBuffer pixels = ByteBuffer.allocateDirect(w * h * 4);
+		int[] cards = {0xFF7C5CFF, 0xFF2EC4B6, 0xFFFF6B9A};
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				int c = x < 150 ? 0xFF1E1E26 : y < 48 ? 0xFF22222C : 0xFF16161C;
+				if (x >= 20 && x < 130 && y >= 70 && y < 250 && (y - 70) % 34 < 20) c = (y - 70) / 34 == 1 ? 0xFF4A3F8C : 0xFF30303C;
+				if (x >= 170 && x < 420 && y >= 12 && y < 36) c = 0xFF2E2E3A;
+				for (int k = 0; k < 3; k++) {
+					int left = 170 + k * 152;
+					if (x >= left && x < left + 140 && y >= 70 && y < 220) {
+						float shade = 0.65f + 0.35f * (y - 70) / 150f;
+						int base = cards[k];
+						c = 0xFF000000 | (int) (((base >> 16) & 0xFF) * shade) << 16 | (int) (((base >> 8) & 0xFF) * shade) << 8 | (int) ((base & 0xFF) * shade);
+					}
+				}
+				if (x >= 170 && y >= 244 && y < 384 && (y - 244) % 28 < 16) {
+					int row = (y - 244) / 28;
+					if (x < 170 + 300 - row * 40) c = 0xFF2A2A34;
+				}
+				pixels.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+			}
+		}
+		pixels.flip();
+		return new WindowCapture.Frame(pixels, w, h);
 	}
 
 	/** The Target HUD on a pig under the crosshair (how it picks a target without a fight): the face cut from the pig's own texture. */

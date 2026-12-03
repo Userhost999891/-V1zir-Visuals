@@ -10,6 +10,7 @@ import dev.v1zir.visuals.module.setting.NumberSetting;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.window.WindowCapture;
 import dev.v1zir.visuals.render.window.WindowFeed;
 import dev.v1zir.visuals.render.window.WindowLookup;
 import dev.v1zir.visuals.util.Anim;
@@ -54,6 +55,8 @@ public final class WindowHudModule extends HudModule {
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 1.0, 0.4, 1.0, 0.05));
 
 	private final WindowFeed feed = new WindowFeed("Window HUD", app::get, fps::get);
+	/** On with a preview's picture and no app (WindowHudModule.preview). */
+	private boolean previewing;
 	/** Up large over the chat, and how far it has grown there (0 in its place, 1 up large). */
 	private boolean enlarged;
 	private final Anim grow = new Anim(0f, 13f);
@@ -89,8 +92,19 @@ public final class WindowHudModule extends HudModule {
 		return name.toLowerCase().endsWith(".exe") ? name.substring(0, name.length() - 4) : name;
 	}
 
+	/**
+	 * Turns the module on showing this picture as if the app had sent it, without looking for the app (which only works
+	 * on Windows): previews and the game tests, on any system. Render thread.
+	 */
+	public void preview(WindowCapture.Frame picture) {
+		previewing = true;
+		setEnabled(true, false);
+		feed.show(picture);
+	}
+
 	@Override
 	protected void onEnable() {
+		if (previewing) return;
 		if (!WindowLookup.supported()) {
 			Notifications.push(Icons.APP_WINDOW, "Window HUD", "Works on Windows only", false);
 			setEnabled(false, false);
@@ -106,6 +120,7 @@ public final class WindowHudModule extends HudModule {
 		if (leftHeld) release(true);
 		if (rightHeld) release(false);
 		enlarged = false;
+		previewing = false;
 		grow.snap(0f);
 		feed.close();
 	}
