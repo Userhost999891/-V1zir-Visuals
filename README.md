@@ -210,9 +210,13 @@ zminimalizowane do zasobnika się nie pokazują. Po kliknięciu gra zostaje na w
 (przeglądarka, Spotify, Discord) próbuje wyskoczyć przed nią.
 
 **Window HUD** – to samo co Window Screen, ale na HUD: okno aplikacji na żywo w szklanym panelu, z nazwą
-aplikacji i tytułem okna na pasku. Przy otwartym czacie działa jak zwykłe okno: klik (lewy i prawy),
-przeciąganie i kółko myszy trafiają do aplikacji, a za pasek przesuwa się cały panel. Szerokość (Width, % ekranu),
-Capture FPS i przezroczystość (Opacity) w ustawieniach. Tylko na Windowsie.
+aplikacji i tytułem okna na pasku. Przy otwartym czacie **kliknięcie okna płynnie powiększa je na środek ekranu**
+(gra lekko przyciemniona, czat dalej widać na dole) i tam działa jak zwykłe okno: klik (lewy i prawy),
+przeciąganie i kółko myszy trafiają do aplikacji. Z powrotem na miejsce wraca przyciskiem `–` na pasku, kliknięciem
+obok okna albo po zamknięciu czatu (Esc). Na swoim miejscu za pasek przesuwa się cały panel, a kółko myszy
+przewija aplikację bez powiększania. Ustawienia: Click to enlarge (wyłączone = okno działa od razu na swoim
+miejscu, jak wcześniej), Enlarged width (szerokość po powiększeniu, % ekranu), szerokość na miejscu (Width),
+Capture FPS i przezroczystość (Opacity). Tylko na Windowsie.
 
 ### Messages – emotki
 W naszym czacie (Messages) emotki jak na Discordzie: `:sob:`, `:skull:`, `:heart:` i reszta nazw z Discorda

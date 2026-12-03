@@ -31,6 +31,7 @@ import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 /** Draws every enabled HUD module through Fabric's HUD element registry. */
 public final class HudRenderer {
@@ -70,16 +71,19 @@ public final class HudRenderer {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof ChatScreen chat) {
 				// What no element or bubble took starts moving the element under it (HudDrag).
-				ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
-					!(BkChat.on() && BkChat.click(chat, click.x(), click.y(), click.button())) && !click(click.x(), click.y(), click.button())
-						&& !HudDrag.press(click.x(), click.y(), click.button(), s.width, s.height));
+				// An element up over the chat (Window HUD enlarged) takes every click alone.
+				ScreenMouseEvents.allowMouseClick(screen).register((s, click) -> !modalClick(click.x(), click.y(), click.button())
+					&& !(BkChat.on() && BkChat.click(chat, click.x(), click.y(), click.button())) && !click(click.x(), click.y(), click.button())
+					&& !HudDrag.press(click.x(), click.y(), click.button(), s.width, s.height));
 				ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
 					!scroll(mouseX, mouseY, vertical) && !(BkChat.on() && BkChat.scroll(mouseX, mouseY, vertical)));
 				if (BkChat.on()) BkChat.layoutField(chat);
 				ScreenEvents.beforeRender(screen).register((s, ctx, mouseX, mouseY, delta) -> {
 					if (BkChat.on()) BkChat.renderInput(ctx, chat);
 				});
-				ScreenEvents.afterRender(screen).register((s, ctx, mouseX, mouseY, delta) -> HudDrag.render(ctx, mouseX, mouseY, s.width, s.height));
+				ScreenEvents.afterRender(screen).register((s, ctx, mouseX, mouseY, delta) -> {
+					if (!over(ctx, s.width, s.height)) HudDrag.render(ctx, mouseX, mouseY, s.width, s.height);
+				});
 				ScreenEvents.remove(screen).register(s -> HudDrag.release());
 			}
 			// The island shows the click GUI opening and closing, drawn over it while it is open. Screen events
@@ -127,8 +131,49 @@ public final class HudRenderer {
 		return false;
 	}
 
+	/** The element up over the open chat that takes every click and the wheel (Window HUD enlarged), or null. */
+	@Nullable
+	private static HudModule modal() {
+		for (HudModule hud : ModuleManager.hud()) {
+			if (hud.isEnabled() && hud.modal()) return hud;
+		}
+		return null;
+	}
+
+	/** A click while an element is up over the chat goes to it alone; true if one is. */
+	private static boolean modalClick(double x, double y, int button) {
+		HudModule up = modal();
+		if (up == null) return false;
+		up.mouseClicked(x, y, button);
+		return true;
+	}
+
+	/** Draws what the HUD elements show over the open chat (Window HUD enlarged); true if one drew something. */
+	private static boolean over(DrawContext ctx, int width, int height) {
+		MinecraftClient mc = V1zir.mc();
+		if (mc.player == null) return false;
+		boolean drawn = false;
+		for (HudModule hud : ModuleManager.hud()) {
+			if (!hud.isEnabled()) continue;
+			try {
+				drawn |= hud.renderOver(ctx, width, height);
+			} catch (RuntimeException | LinkageError | StackOverflowError e) {
+				AntiCrashModule.moduleFailed(hud, "drawing", e);
+				hud.setEnabled(false, false);
+			}
+		}
+		Render2D.setAlpha(1f);
+		return drawn;
+	}
+
 	/** Offers the mouse wheel to the visible HUD elements (Window HUD); true if one used it. */
 	public static boolean scroll(double x, double y, double amount) {
+		// An element up over the chat keeps the wheel from all under it.
+		HudModule up = modal();
+		if (up != null) {
+			if (amount != 0) up.mouseScrolled(x, y, amount);
+			return true;
+		}
 		if (amount == 0) return false;
 		for (HudModule hud : ModuleManager.hud()) {
 			if (hud.isEnabled() && hud.hasContent() && hud.mouseScrolled(x, y, amount)) return true;

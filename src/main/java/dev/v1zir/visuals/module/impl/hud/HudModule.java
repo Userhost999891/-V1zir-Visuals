@@ -107,6 +107,22 @@ public abstract class HudModule extends Module {
 		return false;
 	}
 
+	/**
+	 * True while the element is up over the open chat and takes every click and the wheel there (Window HUD enlarged):
+	 * then nothing under it gets them.
+	 */
+	public boolean modal() {
+		return false;
+	}
+
+	/**
+	 * Draws over the open chat, after it and above everything else (Window HUD enlarged); true if it drew something
+	 * there (the HUD's dragging outlines are then left out).
+	 */
+	public boolean renderOver(DrawContext ctx, int screenWidth, int screenHeight) {
+		return false;
+	}
+
 	/** Whether there is something to show right now (TargetHud hides without a target). */
 	public boolean hasContent() {
 		return true;
