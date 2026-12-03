@@ -28,6 +28,7 @@ public final class WindowLookup {
 	private static final Set<String> NO_INPUT = Set.of("Intermediate D3D Window");
 	private static final int WS_EX_TOOLWINDOW = 0x80;
 	private static final int WS_EX_APPWINDOW = 0x40000;
+	private static final int WS_EX_NOACTIVATE = 0x8000000;
 	private static final int GW_OWNER = 4;
 	private static final int GW_HWNDPREV = 3;
 	private static final int LSFW_LOCK = 1;
@@ -86,15 +87,16 @@ public final class WindowLookup {
 
 	/**
 	 * The file name of the app of a window you could switch to (as Alt+Tab lists them), not this game's, or null: shown
-	 * and titled, not hidden by Windows (a suspended app's or another desktop's window), no tool window or dialog of
-	 * another window, and of a real size. Apps running only in the background have no such window.
+	 * and titled, not hidden by Windows (a suspended app's or another desktop's window), no tool window, overlay or
+	 * dialog of another window, and of a real size. Apps running only in the background have no such window.
 	 */
 	@Nullable
 	private static String image(WinDef.HWND hwnd) {
 		if (!User32.INSTANCE.IsWindowVisible(hwnd) || User32.INSTANCE.GetWindowTextLength(hwnd) == 0) return null;
 		int style = User32.INSTANCE.GetWindowLong(hwnd, User32.GWL_EXSTYLE);
 		boolean appWindow = (style & WS_EX_APPWINDOW) != 0;
-		if ((style & WS_EX_TOOLWINDOW) != 0 && !appWindow) return null;
+		// Tool windows and overlays that never take the keys (a game overlay, a notification) are not apps' windows.
+		if ((style & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0 && !appWindow) return null;
 		if (!appWindow && User32.INSTANCE.GetWindow(hwnd, new WinDef.DWORD(GW_OWNER)) != null) return null;
 		if (cloaked(hwnd)) return null;
 		WinDef.RECT rect = new WinDef.RECT();
