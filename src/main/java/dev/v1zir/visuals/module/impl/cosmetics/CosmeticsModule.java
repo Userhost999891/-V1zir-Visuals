@@ -5,10 +5,12 @@ import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
+import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
 import dev.v1zir.visuals.render.cosmetic.CustomCapes;
 import dev.v1zir.visuals.render.cosmetic.TextureCape;
 import dev.v1zir.visuals.render.model.Wearable;
 import dev.v1zir.visuals.render.model.Wearables;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -56,6 +58,8 @@ public final class CosmeticsModule extends Module {
 
 	public CosmeticsModule() {
 		super("Cosmetics", "Hats, wings, capes and more on your player", Category.COSMETICS);
+		// The capes wave with the game's ticks (CapeChain), as bkclient's do.
+		ClientTickEvents.END_CLIENT_TICK.register(CosmeticsFeature::tick);
 	}
 
 	/** "None", bkclient's capes, then your own. */

@@ -20,11 +20,11 @@ import java.util.Map;
 
 /**
  * Cosmetics on players: the hat on the head, wings and the cape on the back, following the model's pose (looking
- * around, sneaking, swimming, flying) because they are drawn in the space of its head and body. A cape is cloth,
- * simulated for each wearer (CapeCloth) and kept off the back, the legs and the arms as they are posed this frame;
- * the world and the screens that show a player (the inventory, the Cosmetics tab) each have their own, as they turn
- * the player differently. Runs wherever the player model is drawn, and never in first person, where the model is not
- * drawn. Other players only when the module says so.
+ * around, sneaking, swimming, flying) because they are drawn in the space of its head and body. A picture cape waves
+ * on a chain of its own for each wearer (CapeChain), moved with the game's ticks by the wearer's motion, as bkclient's
+ * capes wave; the screens that show a player (the inventory, the Cosmetics tab) draw the same one. Runs wherever the
+ * player model is drawn, and never in first person, where the model is not drawn. Other players only when the module
+ * says so.
  */
 public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
 	/** Set while the world is being drawn (WorldRendererMixin): players drawn otherwise are on a screen. */
@@ -32,6 +32,10 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 
 	private static final Map<Integer, Cloth> WORLD = new HashMap<>();
 	private static final Map<Integer, Cloth> SCREEN = new HashMap<>();
+	/** Each wearer's cape chain, by entity id; and one hanging still for a player drawn with none (not in the world). */
+	private static final Map<Integer, CapeChain> CHAINS = new HashMap<>();
+	private static final CapeChain HANGING = new CapeChain();
+	private static long ticks;
 	private static long lastSweep;
 	private static final Matrix4f TO_WORLD = new Matrix4f();
 	private static final Matrix4f BODY_INVERSE = new Matrix4f();
@@ -87,15 +91,20 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 			matrices.push();
 			root.applyTransform(matrices);
 			model.body.applyTransform(matrices);
-			if (cape != null || picture != null) {
+			if (cape != null) {
 				CapeCloth cloth = cloth(state.id);
 				floors(cloth, model, armor, !state.equippedLegsStack.isEmpty(), wings != null);
 				toWorld(TO_WORLD, state, model, armor);
 				cloth.update(System.nanoTime(), TO_WORLD, state.x, state.y, state.z);
 				matrices.push();
 				if (armor > 0f) matrices.translate(0f, 0f, armor / 16f);
-				if (cape != null) CosmeticRenderer.submit(matrices, queue, cape, light, motion, cloth);
-				else TextureCape.submit(matrices, queue, picture, light, cloth);
+				CosmeticRenderer.submit(matrices, queue, cape, light, motion, cloth);
+				matrices.pop();
+			} else if (picture != null) {
+				matrices.push();
+				if (armor > 0f) matrices.translate(0f, 0f, armor / 16f);
+				CapeChain chain = CHAINS.getOrDefault(state.id, HANGING);
+				TextureCape.submit(matrices, queue, picture, light, chain, mc.getRenderTickCounter().getTickProgress(false));
 				matrices.pop();
 			}
 			if (wings != null) {
@@ -106,6 +115,25 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 			}
 			matrices.pop();
 		}
+	}
+
+	/**
+	 * Each game tick: the capes of the players wearing one move on (yours, and others' near you when they are shown);
+	 * the chains of players gone are forgotten.
+	 */
+	public static void tick(MinecraftClient client) {
+		ticks++;
+		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
+		if (module == null || !module.isEnabled() || client.world == null || client.player == null || module.textureCape() == null) {
+			CHAINS.clear();
+			return;
+		}
+		for (net.minecraft.client.network.AbstractClientPlayerEntity player : client.world.getPlayers()) {
+			boolean self = player == client.player;
+			if (!self && (!module.others.on() || player.squaredDistanceTo(client.player) > OTHERS_RANGE * OTHERS_RANGE)) continue;
+			CHAINS.computeIfAbsent(player.getId(), id -> new CapeChain()).tick(player, ticks);
+		}
+		CHAINS.values().removeIf(chain -> chain.ticked != ticks);
 	}
 
 	/** This wearer's cloth in the world or on a screen, forgetting wearers not seen for a while. */

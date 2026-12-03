@@ -96,5 +96,6 @@ published.
 The **capes** in `assets/v1zir/textures/capes` are pictures from
 bkclient's cape folders (`custom` and `team`), Copyright (c) 2026 bkclient, used under its licence. Changed: renamed;
 the capes of Mojang and Microsoft, those with real brands' or other clients' logos and bkclient's own animated cape
-are left out. They are worn on this mod's own cloth simulation (bkclient's cape renderer is not used). The characters depict internet meme characters; their names
+are left out. They wave on this mod's own cape chain (CapeChain), written to move as bkclient's capes move; bkclient's
+cape code itself is not used (it is the WaveyCapes mod's, by tr7zw, whose licence does not allow putting it in another mod). The characters depict internet meme characters; their names
 are shown as they are commonly known.

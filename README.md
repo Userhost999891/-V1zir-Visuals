@@ -71,7 +71,8 @@ więc ziemia pod nogami się nie rusza; działa w zwykłym rendererze gry i w So
 **Cosmetics** (to, co nosi twoja postać; widzisz to tylko ty, a w ustawieniach można to pokazać też na innych
 graczach): kosmetyki z bkclient – 40 czapek, 20 par skrzydeł (anielskie, demoniczne i smocze machają same, szybciej
 w locie, a na elytrze szybują), na plecy Labubu, Snoopy i laska maga, 16 par uszu, 16 ogonów, 16 par łapek, 12 par
-pończoch i 16 zwierzęcych głów; 30 peleryn z bkclient na falującym materiale z fizyką – oraz nasze własne czapki
+pończoch i 16 zwierzęcych głów; 30 peleryn z bkclient, które falują tak jak w bkclient (16 pasów na łańcuchu z fizyką:
+zostają w tyle przy biegu, podrywają się przy kucnięciu i spadaniu, kołyszą na boki, lekko falują od wiatru) – oraz nasze własne czapki
 i skrzydła. **Własne peleryny**: wrzuć zdjęcie albo GIF do `config/v1zir/capes` (nazwa pliku to nazwa peleryny),
 a pojawi się na półce Capes przy następnym otwarciu Click GUI. Obrazek 2:1 to gotowa tekstura peleryny (64×32
 albo większa), 22×17 to sama jej część z szablonu, a każde inne zdjęcie zostaje przycięte do kształtu peleryny

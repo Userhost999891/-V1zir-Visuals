@@ -16,9 +16,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -28,9 +26,9 @@ import java.util.Map;
 
 /**
  * Capes that are a picture: bkclient's, and your own (CustomCapes: pictures and GIFs in config/v1zir/capes). A cape
- * texture in the game's layout (64 by 32, or any size twice as wide as tall), worn on the same simulated cloth as
- * this mod's other capes (CapeCloth): its outside on the outer face, its inside on the inner one, half a pixel thick
- * with its edges. A cape of a GIF has a texture per frame and shows the one due.
+ * texture in the game's layout (64 by 32, or any size twice as wide as tall), worn waving on its chain (CapeChain) as
+ * bkclient's capes wave: sixteen bands down its height, its outside on the outer face, its inside on the inner one, a
+ * pixel thick with its edges. A cape of a GIF has a texture per frame and shows the one due.
  * <p>
  * The pictures of the built-in capes are bkclient's (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md).
@@ -130,10 +128,6 @@ public final class TextureCape {
 		return out;
 	}
 
-	/** How far the outer and the inner face lie from the cloth, pixels. */
-	private static final float OUT = 0.25f;
-	private static final float IN = 0.25f;
-	private static final Quaternionf FLIP = new Quaternionf().rotationZ((float) Math.PI);
 	private static final Map<Identifier, Image> IMAGES = new HashMap<>();
 
 	/** Their titles, for the Cape setting. */
@@ -153,18 +147,47 @@ public final class TextureCape {
 	}
 
 	/**
-	 * Submits the cape lying on its cloth, the matrices in the wearer's body space (as CosmeticRenderer.submit takes
-	 * them for this mod's own capes).
+	 * Submits the cape waving on its chain (CapeChain, between its last two ticks by delta), the matrices in the wearer's
+	 * body space: sixteen bands down its height, each turned about its top edge to the chain's slope there and moved
+	 * with its point, the whole cape leaning back a little with a faint ripple of wind running down it. Each band's top
+	 * edge lies on the band above's frame, so the bands join without a gap.
 	 */
-	public static void submit(MatrixStack matrices, OrderedRenderCommandQueue queue, TextureCape cape, int light, CapeCloth cloth) {
-		// The cloth as it is now: the queue draws later, after other wearers may have moved theirs.
-		float[] frames = new float[CapeCloth.COUNT * 12];
-		cloth.frames(frames);
-		matrices.push();
-		matrices.multiply(FLIP);
-		matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
-		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(cape.texture()), new Draw(frames, light));
-		matrices.pop();
+	public static void submit(MatrixStack matrices, OrderedRenderCommandQueue queue, TextureCape cape, int light, CapeChain chain, float delta) {
+		int n = CapeChain.POINTS;
+		Matrix4f[] bands = new Matrix4f[n];
+		float[] top = new float[3];
+		float[] at = new float[3];
+		float[] next = new float[3];
+		chain.at(0, delta, top);
+		// The wind: a ripple of 3 degrees running down the cape, once round in a little over a second.
+		float ripple = (System.currentTimeMillis() % 1080L) / 1080f;
+		for (int i = 0; i < n; i++) {
+			chain.at(i, delta, at);
+			// Where the point is against where it would hang: behind the shoulders only, below or above, to the side.
+			float back = Math.min(0f, at[0] - top[0]);
+			float drop = top[1] - i - at[1];
+			float side = top[2] - at[2];
+			float slope = slope(chain, i, delta, at, next);
+			float wind = 3f * (float) Math.sin(2.0 * Math.PI * ((i + 1) / (float) n - ripple));
+			float hinge = 0.03f + i / 16f;
+			bands[i] = new Matrix4f()
+				.translate(0f, 0f, 2f / 16f)
+				.rotateX((float) Math.toRadians(6f + wind))
+				.rotateY((float) Math.PI)
+				.translate(-side / 16f, drop / 16f, back / 16f)
+				.translate(0f, hinge, -0.03f)
+				.rotateX((float) Math.toRadians(-slope))
+				.translate(0f, -hinge, 0.03f);
+		}
+		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(cape.texture()), new Ribbon(bands, light));
+	}
+
+	/** The chain's slope at band i, in degrees (0 hanging straight down); the last band takes the one above's. */
+	private static float slope(CapeChain chain, int i, float delta, float[] a, float[] b) {
+		int k = Math.min(i, CapeChain.POINTS - 2);
+		chain.at(k, delta, a);
+		chain.at(k + 1, delta, b);
+		return (float) Math.toDegrees(Math.atan2(b[0] - a[0], b[1] - a[1])) + 180f;
 	}
 
 	/**
@@ -195,75 +218,93 @@ public final class TextureCape {
 		public static final float V1 = 17f / 32f;
 	}
 
-	/** One cape this frame: writes its faces from the cloth's frames when the queue reaches it. */
-	private record Draw(float[] frames, int light) implements OrderedRenderCommandQueue.Custom {
+	/**
+	 * One waving cape this frame (its bands' frames taken when it was submitted): the outer and inner faces of each band
+	 * shaded smoothly into the next, its edges down both sides, and the top and the bottom.
+	 */
+	private record Ribbon(Matrix4f[] bands, int light) implements OrderedRenderCommandQueue.Custom {
+		/** Half its width (10 pixels), its thickness (1) and the height of a band (1 of 16), blocks. */
+		private static final float HALF = 5f / 16f;
+		private static final float THICK = 1f / 16f;
+		private static final float BAND = 1f / 16f;
+
 		@Override
 		public void render(MatrixStack.Entry entry, VertexConsumer consumer) {
-			Matrix4f m = entry.getPositionMatrix();
-			Matrix3f nm = entry.getNormalMatrix();
-			Vector3f p = new Vector3f();
-			Vector3f n = new Vector3f();
-			int cols = CapeCloth.COLS;
-			int rows = CapeCloth.ROWS;
-			for (int r = 0; r < rows - 1; r++) {
-				for (int c = 0; c < cols - 1; c++) {
-					int a = r * cols + c;
-					int b = a + 1;
-					int d = a + cols;
-					int e = d + 1;
-					float u0 = (1 + c) / 64f;
-					float u1 = (2 + c) / 64f;
-					float v0 = (1 + r) / 32f;
-					float v1 = (2 + r) / 32f;
-					// The outside, seen from behind the wearer as the picture is drawn; the inside mirrored.
-					sheet(consumer, m, nm, p, n, a, d, e, b, OUT, 9, 1f, u0, v0, u0, v1, u1, v1, u1, v0);
-					float w0 = (22 - c) / 64f;
-					float w1 = (21 - c) / 64f;
-					sheet(consumer, m, nm, p, n, b, e, d, a, -IN, 9, -1f, w1, v0, w1, v1, w0, v1, w0, v0);
+			int n = bands.length;
+			Matrix4f[] m = new Matrix4f[n];
+			for (int i = 0; i < n; i++) m[i] = new Matrix4f(entry.getPositionMatrix()).mul(bands[i]);
+			// Each band's outer face turns its own way: the normal at an edge is the two bands' there between them.
+			Vector3f[] face = new Vector3f[n];
+			for (int i = 0; i < n; i++) {
+				Matrix4f up = m[Math.max(0, i - 1)];
+				face[i] = normal(at(up, HALF, i * BAND, -THICK), at(up, -HALF, i * BAND, -THICK), at(m[i], HALF, (i + 1) * BAND, -THICK));
+			}
+			for (int i = 0; i < n; i++) {
+				Matrix4f up = m[Math.max(0, i - 1)];
+				Matrix4f own = m[i];
+				float y0 = i * BAND;
+				float y1 = (i + 1) * BAND;
+				float v0 = (i + 1) / 32f;
+				float v1 = (i + 2) / 32f;
+				Vector3f nTop = blend(face[i], face[Math.max(0, i - 1)]);
+				Vector3f nBottom = blend(face[i], face[Math.min(n - 1, i + 1)]);
+				// The outside (the picture's left half).
+				vertex(consumer, up, HALF, y0, -THICK, 11f / 64f, v0, nTop);
+				vertex(consumer, up, -HALF, y0, -THICK, 1f / 64f, v0, nTop);
+				vertex(consumer, own, -HALF, y1, -THICK, 1f / 64f, v1, nBottom);
+				vertex(consumer, own, HALF, y1, -THICK, 11f / 64f, v1, nBottom);
+				// The inside, against the back.
+				Vector3f iTop = new Vector3f(nTop).negate();
+				Vector3f iBottom = new Vector3f(nBottom).negate();
+				vertex(consumer, up, -HALF, y0, 0f, 22f / 64f, v0, iTop);
+				vertex(consumer, up, HALF, y0, 0f, 12f / 64f, v0, iTop);
+				vertex(consumer, own, HALF, y1, 0f, 12f / 64f, v1, iBottom);
+				vertex(consumer, own, -HALF, y1, 0f, 22f / 64f, v1, iBottom);
+				// The edges down the sides.
+				Vector3f left = normal(at(own, -HALF, y1, 0f), at(own, -HALF, y1, -THICK), at(up, -HALF, y0, 0f));
+				vertex(consumer, own, -HALF, y1, 0f, 0f, v1, left);
+				vertex(consumer, own, -HALF, y1, -THICK, 1f / 64f, v1, left);
+				vertex(consumer, up, -HALF, y0, -THICK, 1f / 64f, v0, left);
+				vertex(consumer, up, -HALF, y0, 0f, 0f, v0, left);
+				Vector3f right = normal(at(own, HALF, y1, -THICK), at(own, HALF, y1, 0f), at(up, HALF, y0, -THICK));
+				vertex(consumer, own, HALF, y1, -THICK, 11f / 64f, v1, right);
+				vertex(consumer, own, HALF, y1, 0f, 12f / 64f, v1, right);
+				vertex(consumer, up, HALF, y0, 0f, 12f / 64f, v0, right);
+				vertex(consumer, up, HALF, y0, -THICK, 11f / 64f, v0, right);
+				if (i == 0) {
+					Vector3f lid = normal(at(own, HALF, 0f, 0f), at(own, -HALF, 0f, 0f), at(own, HALF, 0f, -THICK));
+					vertex(consumer, own, HALF, 0f, 0f, 11f / 64f, 1f / 32f, lid);
+					vertex(consumer, own, -HALF, 0f, 0f, 1f / 64f, 1f / 32f, lid);
+					vertex(consumer, own, -HALF, 0f, -THICK, 1f / 64f, 0f, lid);
+					vertex(consumer, own, HALF, 0f, -THICK, 11f / 64f, 0f, lid);
+				}
+				if (i == n - 1) {
+					Vector3f hem = normal(at(own, HALF, y1, -THICK), at(own, -HALF, y1, -THICK), at(own, HALF, y1, 0f));
+					vertex(consumer, own, HALF, y1, -THICK, 21f / 64f, 0f, hem);
+					vertex(consumer, own, -HALF, y1, -THICK, 11f / 64f, 0f, hem);
+					vertex(consumer, own, -HALF, y1, 0f, 11f / 64f, 1f / 32f, hem);
+					vertex(consumer, own, HALF, y1, 0f, 21f / 64f, 1f / 32f, hem);
 				}
 			}
-			// The edges: down the left and right sides, along the bottom and the top.
-			for (int r = 0; r < rows - 1; r++) {
-				int top = r * cols;
-				int below = top + cols;
-				edge(consumer, m, nm, p, n, top, below, 3, -1f, 0f, (1 + r) / 32f, 1f / 64f, (2 + r) / 32f);
-				edge(consumer, m, nm, p, n, below + cols - 1, top + cols - 1, 3, 1f, 11f / 64f, (2 + r) / 32f, 12f / 64f, (1 + r) / 32f);
-			}
-			for (int c = 0; c < cols - 1; c++) {
-				int bottom = (rows - 1) * cols + c;
-				edge(consumer, m, nm, p, n, bottom + 1, bottom, 6, -1f, (12 + c) / 64f, 0f, (11 + c) / 64f, 1f / 32f);
-				edge(consumer, m, nm, p, n, c, c + 1, 6, 1f, (1 + c) / 64f, 0f, (2 + c) / 64f, 1f / 32f);
-			}
 		}
 
-		/** A cell of a face: four points (by index) moved off the cloth along its normal, with their texture corners. */
-		private void sheet(VertexConsumer consumer, Matrix4f m, Matrix3f nm, Vector3f p, Vector3f n, int i0, int i1, int i2, int i3,
-						   float offset, int normal, float sign, float u0, float v0, float u1, float v1, float u2, float v2, float u3, float v3) {
-			vertex(consumer, m, nm, p, n, i0, offset, normal, sign, u0, v0);
-			vertex(consumer, m, nm, p, n, i1, offset, normal, sign, u1, v1);
-			vertex(consumer, m, nm, p, n, i2, offset, normal, sign, u2, v2);
-			vertex(consumer, m, nm, p, n, i3, offset, normal, sign, u3, v3);
+		private static Vector3f at(Matrix4f m, float x, float y, float z) {
+			return m.transformPosition(x, y, z, new Vector3f());
 		}
 
-		/** A strip of an edge between two neighbouring points of the rim, from the outer face to the inner one. */
-		private void edge(VertexConsumer consumer, Matrix4f m, Matrix3f nm, Vector3f p, Vector3f n, int i0, int i1, int axis, float sign,
-						  float u0, float v0, float u1, float v1) {
-			vertex(consumer, m, nm, p, n, i0, OUT, axis, sign, u0, v0);
-			vertex(consumer, m, nm, p, n, i1, OUT, axis, sign, u0, v1);
-			vertex(consumer, m, nm, p, n, i1, -IN, axis, sign, u1, v1);
-			vertex(consumer, m, nm, p, n, i0, -IN, axis, sign, u1, v0);
+		/** The normal of the plane through a, b and c ((b - a) x (c - a)), or up if they are in a line. */
+		private static Vector3f normal(Vector3f a, Vector3f b, Vector3f c) {
+			Vector3f n = new Vector3f(b).sub(a).cross(new Vector3f(c).sub(a));
+			return n.lengthSquared() < 1.0e-12f ? new Vector3f(0f, 1f, 0f) : n.normalize();
 		}
 
-		/**
-		 * One corner: point i of the cloth, offset pixels along its normal, lit as facing sign times its frame's axis
-		 * (3 across, 6 up, 9 the normal).
-		 */
-		private void vertex(VertexConsumer consumer, Matrix4f m, Matrix3f nm, Vector3f p, Vector3f n, int i, float offset, int axis, float sign,
-							float u, float v) {
-			int o = i * 12;
-			p.set(frames[o] + frames[o + 9] * offset, frames[o + 1] + frames[o + 10] * offset, frames[o + 2] + frames[o + 11] * offset);
-			m.transformPosition(p);
-			nm.transform(n.set(frames[o + axis] * sign, frames[o + axis + 1] * sign, frames[o + axis + 2] * sign)).normalize();
+		private static Vector3f blend(Vector3f a, Vector3f b) {
+			Vector3f n = new Vector3f(a).add(b);
+			return n.lengthSquared() < 1.0e-12f ? new Vector3f(a) : n.normalize();
+		}
+
+		private void vertex(VertexConsumer consumer, Matrix4f m, float x, float y, float z, float u, float v, Vector3f n) {
+			Vector3f p = m.transformPosition(x, y, z, new Vector3f());
 			consumer.vertex(p.x, p.y, p.z, 0xFFFFFFFF, u, v, OverlayTexture.DEFAULT_UV, light, n.x, n.y, n.z);
 		}
 	}
