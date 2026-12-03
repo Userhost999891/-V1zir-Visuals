@@ -366,13 +366,16 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(20);
 		context.takeScreenshot("messages-banner");
 
-		// The pause menu: the Messages button on the left with the unread count, the banners over it.
+		// The pause menu: the Messages button on the left with the unread count, the banners over it. The mouse goes onto
+		// the newest banner (top right) as soon as the menu is open: a banner the mouse is on stays, so it is still there
+		// for the click however slowly the frames come (it goes 5.5 seconds after it came otherwise).
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitTicks(12);
+		context.waitTicks(1);
+		context.getInput().setCursorPos(1060, 56);
+		context.waitTicks(11);
 		context.takeScreenshot("messages-pause");
 
-		// A click on the newest banner (top right) opens its conversation at that message.
-		context.getInput().setCursorPos(1060, 56);
+		// A click on the newest banner opens its conversation at that message.
 		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		context.waitTicks(2);
 		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
