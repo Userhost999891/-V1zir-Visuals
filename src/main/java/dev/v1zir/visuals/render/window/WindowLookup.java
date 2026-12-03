@@ -4,6 +4,7 @@ import com.sun.jna.Native;
 import com.sun.jna.platform.win32.Kernel32Util;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
+import com.sun.jna.platform.win32.WinUser;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
@@ -25,6 +26,20 @@ public final class WindowLookup {
 		"shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "lockapp.exe", "searchapp.exe");
 	/** Child windows that draw but take no input. */
 	private static final Set<String> NO_INPUT = Set.of("Intermediate D3D Window");
+	private static final int WS_EX_TOOLWINDOW = 0x80;
+	private static final int WS_EX_APPWINDOW = 0x40000;
+	private static final int GW_OWNER = 4;
+	private static final int GW_HWNDPREV = 3;
+	private static final int LSFW_LOCK = 1;
+	private static final int LSFW_UNLOCK = 2;
+	/** How long after a click on an app the game is kept in front of it. */
+	private static final long HOLD_FRONT_MS = 2000L;
+	private static final int DWMWA_CLOAKED = 14;
+	/** Windows smaller than this (pixels across or down) are not an app's window. */
+	private static final int MIN_SIZE = 80;
+	/** The game's window while an app clicked from it is held behind it, and until when (0 when not held). */
+	private static volatile WinDef.HWND game;
+	private static volatile long frontUntil;
 
 	private WindowLookup() {
 	}
@@ -69,10 +84,23 @@ public final class WindowLookup {
 		return new ArrayList<>(out);
 	}
 
-	/** The file name of the app of a visible, titled top-level window (not this game), or null. */
+	/**
+	 * The file name of the app of a window you could switch to (as Alt+Tab lists them), not this game's, or null: shown
+	 * and titled, not hidden by Windows (a suspended app's or another desktop's window), no tool window or dialog of
+	 * another window, and of a real size. Apps running only in the background have no such window.
+	 */
 	@Nullable
 	private static String image(WinDef.HWND hwnd) {
 		if (!User32.INSTANCE.IsWindowVisible(hwnd) || User32.INSTANCE.GetWindowTextLength(hwnd) == 0) return null;
+		int style = User32.INSTANCE.GetWindowLong(hwnd, User32.GWL_EXSTYLE);
+		boolean appWindow = (style & WS_EX_APPWINDOW) != 0;
+		if ((style & WS_EX_TOOLWINDOW) != 0 && !appWindow) return null;
+		if (!appWindow && User32.INSTANCE.GetWindow(hwnd, new WinDef.DWORD(GW_OWNER)) != null) return null;
+		if (cloaked(hwnd)) return null;
+		WinDef.RECT rect = new WinDef.RECT();
+		if (!User32.INSTANCE.GetWindowRect(hwnd, rect)) return null;
+		boolean minimized = Extra.INSTANCE.IsIconic(hwnd);
+		if (!minimized && (rect.right - rect.left < MIN_SIZE || rect.bottom - rect.top < MIN_SIZE)) return null;
 		IntByReference pid = new IntByReference();
 		User32.INSTANCE.GetWindowThreadProcessId(hwnd, pid);
 		if (pid.getValue() == 0 || pid.getValue() == ProcessHandle.current().pid()) return null;
@@ -136,6 +164,99 @@ public final class WindowLookup {
 		Extra INSTANCE = Native.load("user32", Extra.class, W32APIOptions.DEFAULT_OPTIONS);
 
 		int MapWindowPoints(WinDef.HWND from, WinDef.HWND to, WinDef.POINT points, int count);
+
+		boolean IsIconic(WinDef.HWND window);
+
+		boolean ClientToScreen(WinDef.HWND window, WinDef.POINT point);
+
+		boolean LockSetForegroundWindow(int code);
+	}
+
+	/** A point inside a window as a point on the screen (what a mouse wheel message carries). */
+	public static int[] toScreen(WinDef.HWND window, int x, int y) {
+		WinDef.POINT point = new WinDef.POINT(x, y);
+		if (window != null) Extra.INSTANCE.ClientToScreen(window, point);
+		return new int[]{point.x, point.y};
+	}
+
+	/** The desktop window manager's word on a window (loaded on first use, on Windows only). */
+	private interface Dwm extends StdCallLibrary {
+		Dwm INSTANCE = Native.load("dwmapi", Dwm.class, W32APIOptions.DEFAULT_OPTIONS);
+
+		int DwmGetWindowAttribute(WinDef.HWND window, int attribute, IntByReference value, int size);
+	}
+
+	/** Whether Windows keeps the window out of sight though it says it is shown (a suspended app, another desktop). */
+	private static boolean cloaked(WinDef.HWND hwnd) {
+		try {
+			IntByReference value = new IntByReference();
+			return Dwm.INSTANCE.DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, value, 4) == 0 && value.getValue() != 0;
+		} catch (UnsatisfiedLinkError | RuntimeException e) {
+			return false;
+		}
+	}
+
+	/**
+	 * A click is about to go to an app from the game: while the game is in front, no other app may come forward for a
+	 * moment. Apps built on Chromium (browsers, Spotify, Discord) bring their window forward when clicked, and on some
+	 * PCs Windows lets them: a game in full screen would be swapped for the app.
+	 */
+	static void holdFront() {
+		WinDef.HWND front = User32.INSTANCE.GetForegroundWindow();
+		if (front == null || pid(front) != ProcessHandle.current().pid()) return;
+		game = front;
+		frontUntil = System.currentTimeMillis() + HOLD_FRONT_MS;
+		Extra.INSTANCE.LockSetForegroundWindow(LSFW_LOCK);
+	}
+
+	/**
+	 * Each tick while held (game thread): the app clicked (its window app) that came forward all the same, or over the
+	 * game, goes behind it again; the hold ends after a moment.
+	 */
+	static void keepFront(@Nullable WinDef.HWND app) {
+		if (frontUntil == 0L) return;
+		WinDef.HWND own = game;
+		if (own == null || System.currentTimeMillis() > frontUntil || !User32.INSTANCE.IsWindow(own)) {
+			releaseFront();
+			return;
+		}
+		if (app == null) return;
+		long appPid = pid(app);
+		WinDef.HWND front = User32.INSTANCE.GetForegroundWindow();
+		if (front != null && !front.equals(own) && pid(front) == appPid) {
+			// Once per click: brought back, the game stays where the player puts it after that.
+			releaseFront();
+			if (Extra.INSTANCE.IsIconic(own)) User32.INSTANCE.ShowWindow(own, WinUser.SW_RESTORE);
+			User32.INSTANCE.SetForegroundWindow(own);
+		} else if (own.equals(front) && above(app, own)) {
+			// Still behind with the keys, but its window put over the game's.
+			User32.INSTANCE.SetWindowPos(own, null, 0, 0, 0, 0, WinUser.SWP_NOMOVE | WinUser.SWP_NOSIZE | WinUser.SWP_NOACTIVATE);
+		}
+	}
+
+	/** Others may come forward again. */
+	static void releaseFront() {
+		if (frontUntil == 0L) return;
+		frontUntil = 0L;
+		game = null;
+		Extra.INSTANCE.LockSetForegroundWindow(LSFW_UNLOCK);
+	}
+
+	/** Whether window a is above window b on the screen (both apps' own windows). */
+	private static boolean above(WinDef.HWND a, WinDef.HWND b) {
+		WinDef.DWORD previous = new WinDef.DWORD(GW_HWNDPREV);
+		WinDef.HWND w = User32.INSTANCE.GetWindow(b, previous);
+		for (int i = 0; w != null && i < 4096; i++) {
+			if (w.equals(a)) return true;
+			w = User32.INSTANCE.GetWindow(w, previous);
+		}
+		return false;
+	}
+
+	private static long pid(WinDef.HWND window) {
+		IntByReference pid = new IntByReference();
+		User32.INSTANCE.GetWindowThreadProcessId(window, pid);
+		return pid.getValue() & 0xFFFFFFFFL;
 	}
 
 	/** The title of a window. */

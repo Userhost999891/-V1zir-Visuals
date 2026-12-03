@@ -74,7 +74,7 @@ public final class HudRenderer {
 					!(BkChat.on() && BkChat.click(chat, click.x(), click.y(), click.button())) && !click(click.x(), click.y(), click.button())
 						&& !HudDrag.press(click.x(), click.y(), click.button(), s.width, s.height));
 				ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
-					!(BkChat.on() && BkChat.scroll(mouseX, mouseY, vertical)));
+					!scroll(mouseX, mouseY, vertical) && !(BkChat.on() && BkChat.scroll(mouseX, mouseY, vertical)));
 				if (BkChat.on()) BkChat.layoutField(chat);
 				ScreenEvents.beforeRender(screen).register((s, ctx, mouseX, mouseY, delta) -> {
 					if (BkChat.on()) BkChat.renderInput(ctx, chat);
@@ -123,6 +123,15 @@ public final class HudRenderer {
 	public static boolean click(double x, double y, int button) {
 		for (HudModule hud : ModuleManager.hud()) {
 			if (hud.isEnabled() && hud.hasContent() && hud.mouseClicked(x, y, button)) return true;
+		}
+		return false;
+	}
+
+	/** Offers the mouse wheel to the visible HUD elements (Window HUD); true if one used it. */
+	public static boolean scroll(double x, double y, double amount) {
+		if (amount == 0) return false;
+		for (HudModule hud : ModuleManager.hud()) {
+			if (hud.isEnabled() && hud.hasContent() && hud.mouseScrolled(x, y, amount)) return true;
 		}
 		return false;
 	}

@@ -202,6 +202,14 @@ wyświetlił (wiadomości prywatne i wzmianki, według twoich ustawień powiadom
 jako okno na żywo, w ciemnej szklanej ramce z obwódką w kolorach motywu. Aplikację wybiera się z listy otwartych
 (App); okno zawisa przed tobą, a klawisz Place przenosi je tam, gdzie patrzysz. Celujesz w nie i klikasz: klik
 trafia do aplikacji, a z Move cursor kursor aplikacji idzie za twoim celownikiem. Tylko na Windowsie.
+Na liście App są tylko aplikacje z otwartym oknem (jak w Alt+Tab): procesy działające w tle, bez okna albo
+zminimalizowane do zasobnika się nie pokazują. Po kliknięciu gra zostaje na wierzchu, nawet gdy aplikacja
+(przeglądarka, Spotify, Discord) próbuje wyskoczyć przed nią.
+
+**Window HUD** – to samo co Window Screen, ale na HUD: okno aplikacji na żywo w szklanym panelu, z nazwą
+aplikacji i tytułem okna na pasku. Przy otwartym czacie działa jak zwykłe okno: klik (lewy i prawy),
+przeciąganie i kółko myszy trafiają do aplikacji, a za pasek przesuwa się cały panel. Szerokość (Width, % ekranu),
+Capture FPS i przezroczystość (Opacity) w ustawieniach. Tylko na Windowsie.
 
 ### Messages – emotki
 W naszym czacie (Messages) emotki jak na Discordzie: `:sob:`, `:skull:`, `:heart:` i reszta nazw z Discorda

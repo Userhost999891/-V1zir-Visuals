@@ -102,6 +102,11 @@ public abstract class HudModule extends Module {
 		return false;
 	}
 
+	/** The mouse wheel turned over the screen while the chat is open (HUD coordinates); true if the element used it. */
+	public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+		return false;
+	}
+
 	/** Whether there is something to show right now (TargetHud hides without a target). */
 	public boolean hasContent() {
 		return true;

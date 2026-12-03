@@ -5,6 +5,7 @@ import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.CameraTweaksModule;
 import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
 import net.minecraft.client.MinecraftClient;
+import dev.v1zir.visuals.module.impl.hud.WindowHudModule;
 import dev.v1zir.visuals.module.impl.hud.WindowScreenModule;
 import net.minecraft.client.Mouse;
 import net.minecraft.client.input.MouseInput;
@@ -33,6 +34,8 @@ public abstract class MouseMixin {
 	private void v1zir$windowScreenClick(long window, MouseInput input, int action, CallbackInfo ci) {
 		// A HUD element dragged in the chat or the HUD editor is let go with the left button, wherever it is released.
 		HudDrag.mouseButton(input.button(), action);
+		// Window HUD: a press that went to the app is let go there too, wherever the mouse is.
+		WindowHudModule.button(input.button(), action);
 		if (WindowScreenModule.click(input.button(), action)) ci.cancel();
 	}
 }

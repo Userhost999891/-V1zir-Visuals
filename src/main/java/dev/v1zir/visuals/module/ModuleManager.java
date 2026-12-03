@@ -55,6 +55,7 @@ import dev.v1zir.visuals.module.impl.hud.StaffListModule;
 import dev.v1zir.visuals.module.impl.hud.VoiceChatMusicModule;
 import dev.v1zir.visuals.module.impl.hud.TargetHudModule;
 import dev.v1zir.visuals.module.impl.hud.WatermarkModule;
+import dev.v1zir.visuals.module.impl.hud.WindowHudModule;
 import dev.v1zir.visuals.module.impl.hud.WindowScreenModule;
 import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
 import dev.v1zir.visuals.module.impl.knives.KnivesModule;
@@ -211,6 +212,7 @@ public final class ModuleManager {
 		register(new SpotifyLyricsModule());
 		register(new BrowserModule());
 		register(new WindowScreenModule());
+		register(new WindowHudModule());
 		// impl.knives
 		register(new KnivesModule());
 		register(new CosmeticsModule());
