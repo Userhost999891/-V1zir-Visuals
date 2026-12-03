@@ -4,6 +4,8 @@ import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.ModeSetting;
+import dev.v1zir.visuals.module.setting.NumberSetting;
+import dev.v1zir.visuals.render.cosmetic.CapeChain;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
 import dev.v1zir.visuals.render.cosmetic.CustomCapes;
@@ -37,6 +39,8 @@ public final class CosmeticsModule extends Module {
 			super.set(value);
 		}
 	});
+	/** How heavy a picture cape hangs (bkclient's Gravity): heavier settles sooner and waves less. */
+	public final NumberSetting capeGravity = add(new NumberSetting("Cape gravity", CapeChain.WEIGHT, 2.0, 10.0, 0.5));
 	public final ModeSetting back = add(new ModeSetting("Back", Cosmetic.NONE, titles(null, Wearable.Slot.BACKPACK)));
 	public final ModeSetting ears = add(new ModeSetting("Ears", Cosmetic.NONE, titles(null, Wearable.Slot.EARS)));
 	public final ModeSetting tail = add(new ModeSetting("Tail", Cosmetic.NONE, titles(null, Wearable.Slot.TAIL)));

@@ -4,15 +4,18 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
 
 /**
- * How a cape moves: a chain of points down its middle from the shoulders, one per sixteenth of its height. The top one
- * goes where the wearer's motion takes it and the rest follow, pulled down by their weight, each one unit from the next
- * and bent no more than a few degrees at each joint, so the cape waves in one smooth curve and settles without
- * bouncing. Walking or running leaves it trailing behind, falling lifts it, crouching flicks it out, sideways steps sway
- * it, and under water it hangs lighter. Ticked with the game (CosmeticsFeature.tick) and drawn between its last two
- * ticks (TextureCape).
+ * How a cape moves: a chain of points down its middle from the shoulders, one per sixteenth of its height. Seen from
+ * the side, the top one goes where the wearer's motion takes it and the rest follow, pulled down by their weight, each
+ * one unit from the next and bent no more than a few degrees at each joint, so the cape waves in one smooth curve.
+ * Walking or running leaves it trailing behind, falling lifts it, crouching flicks it out, and under water it hangs
+ * lighter. Sideways steps sway it, and the sway dies away on its own. Ticked with the game (CosmeticsFeature.tick) and
+ * drawn between its last two ticks (TextureCape).
  * <p>
- * It behaves as bkclient's cape does (bkclient's cape motion is the WaveyCapes mod's): the same number of points, weight,
- * bend limit and response to the wearer's motion. The code is this mod's own.
+ * Seen from the side it behaves as bkclient's cape does (bkclient's cape motion is the WaveyCapes mod's): the same
+ * number of points, weight (bkclient's Gravity setting, 2 by default), bend limit and response to the wearer's motion.
+ * Two things are this mod's own, against that motion's glitches: no joint is left folded by more than JOINT degrees
+ * (walking backwards after running folded the cape up like a fan), and the sideways sway is kept apart from the side
+ * view and settles (in the same chain it left the cape sticking out to the side, crumpled). The code is this mod's own.
  * <p>
  * Its space: x forward (the way the wearer's body faces), y up, z to the wearer's left, in sixteenths of the cape.
  */
@@ -21,16 +24,26 @@ public final class CapeChain {
 	/** How far a joint may bend from straight before it is brought back (degrees), and to how far it is brought back. */
 	private static final double BEND = 5.0;
 	private static final double BEND_BACK = 4.0;
-	/** The cape's weight: how far its points sink each tick before their lengths pull them back. */
-	private static final float WEIGHT = 2.0f;
+	/** The most a joint is left folded after a tick (degrees): beyond it, the rest of the cape turns back with it. */
+	private static final double JOINT = 25.0;
+	/** The cape's weight unless set otherwise (bkclient's Gravity): its points sink by WEIGHT * TICK each tick. */
+	public static final float WEIGHT = 2.0f;
 	private static final float TICK = 0.05f;
 	/** Passes over the lengths each tick. */
 	private static final int RELAX = 3;
 	/** The game's own cape eases after its wearer by this much of the way each tick. */
 	private static final double EASE = 0.25;
+	/**
+	 * The sideways sway: how much of the way each point comes after the one above each tick, how much of the sway dies
+	 * away each tick, and how far it may go (the sine of its widest angle from hanging, 25 degrees).
+	 */
+	private static final float FOLLOW = 0.35f;
+	private static final float SETTLE = 0.08f;
+	private static final float SWAY = (float) Math.sin(Math.toRadians(25.0));
 
 	final float[] x = new float[POINTS];
 	final float[] y = new float[POINTS];
+	/** Each point's sway to the wearer's left of the top point (which has none). */
 	final float[] z = new float[POINTS];
 	final float[] lastX = new float[POINTS];
 	final float[] lastY = new float[POINTS];
@@ -51,8 +64,8 @@ public final class CapeChain {
 		}
 	}
 
-	/** One tick of the wearer: the top point follows their motion, the rest follow it. */
-	void tick(PlayerEntity wearer, long tick) {
+	/** One tick of the wearer, the cape weighing gravity (bkclient's Gravity, 2 to 10): the top point follows their motion, the rest follow it. */
+	void tick(PlayerEntity wearer, long tick, float gravity) {
 		ticked = tick;
 		System.arraycopy(x, 0, lastX, 0, POINTS);
 		System.arraycopy(y, 0, lastY, 0, POINTS);
@@ -84,8 +97,8 @@ public final class CapeChain {
 		crouched = crouching;
 		x[0] += (float) (ahead + lift + (flick ? 3.0 : 0.0));
 		y[0] += (float) (climb * 4.0 + (flick ? 1.0 : 0.0));
-		z[0] += (float) aside;
-		float weight = wearer.isSubmergedInWater() ? WEIGHT / 10f : WEIGHT;
+		sway((float) aside);
+		float weight = wearer.isSubmergedInWater() ? gravity / 10f : gravity;
 		if (fresh) {
 			// A new cape starts a little swung out and finds its way down.
 			fresh = false;
@@ -97,7 +110,21 @@ public final class CapeChain {
 		recentre();
 	}
 
-	/** One step of the points: they sink, stay behind the shoulders, bend gently and keep their lengths. */
+	/**
+	 * Sideways: the top point went aside by this much, the points below stay where they were and so lag behind by as
+	 * much, then each comes part of the way after the one above, the sway dying away, never wider than SWAY.
+	 */
+	private void sway(float aside) {
+		for (int i = 1; i < POINTS; i++) z[i] -= aside;
+		for (int i = 1; i < POINTS; i++) {
+			z[i] += (z[i - 1] - z[i]) * FOLLOW;
+			z[i] *= 1f - SETTLE;
+			float most = i * SWAY;
+			z[i] = MathHelper.clamp(z[i], -most, most);
+		}
+	}
+
+	/** One step of the points seen from the side: they sink, stay behind the shoulders, bend gently and keep their lengths. */
 	private void relax(float weight) {
 		float sink = weight * TICK;
 		for (int i = 1; i < POINTS; i++) y[i] -= sink;
@@ -110,13 +137,13 @@ public final class CapeChain {
 			for (int s = POINTS - 2; s >= 0; s--) halve(s, s + 1);
 		}
 		for (int s = 0; s < POINTS - 1; s++) {
-			float dx = x[s] - x[s + 1], dy = y[s] - y[s + 1], dz = z[s] - z[s + 1];
-			float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+			float dx = x[s] - x[s + 1], dy = y[s] - y[s + 1];
+			float length = (float) Math.sqrt(dx * dx + dy * dy);
 			if (length < 1.0e-4f) continue;
 			x[s + 1] = x[s] - dx / length;
 			y[s + 1] = y[s] - dy / length;
-			z[s + 1] = z[s] - dz / length;
 		}
+		unfold();
 	}
 
 	/**
@@ -144,34 +171,59 @@ public final class CapeChain {
 
 	/** A length's two ends put half a unit either side of its middle (the top point stays where it is). */
 	private void halve(int a, int b) {
-		float mx = (x[a] + x[b]) * 0.5f, my = (y[a] + y[b]) * 0.5f, mz = (z[a] + z[b]) * 0.5f;
-		float dx = x[a] - x[b], dy = y[a] - y[b], dz = z[a] - z[b];
-		float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+		float mx = (x[a] + x[b]) * 0.5f, my = (y[a] + y[b]) * 0.5f;
+		float dx = x[a] - x[b], dy = y[a] - y[b];
+		float length = (float) Math.sqrt(dx * dx + dy * dy);
 		if (length < 1.0e-4f) return;
 		dx /= length;
 		dy /= length;
-		dz /= length;
 		if (a != 0) {
 			x[a] = mx + dx * 0.5f;
 			y[a] = my + dy * 0.5f;
-			z[a] = mz + dz * 0.5f;
 		}
 		x[b] = mx - dx * 0.5f;
 		y[b] = my - dy * 0.5f;
-		z[b] = mz - dz * 0.5f;
+	}
+
+	/**
+	 * From the top down: where a length turns from the one above by more than JOINT degrees, it and all below it are
+	 * turned back about its top point until it turns by JOINT, their lengths kept. The cape still curls, but never folds.
+	 */
+	private void unfold() {
+		double above = band(0);
+		for (int s = 1; s < POINTS - 1; s++) {
+			double turn = MathHelper.wrapDegrees(band(s) - above);
+			if (turn > JOINT) turnBelow(s, JOINT - turn);
+			else if (turn < -JOINT) turnBelow(s, -JOINT - turn);
+			above = band(s);
+		}
+	}
+
+	/** Length s's angle from hanging straight down, seen from the side, in degrees (positive behind, out from the back). */
+	private double band(int s) {
+		return Math.toDegrees(Math.atan2(x[s] - x[s + 1], y[s] - y[s + 1]));
+	}
+
+	/** The points below point i turned about it by this many degrees (seen from the side; positive towards behind). */
+	private void turnBelow(int i, double degrees) {
+		double a = Math.toRadians(degrees);
+		float c = (float) Math.cos(a), s = (float) Math.sin(a);
+		for (int k = i + 1; k < POINTS; k++) {
+			float dx = x[k] - x[i], dy = y[k] - y[i];
+			x[k] = x[i] + dx * c + dy * s;
+			y[k] = y[i] - dx * s + dy * c;
+		}
 	}
 
 	/** Keeps the numbers small: the top point drifts with the wearer's travels, only the differences matter. */
 	private void recentre() {
-		float ox = x[0], oy = y[0], oz = z[0];
-		if (Math.abs(ox) < 1000f && Math.abs(oy) < 1000f && Math.abs(oz) < 1000f) return;
+		float ox = x[0], oy = y[0];
+		if (Math.abs(ox) < 1000f && Math.abs(oy) < 1000f) return;
 		for (int i = 0; i < POINTS; i++) {
 			x[i] -= ox;
 			y[i] -= oy;
-			z[i] -= oz;
 			lastX[i] -= ox;
 			lastY[i] -= oy;
-			lastZ[i] -= oz;
 		}
 	}
 

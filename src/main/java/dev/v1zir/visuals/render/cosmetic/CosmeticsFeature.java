@@ -128,10 +128,11 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 			CHAINS.clear();
 			return;
 		}
+		float gravity = module.capeGravity.f();
 		for (net.minecraft.client.network.AbstractClientPlayerEntity player : client.world.getPlayers()) {
 			boolean self = player == client.player;
 			if (!self && (!module.others.on() || player.squaredDistanceTo(client.player) > OTHERS_RANGE * OTHERS_RANGE)) continue;
-			CHAINS.computeIfAbsent(player.getId(), id -> new CapeChain()).tick(player, ticks);
+			CHAINS.computeIfAbsent(player.getId(), id -> new CapeChain()).tick(player, ticks, gravity);
 		}
 		CHAINS.values().removeIf(chain -> chain.ticked != ticks);
 	}
