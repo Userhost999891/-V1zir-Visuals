@@ -1587,10 +1587,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		look(singleplayer, 0, 20);
 		context.getInput().holdKey(options -> options.forwardKey);
 		context.waitTicks(40);
-		Path elements = context.takeScreenshot("hud-elements");
+		Path shot = context.takeScreenshot("hud-elements");
 		context.getInput().releaseKey(options -> options.forwardKey);
-		zoom(context, elements, ClockModule.class, "clock");
-		zoom(context, elements, InventoryModule.class, "inventory");
+		zoom(context, shot, ClockModule.class, "clock");
+		zoom(context, shot, InventoryModule.class, "inventory");
 		// The clock in 12-hour time with its seconds rolling, and without its date and session line.
 		context.runOnClient(client -> {
 			ClockModule clock = ModuleManager.get(ClockModule.class);
