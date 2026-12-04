@@ -30,6 +30,11 @@ import net.minecraft.client.render.VertexFormats;
  *   TEXT (particle vertex format)
  *     UV0    float2  SDF atlas coordinates
  *     UV2    short2  weight shift * 256, extra softness * 256
+ *   TEXT_SHINE (entity vertex format)
+ *     z      float   place along the text (0 at its left on the baseline, 1 at its right at cap height)
+ *     UV0    float2  SDF atlas coordinates
+ *     UV1    short2  second colour: red and green, blue and alpha
+ *     UV2    short2  weight shift * 256, extra softness * 256
  * </pre>
  * WORLD_TEXT uses the TEXT layout with camera-relative positions; UV2.y gains 16384 on additive layers.
  */
@@ -73,6 +78,20 @@ public final class V1zirPipelines {
 		.withFragmentShader(V1zir.id("core/gui_sdf_text"))
 		.withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
 		.withSampler("Sampler0")
+		.withCull(false)
+		.build();
+
+	/**
+	 * Text that shines (render/ui/ShineTextElement): the TEXT layout in the entity vertex format, the vertex z carrying
+	 * the place along the text and UV1 the second colour, animated by V1zirGui's time.
+	 */
+	public static final RenderPipeline TEXT_SHINE = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+		.withLocation(V1zir.id("pipeline/gui_sdf_shine"))
+		.withVertexShader(V1zir.id("core/gui_sdf_shine"))
+		.withFragmentShader(V1zir.id("core/gui_sdf_shine"))
+		.withVertexFormat(VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS)
+		.withSampler("Sampler0")
+		.withUniform("V1zirGui", UniformType.UNIFORM_BUFFER)
 		.withCull(false)
 		.build();
 
@@ -564,6 +583,7 @@ public final class V1zirPipelines {
 		RenderPipelines.register(GLASS);
 		RenderPipelines.register(IMAGE);
 		RenderPipelines.register(TEXT);
+		RenderPipelines.register(TEXT_SHINE);
 		RenderPipelines.register(MENU_BACKGROUND);
 		RenderPipelines.register(SKY);
 		RenderPipelines.register(SKY_UPSAMPLE);

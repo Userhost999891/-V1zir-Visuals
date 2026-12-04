@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.test;
 
+import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.account.Accounts;
 import dev.v1zir.visuals.audio.AudioFiles;
 import dev.v1zir.visuals.audio.Pcm;
@@ -1578,6 +1579,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		context.takeScreenshot("hud-elements");
 		context.getInput().releaseKey(options -> options.forwardKey);
+		titleShine(context);
 		bench(context, "world-hud-elements");
 
 		context.setScreen(ClickGuiScreen::hudEditor);
@@ -1687,6 +1689,19 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	 * shows the hint, a click brings it up large over the chat (V1ZIR-WINDOW-HUD: up large, true), a click beside it
 	 * takes it back (false).
 	 */
+	/**
+	 * The HUD's title and the island's name shining in the theme's colours (Render2D.TextStyle#shine): three pictures
+	 * as the glint crosses them. It sets out every 3.6 seconds of V1zir.time() and crosses in 1.2.
+	 */
+	private static void titleShine(ClientGameTestContext context) {
+		float phase = context.computeOnClient(client -> V1zir.time() % 3.6f);
+		context.waitTicks(Math.max(1, Math.round((3.6f - phase + 0.45f) % 3.6f * 20f)));
+		for (int i = 0; i < 3; i++) {
+			context.takeScreenshot("hud-title-shine-" + i);
+			context.waitTicks(4);
+		}
+	}
+
 	private static void windowHud(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			WindowHudModule window = ModuleManager.get(WindowHudModule.class);

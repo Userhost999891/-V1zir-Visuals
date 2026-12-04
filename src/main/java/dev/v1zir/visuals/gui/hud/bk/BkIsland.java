@@ -37,7 +37,7 @@ import java.time.format.DateTimeFormatter;
  * 2026 bkclient, used under its licence, see THIRD_PARTY_NOTICES.md): the design, the sizes, the animations and the
  * liquid bubble. Changes: this mod's events, words, fonts, icons and logo; the pill and its bubble are melted shapes of
  * this mod's own shaders (bkclient's were not in its source); the clock stays white with a shadow instead of turning
- * black over bright skies.
+ * black over bright skies; the name shines in the theme's colours instead of white.
  */
 public final class BkIsland {
 	private static final float TOP = 7f;
@@ -50,6 +50,8 @@ public final class BkIsland {
 	private static final String NAME = "Aesthetic";
 	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 	private static final Render2D.TextStyle SHADOWED = new Render2D.TextStyle().shadow(0x80000000);
+	/** The name shines in the theme's colours (Render2D.TextStyle#shine). */
+	private static final Render2D.TextStyle NAME_STYLE = new Render2D.TextStyle().shine();
 
 	private static final int DEFAULT = 0;
 	private static final int NOTIFY = 1;
@@ -232,7 +234,7 @@ public final class BkIsland {
 		}
 	}
 
-	/** Idle: the logo, a divider and the client's name. */
+	/** Idle: the logo, a divider and the client's name, shining in the theme's colours. */
 	private static void name(DrawContext ctx, SdfFont font, float x, float y, float h) {
 		float cursor = x + 8f;
 		float cy = y + h / 2f;
@@ -240,7 +242,9 @@ public final class BkIsland {
 		cursor += 13f + 5f;
 		BkHud.divider(ctx, cursor, cy, BkHud.white(0.25f));
 		cursor += 1f + 5f;
-		Render2D.textMiddle(ctx, font, NAME, cursor, cy, 7f, BkHud.white(0.86f));
+		NAME_STYLE.color = Theme.accent();
+		NAME_STYLE.colorEnd = Theme.accent2();
+		Render2D.textMiddle(ctx, font, NAME, cursor, cy, 7f, NAME_STYLE);
 	}
 
 	/** A notification: its colour washing in from the left, the ring of the time it has left, a divider, its text. */

@@ -16,7 +16,7 @@ import net.minecraft.client.network.ServerInfo;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-/** Top bar: logo, player, server, FPS, ping and clock in one pill. */
+/** Top bar: logo, the title shining in the theme's colours, player, server, FPS, ping and clock in one pill. */
 public final class WatermarkModule extends HudModule {
 	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -28,7 +28,8 @@ public final class WatermarkModule extends HudModule {
 
 	private static final String TITLE = "Aesthetic";
 	private static final int SECTIONS = 5;
-	private static final Render2D.TextStyle TITLE_STYLE = new Render2D.TextStyle();
+	/** The title shines in the theme's colours (Render2D.TextStyle#shine). */
+	private static final Render2D.TextStyle TITLE_STYLE = new Render2D.TextStyle().shine();
 	/** This frame's sections (icon and text); texts are cached strings, so building them allocates nothing. */
 	private final int[] icons = new int[SECTIONS];
 	private final String[] texts = new String[SECTIONS];

@@ -179,6 +179,10 @@ font i ikony są nasze. Pozostałe elementy HUD (Watermark, Coordinates, Compass
 Performance, Inventory, Item Counter, Custom Indicators, Target HUD) mają te same panele; widżety Spotify
 zostają w swoim wyglądzie. Miękką poświatę koloru motywu wyłącza Settings → Theme → HUD accent glow.
 
+Napis **Aesthetic** na HUD-zie (w Watermarku i na Dynamic Island) **lśni w kolorach motywu**: robi to shader tekstu,
+piksel po pikselu – dwa kolory motywu płyną po literach płynnym gradientem, a co kilka sekund przez napis przesuwa
+się ukośny błysk z miękką poświatą wokół liter. Zmiana motywu od razu zmienia jego kolory.
+
 **Chat** (domyślnie włączony) – czat jak w bkclient: każda wiadomość to zaokrąglony dymek, twoje po prawej
 w kolorze motywu, cudze po lewej w ciemnym szkle (z kolorami z wiadomości), wjeżdżają ze swojej strony
 z lekkim odbiciem i bledną u góry; przy otwartym czacie wszystkie, płynnie przewijane, a pole wpisywania
