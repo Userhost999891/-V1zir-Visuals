@@ -6,17 +6,14 @@ import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.ColorUtil;
+import dev.v1zir.visuals.util.Dates;
 import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.resource.language.I18n;
 
-import java.text.DateFormat;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
-import java.util.Locale;
 
 /**
  * The time, the date in the game's language, a greeting for the time of day and the lock screen's other strings, shown
@@ -89,7 +86,7 @@ final class MenuClock {
 		if (!lang.equals(language) || dateFormat == null) {
 			language = lang;
 			polish = lang.startsWith("pl_");
-			dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", locale(lang));
+			dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Dates.locale(lang));
 			hint = polish ? "Przesuń w górę, aby otworzyć" : "Swipe up to open";
 			nowLabel = polish ? "teraz" : "now";
 			lastPlayed = polish ? "Ostatnio grane" : "Last played";
@@ -153,22 +150,5 @@ final class MenuClock {
 		float x = cx - (icon + gap + font.width(greeting, size)) / 2f;
 		Render2D.icon(ctx, greetingIcon, x + icon / 2f, cy, icon, ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFF, Theme.accent2(), 0.55f), ColorUtil.alpha(color)));
 		Render2D.textMiddle(ctx, font, greeting, x + icon + gap, cy, size, color);
-	}
-
-	/**
-	 * The game language as a date locale, or English when Java has no names for it or the UI fonts (Latin and
-	 * Cyrillic) cannot draw them.
-	 */
-	private static Locale locale(String language) {
-		Locale locale = Locale.forLanguageTag(language.replace('_', '-'));
-		if (!Arrays.asList(DateFormat.getAvailableLocales()).contains(locale)) return Locale.ENGLISH;
-		SdfFont font = Fonts.medium();
-		String sample = DateTimeFormatter.ofPattern("EEEE MMMM", locale).format(LocalDate.of(2026, 9, 30));
-		for (int i = 0; i < sample.length(); ) {
-			int cp = sample.codePointAt(i);
-			i += Character.charCount(cp);
-			if (!font.has(cp)) return Locale.ENGLISH;
-		}
-		return locale;
 	}
 }

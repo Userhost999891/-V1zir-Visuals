@@ -69,6 +69,7 @@ import dev.v1zir.visuals.module.impl.hud.ClockModule;
 import dev.v1zir.visuals.module.impl.hud.CompassModule;
 import dev.v1zir.visuals.module.impl.hud.CoordinatesModule;
 import dev.v1zir.visuals.module.impl.hud.CustomIndicatorsModule;
+import dev.v1zir.visuals.module.impl.hud.HudModule;
 import dev.v1zir.visuals.module.impl.hud.InventoryModule;
 import dev.v1zir.visuals.module.impl.hud.ItemCounterModule;
 import dev.v1zir.visuals.module.impl.hud.KeybindsModule;
@@ -1586,8 +1587,26 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		look(singleplayer, 0, 20);
 		context.getInput().holdKey(options -> options.forwardKey);
 		context.waitTicks(40);
-		context.takeScreenshot("hud-elements");
+		Path elements = context.takeScreenshot("hud-elements");
 		context.getInput().releaseKey(options -> options.forwardKey);
+		zoom(context, elements, ClockModule.class, "clock");
+		zoom(context, elements, InventoryModule.class, "inventory");
+		// The clock in 12-hour time with its seconds rolling, and without its date and session line.
+		context.runOnClient(client -> {
+			ClockModule clock = ModuleManager.get(ClockModule.class);
+			clock.hours24.set(false);
+			clock.seconds.set(true);
+		});
+		context.waitTicks(25);
+		zoom(context, context.takeScreenshot("hud-clock-seconds"), ClockModule.class, "clock");
+		context.runOnClient(client -> {
+			ClockModule clock = ModuleManager.get(ClockModule.class);
+			clock.date.set(false);
+			clock.session.set(false);
+		});
+		context.waitTicks(10);
+		zoom(context, context.takeScreenshot("hud-clock-compact"), ClockModule.class, "clock");
+		context.runOnClient(client -> ModuleManager.get(ClockModule.class).settings().forEach(Setting::reset));
 		titleShine(context);
 		bench(context, "world-hud-elements");
 
@@ -1599,6 +1618,33 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.setScreen(() -> null);
 		singleplayer.getServer().runCommand("clear @a");
+	}
+
+	/**
+	 * A close-up of a HUD element out of a screenshot just taken, saved next to it as "<screenshot>-<name>" (the log's
+	 * preview shows it enlarged).
+	 */
+	private static void zoom(ClientGameTestContext context, Path shot, Class<? extends HudModule> type, String name) {
+		int[] rect = context.computeOnClient(client -> {
+			HudModule module = ModuleManager.get(type);
+			int width = client.getWindow().getScaledWidth();
+			int height = client.getWindow().getScaledHeight();
+			float scale = (float) client.getWindow().getScaleFactor();
+			float margin = 6f;
+			return new int[]{Math.round((module.x(width) - margin) * scale), Math.round((module.y(height) - margin) * scale),
+				Math.round((module.width() + margin * 2f) * scale), Math.round((module.height() + margin * 2f) * scale)};
+		});
+		try {
+			BufferedImage image = ImageIO.read(shot.toFile());
+			int x = Math.max(0, Math.min(image.getWidth() - 1, rect[0]));
+			int y = Math.max(0, Math.min(image.getHeight() - 1, rect[1]));
+			int w = Math.max(1, Math.min(image.getWidth() - x, rect[2]));
+			int h = Math.max(1, Math.min(image.getHeight() - y, rect[3]));
+			String file = shot.getFileName().toString().replace(".png", "-" + name + ".png");
+			ImageIO.write(image.getSubimage(x, y, w, h), "png", shot.resolveSibling(file).toFile());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 	/**

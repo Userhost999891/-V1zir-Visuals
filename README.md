@@ -195,6 +195,14 @@ Napis **Aesthetic** na HUD-zie (w Watermarku i na Dynamic Island) **lśni w kolo
 piksel po pikselu – dwa kolory motywu płyną po literach płynnym gradientem, a co kilka sekund przez napis przesuwa
 się ukośny błysk z miękką poświatą wokół liter. Zmiana motywu od razu zmienia jego kolory.
 
+**Clock** to karta z tarczą w kolorach motywu: wskazówki idą płynnie, pierścień wokół tarczy wypełnia się sekundami
+przez jedną minutę i opróżnia przez następną, a na początku każdej minuty tarcza na chwilę mocniej świeci. Obok
+godzina dużymi cyframi, które przewijają się przy zmianie (dwukropek pulsuje co sekundę), a pod nią data w języku
+gry i czas sesji. Ustawienia: 24 hour, Seconds (małe sekundy obok godziny), Date, Session i Dial (tarcza); bez daty
+i sesji karta robi się niska i zwarta. **Inventory** jest prostsze: same przedmioty w równej siatce na gładkim
+panelu, bez tytułu i kafelków – pusty slot to tylko słaba kropka (Empty slots), liczby w rogu, pasek wytrzymałości
+pod zniszczonym przedmiotem, a slot, w którym coś się zmieni, na moment rozbłyska kolorem motywu.
+
 **Chat** (domyślnie włączony) – czat jak w bkclient: każda wiadomość to zaokrąglony dymek, twoje po prawej
 w kolorze motywu, cudze po lewej w ciemnym szkle (z kolorami z wiadomości), wjeżdżają ze swojej strony
 z lekkim odbiciem i bledną u góry; przy otwartym czacie wszystkie, płynnie przewijane, a pole wpisywania
