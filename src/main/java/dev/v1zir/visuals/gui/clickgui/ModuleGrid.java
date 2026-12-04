@@ -276,6 +276,7 @@ final class ModuleGrid {
 			float rise = (1f - a) * 7f;
 			Render2D.setAlpha(alpha * a * Ui.edgeFade(cy + rise, cy + rise + Ui.CARD_HEIGHT, y, y + h));
 			card.focused = card == focus;
+			card.highlight = query;
 			card.render(ctx, cx, cy + rise, cardW, cmx, cmy, card.module == drawerModule);
 		}
 		Render2D.setAlpha(alpha);

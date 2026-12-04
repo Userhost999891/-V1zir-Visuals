@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.render.ui;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import dev.v1zir.visuals.util.ColorUtil;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
 import net.minecraft.client.render.VertexConsumer;
@@ -90,8 +91,8 @@ public record ShapeElement(
 		float n2 = (mode + 0.5f) / 127f;
 		float n3 = (cornerMask + 0.5f) / 127f;
 		if (holeX1 > holeX0 && holeY1 > holeY0) {
-			// A frame of four quads around the hole (single colour only): the distance field is the same, the
-			// covered middle is just never shaded.
+			// A frame of four quads around the hole: the distance field and the blend of the corner colours are the
+			// same as over the whole quad, the covered middle is just never shaded.
 			float x0 = cx - lx;
 			float y0 = cy - ly;
 			float x1 = cx + lx;
@@ -100,10 +101,10 @@ public record ShapeElement(
 			float hy0 = Math.max(y0, holeY0);
 			float hx1 = Math.min(x1, holeX1);
 			float hy1 = Math.min(y1, holeY1);
-			quad(vertices, x0, y0, x1, hy0, cx, cy, halfW, halfH, rad, soft, n1, n2, n3);
-			quad(vertices, x0, hy1, x1, y1, cx, cy, halfW, halfH, rad, soft, n1, n2, n3);
-			quad(vertices, x0, hy0, hx0, hy1, cx, cy, halfW, halfH, rad, soft, n1, n2, n3);
-			quad(vertices, hx1, hy0, x1, hy1, cx, cy, halfW, halfH, rad, soft, n1, n2, n3);
+			quad(vertices, x0, y0, x1, hy0, cx, cy, lx, ly, halfW, halfH, rad, soft, n1, n2, n3);
+			quad(vertices, x0, hy1, x1, y1, cx, cy, lx, ly, halfW, halfH, rad, soft, n1, n2, n3);
+			quad(vertices, x0, hy0, hx0, hy1, cx, cy, lx, ly, halfW, halfH, rad, soft, n1, n2, n3);
+			quad(vertices, hx1, hy0, x1, hy1, cx, cy, lx, ly, halfW, halfH, rad, soft, n1, n2, n3);
 			return;
 		}
 		vertex(vertices, cx - lx, cy - ly, -lx, -ly, colorTL, halfW, halfH, rad, soft, n1, n2, n3);
@@ -112,12 +113,20 @@ public record ShapeElement(
 		vertex(vertices, cx + lx, cy - ly, lx, -ly, colorTR, halfW, halfH, rad, soft, n1, n2, n3);
 	}
 
-	private void quad(VertexConsumer vertices, float x0, float y0, float x1, float y1, float cx, float cy,
+	private void quad(VertexConsumer vertices, float x0, float y0, float x1, float y1, float cx, float cy, float lx, float ly,
 					  int halfW, int halfH, int rad, int soft, float n1, float n2, float n3) {
-		vertex(vertices, x0, y0, x0 - cx, y0 - cy, colorTL, halfW, halfH, rad, soft, n1, n2, n3);
-		vertex(vertices, x0, y1, x0 - cx, y1 - cy, colorTL, halfW, halfH, rad, soft, n1, n2, n3);
-		vertex(vertices, x1, y1, x1 - cx, y1 - cy, colorTL, halfW, halfH, rad, soft, n1, n2, n3);
-		vertex(vertices, x1, y0, x1 - cx, y0 - cy, colorTL, halfW, halfH, rad, soft, n1, n2, n3);
+		vertex(vertices, x0, y0, x0 - cx, y0 - cy, colorAt(x0 - cx, y0 - cy, lx, ly), halfW, halfH, rad, soft, n1, n2, n3);
+		vertex(vertices, x0, y1, x0 - cx, y1 - cy, colorAt(x0 - cx, y1 - cy, lx, ly), halfW, halfH, rad, soft, n1, n2, n3);
+		vertex(vertices, x1, y1, x1 - cx, y1 - cy, colorAt(x1 - cx, y1 - cy, lx, ly), halfW, halfH, rad, soft, n1, n2, n3);
+		vertex(vertices, x1, y0, x1 - cx, y0 - cy, colorAt(x1 - cx, y0 - cy, lx, ly), halfW, halfH, rad, soft, n1, n2, n3);
+	}
+
+	/** The corner colours blended at a point of the quad (local coordinates, -l to l), as the whole quad blends them. */
+	private int colorAt(float localX, float localY, float lx, float ly) {
+		if (colorTL == colorTR && colorTR == colorBR && colorBR == colorBL) return colorTL;
+		float u = (localX + lx) / (2f * lx);
+		float v = (localY + ly) / (2f * ly);
+		return ColorUtil.lerp(ColorUtil.lerp(colorTL, colorTR, u), ColorUtil.lerp(colorBL, colorBR, u), v);
 	}
 
 	private void vertex(VertexConsumer vertices, float px, float py, float localX, float localY, int color,

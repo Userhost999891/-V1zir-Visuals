@@ -22,6 +22,8 @@ public final class ClickGuiModule extends Module {
 	public final NumberSetting animationSpeed = add(new NumberSetting("Animation speed", 1.0, 0.5, 2.0, 0.05).suffix("x").visibleIf(animations::on));
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1.0, 0.7, 1.4, 0.05).suffix("x"));
 	public final BoolSetting dimBackground = add(new BoolSetting("Dim background", true));
+	/** A soft glow of the accents around the window and a light slowly travelling around its rim. */
+	public final BoolSetting windowGlow = add(new BoolSetting("Window glow", true));
 
 	public ClickGuiModule() {
 		super("Click GUI", "Opens this menu", Category.SETTINGS);

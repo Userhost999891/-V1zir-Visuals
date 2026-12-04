@@ -12,17 +12,24 @@ import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Locale;
+
 /**
- * One module as a card of the grid: name, a one-line description, a toggle switch and a faint key chip.
- * Toggling takes about 0.2 s on a spring with no overshoot: the knob slides, the track and the card's rim
- * and edge line take the accent, and a faint band of light runs across the card from the switch.
- * Hovering brightens the card and lifts it by a pixel. A star beside the switch (shown on hover, lit in the
- * accent once starred) makes the module a favourite; keyboard focus draws an accent ring.
+ * One module as a card of the grid: the module's icon on a small tile, its name, a one-line description, a toggle
+ * switch and a faint key chip. Toggling takes about 0.2 s on a spring with no overshoot: the knob slides, the track,
+ * the icon tile and the card's rim take the accent, the tile gives a little bounce and sends out a ring, and a faint
+ * band of light runs across the card from the switch. Hovering brightens the card, lifts it by a pixel and lays a soft
+ * glow of the accent under it. A search lights up the matching letters of the name. A star beside the switch (shown on
+ * hover, lit in the accent once starred) makes the module a favourite; keyboard focus draws an accent ring.
  */
 final class ModuleCard {
 	private static final float NAME = 6.8f;
 	private static final float PAD = 9f;
 	private static final float BAND = 48f;
+	/** The icon tile: its size, its inset from the card's left edge and the gap to the name. */
+	private static final float TILE = 18f;
+	private static final float TILE_INSET = 7f;
+	private static final float TILE_GAP = 7f;
 
 	final Module module;
 	/** Staggered appearance when the grid is shown. */
@@ -36,8 +43,23 @@ final class ModuleCard {
 	/** Snaps to 1 when the star is toggled and springs back: the star pops. */
 	private final Anim starPop = new Anim(0f, 8f);
 	private final Anim focus = new Anim(0f, 18f);
+	/** Snaps to 1 when the module is toggled and springs back: the icon tile bounces. */
+	private final Anim tilePop = new Anim(0f, 9f);
+	/** Runs from 0 to 1 when the module turns on: a ring of the accent widens from the tile and fades. */
+	private final Anim tileRing = new Anim(1f, 4.5f);
+	/** How lit the search match in the name is. */
+	private final Anim match = new Anim(0f, 16f);
 	/** Keyboard focus, set by the grid before drawing. */
 	boolean focused;
+	/** The search the grid is showing ("" outside a search), set by the grid before drawing. */
+	String highlight = "";
+	private final int icon;
+	/** Where the search match sits in the name, measured again only when the search or the name changes. */
+	private String matchFor = "";
+	private String matchLabel = "";
+	private float matchX;
+	private float matchW;
+	private boolean matched;
 	private final Label nameWidth = new Label();
 	private final Label keyWidth = new Label();
 	private final boolean hasSettings;
@@ -63,6 +85,7 @@ final class ModuleCard {
 		this.shownOn = module.isEnabled();
 		this.enabled = new Anim(shownOn ? 1f : 0f, 17f);
 		this.star = new Anim(module.isFavourite() ? 1f : 0f, 16f);
+		this.icon = ModuleIcons.of(module);
 	}
 
 	boolean isBinding() {
@@ -81,9 +104,15 @@ final class ModuleCard {
 		hovered = Ui.inside(mx, my, x, y, w, Ui.CARD_HEIGHT);
 		boolean on = module.isEnabled();
 		if (on != shownOn) {
-			// Toggled (by a click or a key bind): the light band only runs when the module turns on.
+			// Toggled (by a click or a key bind): the icon tile bounces; turning on also runs the light band and the ring.
 			shownOn = on;
-			if (on && module.canToggle()) sweep.snap(0f);
+			if (module.canToggle()) {
+				tilePop.snap(1f);
+				if (on) {
+					sweep.snap(0f);
+					tileRing.snap(0f);
+				}
+			}
 		}
 		float h = hover.target(hovered ? 1f : 0f).get();
 		float p = press.target(pressed && hovered ? 1f : 0f).get();
@@ -105,6 +134,11 @@ final class ModuleCard {
 		}
 		float f = focus.target(focused ? 1f : 0f).get();
 		if (f > 0.01f) Render2D.shadow(ctx, x, cy, w, ch, r, 7f, ColorUtil.withAlpha(accent, Math.round(70 * f)));
+		// Hovered, the card floats on a soft glow of the accent.
+		if (h > 0.01f) {
+			int halo = ColorUtil.withAlpha(accent, Math.round(34 * h));
+			Render2D.glowAround(ctx, x, cy, w, ch, r, 7f, halo, halo);
+		}
 		int fill = ColorUtil.lerp(ColorUtil.lerp(Theme.raised(), Theme.raisedLit(), 0.6f * h), ColorUtil.brighten(Theme.raisedLit(), 0.03f * h), e);
 		Render2D.matte(ctx, x, cy, w, ch, r, fill, Ui.LIT);
 		int idleRim = ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 18 * h));
@@ -114,9 +148,6 @@ final class ModuleCard {
 		if (e > 0.01f) {
 			// An enabled card carries a faint wash of the accent from its edge across half of it.
 			Render2D.gradientH(ctx, x, cy, w * 0.55f, ch, r, ColorUtil.withAlpha(accent, Math.round(24 * e)), ColorUtil.withAlpha(accent, 0));
-			// The edge line grows from its middle as the module turns on.
-			float lh = (ch - 18f) * e;
-			Render2D.round(ctx, x + 1f, cy + ch / 2f - lh / 2f, 2f, lh, 1f, ColorUtil.fade(accent, e));
 		}
 		if (s < 0.999f) {
 			// A soft band of light runs from the switch across the card, fading as it goes.
@@ -128,7 +159,8 @@ final class ModuleCard {
 			ctx.disableScissor();
 		}
 
-		float left = x + PAD;
+		renderTile(ctx, x + TILE_INSET, cy + (ch - TILE) / 2f, e, h, accent);
+		float left = x + TILE_INSET + TILE + TILE_GAP;
 		float right = x + w - PAD;
 		float top = cy + ch * 0.36f;
 		if (module.canToggle()) Ui.toggle(ctx, right - Ui.SWITCH_W, top - Ui.SWITCH_H / 2f, e, h);
@@ -138,6 +170,7 @@ final class ModuleCard {
 		SdfFont font = Fonts.semibold();
 		String label = binding ? "Press a key..." : module.name();
 		int nameColor = binding ? ColorUtil.lerp(accent, 0xFFFFFFFF, 0.3f) : ColorUtil.lerp(Theme.text(), 0xFFFFFFFF, Math.max(e, h));
+		renderMatch(ctx, font, label, left, top, accent);
 		Render2D.textMiddle(ctx, font, label, left, top, NAME, nameColor);
 		if (!binding && module.key() != GLFW.GLFW_KEY_UNKNOWN) {
 			if (module.key() != shownKey) {
@@ -148,7 +181,7 @@ final class ModuleCard {
 		}
 
 		float descY = cy + ch * 0.7f;
-		float maxDesc = w - PAD * 2f - (hasSettings ? 12f : 0f);
+		float maxDesc = right - left - (hasSettings ? 12f : 0f);
 		if (maxDesc != descriptionWidth) {
 			descriptionWidth = maxDesc;
 			shownDescription = Fonts.regular().trim(module.description(), Ui.TINY, maxDesc);
@@ -159,6 +192,71 @@ final class ModuleCard {
 			Render2D.icon(ctx, Icons.CHEVRON_RIGHT, right - 3f + h, descY, 6.5f, chevron);
 		}
 		if (scaled) ctx.getMatrices().popMatrix();
+	}
+
+	/**
+	 * The module's icon on a tile at (tx, ty): a faint well while the module is off; on, the tile fills with the accents
+	 * on a soft glow of them, with a sheen on its top half, and the icon turns white. Toggling bounces the tile; turning
+	 * on also sends a ring of the accent out from it.
+	 */
+	private void renderTile(DrawContext ctx, float tx, float ty, float e, float h, int accent) {
+		float pop = tilePop.target(0f).get();
+		float ring = tileRing.target(1f).get();
+		int accent2 = Theme.accent2();
+		float r = 4.5f;
+		float cx = tx + TILE / 2f;
+		float cy = ty + TILE / 2f;
+		if (ring < 0.999f) {
+			// The ring eases out as it widens, so it leaves quickly and settles softly.
+			float grow = 1f - (1f - ring) * (1f - ring);
+			float g = 9f * grow;
+			Render2D.outline(ctx, tx - g, ty - g, TILE + g * 2f, TILE + g * 2f, r + g, 1.2f,
+				ColorUtil.withAlpha(ColorUtil.lerp(accent, accent2, ring), Math.round(170 * (1f - ring))));
+		}
+		float k = 1f + 0.14f * pop * (1f - pop) * 4f;
+		float size = TILE * k;
+		float x0 = cx - size / 2f;
+		float y0 = cy - size / 2f;
+		if (e > 0.01f) {
+			Render2D.glow(ctx, x0, y0 + 1f, size, size, r, 6f, ColorUtil.withAlpha(accent, Math.round(90 * e)),
+				ColorUtil.withAlpha(accent2, Math.round(90 * e)));
+		}
+		int well = ColorUtil.withAlpha(0xFFFFFF, Math.round((12 + 10 * h) * (1f - e)));
+		if ((well >>> 24) != 0) Render2D.round(ctx, x0, y0, size, size, r, well);
+		if (e > 0.01f) {
+			int mid = ColorUtil.lerp(accent, accent2, 0.5f);
+			Render2D.round(ctx, x0, y0, size, size, r, ColorUtil.fade(accent, e), ColorUtil.fade(mid, e), ColorUtil.fade(accent2, e),
+				ColorUtil.fade(mid, e));
+			Render2D.gradientV(ctx, x0, y0, size, size, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(52 * e)), ColorUtil.withAlpha(0xFFFFFF, 0));
+		}
+		int top = ColorUtil.withAlpha(0xFFFFFF, Math.round(26 + 14 * h + 40 * e));
+		int bottom = ColorUtil.withAlpha(0xFFFFFF, Math.round(8 + 6 * h + 14 * e));
+		Render2D.outline(ctx, x0, y0, size, size, r, 0.8f, top, top, bottom, bottom);
+		int color = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), h), 0xFFFFFFFF, e);
+		Render2D.icon(ctx, icon, cx, cy, 8.5f * k * (1f + 0.06f * h), color);
+	}
+
+	/**
+	 * Lights up the part of the name a search matched: a soft plate of the accent behind those letters, fading in as the
+	 * card shows the search and out when it no longer matches.
+	 */
+	private void renderMatch(DrawContext ctx, SdfFont font, String label, float left, float top, int accent) {
+		if (!highlight.equals(matchFor) || !label.equals(matchLabel)) {
+			matchFor = highlight;
+			matchLabel = label;
+			int at = highlight.isEmpty() ? -1 : label.toLowerCase(Locale.ROOT).indexOf(highlight.toLowerCase(Locale.ROOT));
+			matched = at >= 0;
+			if (matched) {
+				int end = Math.min(label.length(), at + highlight.length());
+				matchX = font.width(label.substring(0, at), NAME);
+				matchW = font.width(label.substring(at, end), NAME);
+			}
+		}
+		float m = match.target(matched && !binding ? 1f : 0f).get();
+		if (m < 0.01f) return;
+		float hh = NAME + 2.5f;
+		Render2D.round(ctx, left + matchX - 1.5f, top - hh / 2f, matchW + 3f, hh, 2.5f, ColorUtil.withAlpha(accent, Math.round(80 * m)));
+		Render2D.rect(ctx, left + matchX, top + hh / 2f - 0.6f, matchW * m, 0.8f, ColorUtil.withAlpha(accent, Math.round(230 * m)));
 	}
 
 	/** The favourite star at (sx, sy): faint while the card is hovered, lit in the accent with a soft glow once starred. */

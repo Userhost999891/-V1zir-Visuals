@@ -46,14 +46,28 @@ public final class Ui {
 	private Ui() {
 	}
 
-	/** Toggle switch: the track fills with the accent and the knob slides as t goes from 0 (off) to 1 (on). */
+	/**
+	 * Toggle switch: as t goes from 0 (off) to 1 (on) the track fills with the accents, one flowing into the other, on a
+	 * soft glow of them, and the knob slides over on a small shadow, stretching a little while it travels.
+	 */
 	static void toggle(DrawContext ctx, float x, float y, float t, float hover) {
 		float r = SWITCH_H / 2f;
+		int accent = Theme.accent();
+		int accent2 = Theme.accent2();
+		if (t > 0.01f) {
+			Render2D.glowAround(ctx, x, y, SWITCH_W, SWITCH_H, r, 4f, ColorUtil.withAlpha(accent, Math.round(70 * t)),
+				ColorUtil.withAlpha(accent2, Math.round(70 * t)));
+		}
 		Render2D.round(ctx, x, y, SWITCH_W, SWITCH_H, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(26 + 14 * hover)));
-		if (t > 0.01f) Render2D.round(ctx, x, y, SWITCH_W, SWITCH_H, r, ColorUtil.fade(Theme.accent(), t));
+		if (t > 0.01f) Render2D.gradientH(ctx, x, y, SWITCH_W, SWITCH_H, r, ColorUtil.fade(accent, t), ColorUtil.fade(accent2, t));
 		float kr = r - 1f;
+		// Widest halfway, round again at either end.
+		float stretch = 2.4f * (1f - Math.abs(2f * t - 1f));
 		float kx = x + 1f + kr + t * (SWITCH_W - 2f - kr * 2f);
-		Render2D.circle(ctx, kx, y + r, kr, ColorUtil.lerp(0xFFC9CACF, 0xFFFFFFFF, Math.max(t, hover)));
+		float kw = kr * 2f + stretch;
+		float ky = y + r;
+		Render2D.shadow(ctx, kx - kw / 2f, ky - kr + 0.6f, kw, kr * 2f, kr, 1.6f, 0x55000000);
+		Render2D.round(ctx, kx - kw / 2f, ky - kr, kw, kr * 2f, kr, ColorUtil.lerp(0xFFC9CACF, 0xFFFFFFFF, Math.max(t, hover)));
 	}
 
 	/** Small key chip ("RShift") with a quiet rim; returns its width. */

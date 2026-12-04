@@ -180,6 +180,21 @@ public final class Render2D {
 		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, softness, 0, ShapeElement.SHADOW, 0, c1, c2, c2, c1);
 	}
 
+	/**
+	 * A soft glow around a panel or card at (x, y, w, h) with its radius, c1 on the left fading into c2 on the right.
+	 * Its middle is left out, so behind a see-through panel it lights what is around the panel, not the panel itself.
+	 */
+	public static void glowAround(DrawContext ctx, float x, float y, float w, float h, float radius, float softness, int c1, int c2) {
+		// Inside this inset a rounded rectangle of that radius covers every pixel (as in panelShadow).
+		float inset = radius * 0.3f + 1f;
+		if (w <= inset * 2f || h <= inset * 2f) {
+			glow(ctx, x, y, w, h, radius, softness, c1, c2);
+			return;
+		}
+		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, softness, 0, ShapeElement.SHADOW, 0,
+			c1, c2, c2, c1, x + inset, y + inset, x + w - inset, y + h - inset);
+	}
+
 	public static void circle(DrawContext ctx, float cx, float cy, float radius, int color) {
 		round(ctx, cx - radius, cy - radius, radius * 2, radius * 2, radius, color);
 	}

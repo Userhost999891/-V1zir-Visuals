@@ -13,7 +13,7 @@ import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 
 /**
- * Top bar of the window: the logo, "Aesthetic Visuals" with a version tag, the HUD editor button and the
+ * Top bar of the window: the logo, "Aesthetic Visuals" (shining) with a version tag, the HUD editor button and the
  * search field. A hairline fading out towards both ends separates it from the content.
  * The logo is the click GUI's own mark (render/ui/Logo.drawGui, the white AV), drawn in a 16x16 GUI pixel box.
  */
@@ -24,6 +24,8 @@ final class TopBar {
 	private static final String PLACEHOLDER = "Search modules";
 	private static final String SHORTCUT = "Ctrl F";
 	private static final String BRAND = "Aesthetic Visuals";
+	/** The product name shines (Render2D.TextStyle#shine): white flowing into a tint of the accent, a glint now and then. */
+	private static final Render2D.TextStyle BRAND_STYLE = new Render2D.TextStyle().shine();
 
 	private final String version = V1zir.version();
 	private final Anim searchFocus = new Anim(0f, 18f);
@@ -55,7 +57,9 @@ final class TopBar {
 		// Product name in the interface face, the version beside it as plain secondary text.
 		SdfFont brand = Fonts.semibold();
 		float tx = lx + LOGO_SIZE + 7f;
-		Render2D.textMiddle(ctx, brand, BRAND, tx, mid, 7.5f, Theme.text());
+		BRAND_STYLE.color = Theme.text();
+		BRAND_STYLE.colorEnd = ColorUtil.lerp(Theme.text(), Theme.accent(), 0.7f);
+		Render2D.textMiddle(ctx, brand, BRAND, tx, mid, 7.5f, BRAND_STYLE);
 		Render2D.textMiddle(ctx, Fonts.regular(), version, tx + brandWidth.width(brand, BRAND, 7.5f) + 6f, mid, Ui.TINY, Theme.textFaint());
 
 		searchW = Math.max(100f, Math.min(150f, w * 0.26f));

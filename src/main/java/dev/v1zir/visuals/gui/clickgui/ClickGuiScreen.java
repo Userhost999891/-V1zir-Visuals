@@ -303,7 +303,18 @@ public final class ClickGuiScreen extends Screen {
 		}
 
 		Render2D.panelShadow(ctx, winX, winY + 4f, winW, winH, Ui.RADIUS, 22f, 0xA0000000, winX, winY, winW, winH);
+		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
+		boolean glow = gui == null || gui.windowGlow.on();
+		boolean lively = gui == null || gui.animations.on();
+		double time = lively ? System.nanoTime() / 1.0e9 : 0.0;
+		if (glow) {
+			// A soft aura of the accents around the window, breathing slowly.
+			int a = Math.round(30f + 10f * (float) Math.sin(time * 0.9));
+			Render2D.glowAround(ctx, winX, winY, winW, winH, Ui.RADIUS, 34f, ColorUtil.withAlpha(Theme.accent(), a),
+				ColorUtil.withAlpha(Theme.accent2(), a));
+		}
 		Render2D.panel(ctx, winX, winY, winW, winH, Ui.RADIUS, 0, Ui.LIT);
+		if (glow) drawRim(ctx, time);
 		// A hairline of the accents along the top edge, fading out towards the corners.
 		float lineW = winW * 0.4f;
 		Render2D.gradientH(ctx, winX + (winW - lineW) * 0.5f, winY, lineW * 0.5f, 1f, 0f, ColorUtil.withAlpha(Theme.accent(), 0),
@@ -345,6 +356,26 @@ public final class ClickGuiScreen extends Screen {
 		sidebar.renderMenu(ctx, mx, my);
 		ctx.getMatrices().popMatrix();
 		Targets.scale(1f);
+	}
+
+	/**
+	 * The window's rim in the accents, with a light slowly travelling round it clockwise: every corner takes its turn at
+	 * the brightest, and the colours blend along the edges between them.
+	 */
+	private void drawRim(DrawContext ctx, double time) {
+		float phase = (float) (time * 0.11 % 1.0);
+		int accent = Theme.accent();
+		int accent2 = Theme.accent2();
+		Render2D.outline(ctx, winX, winY, winW, winH, Ui.RADIUS, 1f, rimColor(accent, accent2, phase), rimColor(accent, accent2, phase - 0.25f),
+			rimColor(accent, accent2, phase - 0.5f), rimColor(accent, accent2, phase - 0.75f));
+	}
+
+	/** A corner of the rim: brightest when phase comes round to a whole turn, in a mix of both accents that turns with it. */
+	private static int rimColor(int accent, int accent2, float phase) {
+		double angle = phase * Math.PI * 2.0;
+		float light = 0.5f + 0.5f * (float) Math.cos(angle);
+		int color = ColorUtil.lerp(accent, accent2, 0.5f + 0.5f * (float) Math.sin(angle));
+		return ColorUtil.withAlpha(color, Math.round(12f + 72f * light * light));
 	}
 
 	/** The grid of cards being shown (the search results or the tab's), null on the Settings tab. */

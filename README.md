@@ -40,8 +40,14 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
 ### Click GUI (Right Shift)
 - Poziome okno w matowym stylu: u góry logo, nazwa, przycisk edytora HUD i wyszukiwarka
   (Ctrl+F albo po prostu pisz), po lewej zakładki **Visuals, Combat, Shaders, HUD, Settings**.
-- Moduły jako karty z opisem i przełącznikiem; LPM włącza, PPM (lub strzałka) wysuwa panel
+- Moduły jako karty z własną ikonką, opisem i przełącznikiem; LPM włącza, PPM (lub strzałka) wysuwa panel
   ustawień z prawej, ŚPM przypisuje klawisz. Filtry podkategorii nad listą.
+- Wygląd: włączony moduł ma kafelek ikonki w kolorach motywu – przy włączaniu kafelek lekko podskakuje i rozchodzi
+  się od niego pierścień, a gałka przełącznika płynie po gradiencie akcentów, rozciągając się w ruchu. Karta pod
+  kursorem unosi się na delikatnej poświacie, a w wyszukiwarce pasujące litery nazw są podświetlone. Liczba
+  włączonych modułów przy zakładkach to plakietka, która podskakuje przy zmianie (na wybranej zakładce w kolorze
+  akcentu). Napis „Aesthetic Visuals” u góry błyszczy, a okno ma miękką poświatę w kolorach motywu i światło powoli
+  krążące po krawędzi – do wyłączenia opcją **Window glow** w ustawieniach Click GUI.
 - Gwiazdka na karcie dodaje moduł do **ulubionych** (filtr z gwiazdką nad listą każdej zakładki,
   w wyszukiwarce ulubione są pierwsze). Po chwili na karcie pojawia się podpowiedź (pełny opis,
   klawisz), zakładki zmieniają się płynnym przejściem, a klawiatura działa wszędzie: strzałki,

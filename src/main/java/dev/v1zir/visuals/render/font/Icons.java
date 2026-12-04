@@ -158,6 +158,47 @@ public final class Icons {
 	public static final int COPY = 0xe09e;
 	public static final int PAW_PRINT = 0xe4f5;
 	public static final int PERSON_STANDING = 0xe21e;
+	// Module icons on the click GUI cards (ModuleIcons).
+	public static final int SUN_MOON = 0xe2b2;
+	public static final int RATIO = 0xe4e8;
+	public static final int PICKAXE = 0xe5c6;
+	public static final int CAMERA = 0xe064;
+	public static final int CONE = 0xe523;
+	public static final int BOXES = 0xe2d0;
+	public static final int BUG = 0xe20c;
+	public static final int ROTATE_3D = 0xe2ea;
+	public static final int HAND_METAL = 0xe22c;
+	public static final int PACKAGE = 0xe129;
+	public static final int CIRCLE_DASHED = 0xe4b0;
+	public static final int EYE_OFF = 0xe0bb;
+	public static final int BOMB = 0xe2ff;
+	public static final int MOVE_3D = 0xe2e5;
+	public static final int ZOOM_IN = 0xe1b6;
+	public static final int HEART_CRACK = 0xe2d6;
+	public static final int SCAN = 0xe257;
+	public static final int PAINT_BUCKET = 0xe2e6;
+	public static final int LOCATE_FIXED = 0xe1db;
+	public static final int TAG = 0xe17f;
+	public static final int HEART_PULSE = 0xe36e;
+	public static final int BOW_ARROW = 0xe65e;
+	public static final int FLIP_HORIZONTAL_2 = 0xe35e;
+	public static final int SUN_DIM = 0xe299;
+	public static final int CLAPPERBOARD = 0xe29b;
+	public static final int LIGHTBULB = 0xe1c2;
+	public static final int CLOUD_FOG = 0xe214;
+	public static final int CLOUD_RAIN = 0xe08e;
+	public static final int FLOWER_2 = 0xe2d4;
+	public static final int MESSAGE_SQUARE = 0xe117;
+	public static final int HOURGLASS = 0xe296;
+	public static final int CHART_BAR = 0xe2a2;
+	public static final int BACKPACK = 0xe2c8;
+	public static final int ARCHIVE = 0xe041;
+	public static final int RADAR = 0xe497;
+	public static final int ID_CARD = 0xe617;
+	public static final int STAMP = 0xe3bb;
+	public static final int PICTURE_IN_PICTURE_2 = 0xe3af;
+	public static final int SHIELD_CHECK = 0xe1ff;
+	public static final int LAYOUT_TEMPLATE = 0xe207;
 
 	private static final Int2ObjectOpenHashMap<String> STRINGS = new Int2ObjectOpenHashMap<>();
 

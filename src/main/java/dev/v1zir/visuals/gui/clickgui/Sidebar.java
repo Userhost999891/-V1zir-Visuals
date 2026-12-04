@@ -40,6 +40,9 @@ final class Sidebar {
 	private final int[] counts = new int[TABS.length];
 	private final String[] countText = new String[TABS.length];
 	private final int[] enabled = new int[TABS.length];
+	/** Each tab's badge with its count of enabled modules: shown while there are any, and a pop when the count changes. */
+	private final Anim[] badge = new Anim[TABS.length];
+	private final Anim[] badgePop = new Anim[TABS.length];
 	private int countedFor = -1;
 	/** Player name cut to the footer width, rebuilt only when it changes. */
 	private String shownName = "";
@@ -70,6 +73,8 @@ final class Sidebar {
 		pill = new Anim(TABS_TOP + selected * (TAB_H + TAB_GAP), 16f);
 		for (int i = 0; i < TABS.length; i++) {
 			hover[i] = new Anim(0f, 20f);
+			badge[i] = new Anim(0f, 16f);
+			badgePop[i] = new Anim(0f, 9f);
 			countWidth[i] = new Label();
 			counts[i] = -1;
 		}
@@ -137,17 +142,44 @@ final class Sidebar {
 			float since = lively && active ? (now - animatedSince) / 1.0e9f : -1f;
 			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON * textScale, iconColor, since, lively ? hv : 0f);
 			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 22f, ry + tabH / 2f, 6.8f * textScale, ColorUtil.lerp(Theme.textDim(), Theme.text(), light));
-			if (enabled[i] > 0 && TABS[i] != Category.SETTINGS) {
-				if (enabled[i] != counts[i]) {
-					counts[i] = enabled[i];
-					countText[i] = Integer.toString(enabled[i]);
-				}
-				float cw = countWidth[i].width(Fonts.medium(), countText[i], 5.5f);
-				Render2D.textMiddle(ctx, Fonts.medium(), countText[i], tx + tw - 7f - cw, ry + tabH / 2f, 5.5f, Theme.textFaint());
-			}
+			if (TABS[i] != Category.SETTINGS) renderBadge(ctx, i, tx + tw - 6f, ry + tabH / 2f, near, hv);
 		}
 		footer = false;
 		renderFooter(ctx, x, y + h - FOOTER, w, mx, my);
+	}
+
+	/**
+	 * The count of the tab's enabled modules on a small pill ending at right: faint on the other tabs, in the accent on
+	 * the selected one. It scales in with the first module turned on and out with the last, and pops when the count
+	 * changes.
+	 */
+	private void renderBadge(DrawContext ctx, int i, float right, float mid, float near, float hover) {
+		int n = enabled[i];
+		if (n > 0 && n != counts[i]) {
+			if (counts[i] > 0) badgePop[i].snap(1f);
+			counts[i] = n;
+			countText[i] = Integer.toString(n);
+		}
+		float shown = badge[i].target(n > 0 ? 1f : 0f).get();
+		float pop = badgePop[i].target(0f).get();
+		if (shown < 0.01f || countText[i] == null) return;
+		SdfFont font = Fonts.semibold();
+		float size = 5.2f * textScale;
+		float bh = 8.5f * textScale;
+		float bw = Math.max(bh, countWidth[i].width(font, countText[i], size) + 5f);
+		float k = (0.6f + 0.4f * shown) * (1f + 0.25f * pop * (1f - pop) * 4f);
+		float pw = bw * k;
+		float ph = bh * k;
+		float cx = right - bw / 2f;
+		float lit = Math.max(near, pop);
+		int accent = Theme.accent();
+		float alpha = Render2D.alpha();
+		Render2D.setAlpha(alpha * shown);
+		Render2D.round(ctx, cx - pw / 2f, mid - ph / 2f, pw, ph, ph / 2f,
+			ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(16 + 10 * hover)), ColorUtil.withAlpha(accent, 220), lit));
+		float textW = countWidth[i].width(font, countText[i], size) * k;
+		Render2D.textMiddle(ctx, font, countText[i], cx - textW / 2f, mid, size * k, ColorUtil.lerp(Theme.textDim(), 0xFFFFFFFF, lit));
+		Render2D.setAlpha(alpha);
 	}
 
 	/** Counts enabled (toggleable) modules per tab in one pass over the module list, only after a module was toggled. */
