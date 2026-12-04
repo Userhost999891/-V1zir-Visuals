@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.render.emote;
 
+import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.EmotesModule;
 import net.minecraft.client.MinecraftClient;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * The emote your player is doing: started from the emote wheel, faded in over vanilla's pose and out again when it
  * ends, when you move (if Cancel on move is on) or when you choose it again. With Nearby players on, the players
  * around you do it with you (only on your screen). The camera goes to third person for it and comes back after.
+ * Players of this mod near you see it as you play it (Looks), and you see theirs.
  * <p>
  * Adapted from bkclient's EmoteManager (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md): playing, stopping, the fades, cancelling on movement and the camera.
@@ -39,6 +41,16 @@ public final class EmotePlayer {
 	@Nullable
 	public static Emote current() {
 		return emote != null && stopped == 0L ? emote : null;
+	}
+
+	/** When the emote playing started (System.nanoTime()): each start of one is a new one. */
+	public static long startedAt() {
+		return started;
+	}
+
+	/** How long the emote playing has been going (seconds), 0 with none. */
+	public static float seconds() {
+		return current() != null ? (System.nanoTime() - started) / 1.0e9f : 0f;
 	}
 
 	/** Starts the emote, or stops it when it is the one already playing. */
@@ -100,12 +112,20 @@ public final class EmotePlayer {
 			|| player.isSwimming() || player.isGliding() || player.hasVehicle();
 	}
 
-	/** The emote's pose for the entity this frame: yours, or a nearby player's with Nearby players on; else null. */
+	/**
+	 * The emote's pose for the entity this frame: yours; another player's own when they play one (Looks, shared by their
+	 * Aesthetic Visuals), else yours on them with Nearby players on; else null.
+	 */
 	@Nullable
 	public static EmotePose poseFor(Entity entity) {
 		Emote playing = emote;
 		ClientPlayerEntity self = mc.player;
-		if (playing == null || self == null || !(entity instanceof PlayerLikeEntity)) return null;
+		if (self == null || !(entity instanceof PlayerLikeEntity)) return null;
+		if (entity != self) {
+			EmotePose theirs = Looks.emote(entity.getId());
+			if (theirs != null) return theirs;
+		}
+		if (playing == null) return null;
 		EmotesModule module = ModuleManager.get(EmotesModule.class);
 		if (module == null || !module.isEnabled()) return null;
 		if (entity != self) {
@@ -124,6 +144,18 @@ public final class EmotePlayer {
 			POSE.weight = Math.min(fadeIn, fadeOut);
 		}
 		return POSE;
+	}
+
+	/**
+	 * Another player's emote (Looks) into out: started seconds ago, played at speed, faded in, and out again once it
+	 * stopped stoppedFor seconds ago (negative while it plays). False once it has faded out.
+	 */
+	public static boolean sample(Emote playing, float seconds, float speed, float stoppedFor, EmotePose out) {
+		float fadeOut = stoppedFor < 0f ? 1f : smooth(Math.max(0f, 1f - stoppedFor / FADE));
+		if (fadeOut <= 0f) return false;
+		playing.sample(playing.wrap(seconds * speed), out);
+		out.weight = Math.min(smooth(Math.min(1f, Math.max(0f, seconds) / FADE)), fadeOut);
+		return true;
 	}
 
 	private static float smooth(float t) {

@@ -68,8 +68,8 @@ z oddali; czas, odległość i wygładzenie: płynne, z odbiciem albo z lekkim p
 więc ziemia pod nogami się nie rusza; działa w zwykłym rendererze gry i w Sodium).
 
 ### Cosmetics (osobna zakładka)
-**Cosmetics** (to, co nosi twoja postać; widzisz to tylko ty, a w ustawieniach można to pokazać też na innych
-graczach): kosmetyki z bkclient – 40 czapek, 20 par skrzydeł (anielskie, demoniczne i smocze machają same, szybciej
+**Cosmetics** (to, co nosi twoja postać; widzą to też gracze z Aesthetic Visuals wokół ciebie – patrz **Shared
+Looks** niżej – a w ustawieniach można to pokazać też na innych graczach na swoim ekranie): kosmetyki z bkclient – 40 czapek, 20 par skrzydeł (anielskie, demoniczne i smocze machają same, szybciej
 w locie, a na elytrze szybują), na plecy Labubu, Snoopy i laska maga, 16 par uszu, 16 ogonów, 16 par łapek, 12 par
 pończoch i 16 zwierzęcych głów; 30 peleryn z bkclient, które falują tak jak w bkclient (16 pasów na łańcuchu z fizyką:
 zostają w tyle przy biegu, podrywają się przy kucnięciu i spadaniu, kołyszą na boki, lekko falują od wiatru; ciężar
@@ -88,8 +88,8 @@ Characters i Pets wczytują się w tle zaraz po starcie gry, a karty pojawiają 
 ### Characters (osobna zakładka)
 **Characters** (zamień się w postać: 32 postacie, m.in. Tralalero Tralala, Tung Tung Tung Sahur, Bombardino
 Coccodrillo, Ballerina Cappuccina czy Brr Brr Patapim; postać stoi tam, gdzie ty, jest wysoka jak gracz i ma swoje
-animacje – stoi, chodzi, gdy idziesz, i atakuje, gdy machasz ręką; głową rozgląda się za twoim wzrokiem; widzisz ją
-tylko ty). Zakładka jak Knives: duży podgląd wybranej postaci (Idle, Walk, Attack, obracany myszą) i karta każdej
+animacje – stoi, chodzi, gdy idziesz, i atakuje, gdy machasz ręką; głową rozgląda się za twoim wzrokiem; widzą ją
+też gracze z Aesthetic Visuals wokół ciebie). Zakładka jak Knives: duży podgląd wybranej postaci (Idle, Walk, Attack, obracany myszą) i karta każdej
 postaci z jej żywym podglądem.
 
 ### Pets (osobna zakładka)
@@ -98,15 +98,27 @@ nietoperz, kurczak albo żółw, z rasami i kolorami, także jako młode; papuga
 fruwają niżej, a kot i pies potrafią usiąść, a gdy chwilę stoisz, siadają same; chodzą jak zwierzęta – ruszają, gdy
 zostaną trochę w tyle, chodzą po terenie, wskakują na stopień, a głowę obracają tylko tak, jak pozwala szyja, i patrzą
 ci w twarz; albo pet z bkclient – Big Cat, Capybara, Guinea Pig, Bamboo Panda, Perch, Piggy, Dragon
-lub Owl – który unosi się przy twoim ramieniu i ma swoją animację; widzisz go tylko ty). Zakładka jak Knives: duży
+lub Owl – który unosi się przy twoim ramieniu i ma swoją animację; peta z bkclient widzą też gracze z Aesthetic
+Visuals wokół ciebie, a zwierzaka, który chodzi obok, na razie tylko ty). Zakładka jak Knives: duży
 podgląd i karta każdego peta.
 
 ### Emotes (osobna zakładka)
 **Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
 i obrót; koło to pierścień szklanych segmentów z ikonami emotek, które rozwijają się po kolei przy otwieraniu;
 wskazany segment wysuwa się w kolorze motywu, a w środku koła twoja postać robi tę emotkę; kamera
-sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzisz je tylko ty). Zakładka jak Knives: wybrana emotka
-w dużym podglądzie z przyciskiem Play i karta każdej emotki.
+sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzą je też gracze z Aesthetic Visuals wokół ciebie).
+Zakładka jak Knives: wybrana emotka w dużym podglądzie z przyciskiem Play i karta każdej emotki.
+
+### Shared Looks (Settings → Shared Looks, domyślnie włączony)
+Gracze, którzy też mają Aesthetic Visuals, widzą na tobie to, co ty: kosmetyki (czapki, skrzydła, peleryny z moda,
+uszy, ogony, łapki, pończochy, głowy i rzeczy na plecy), postać, w którą się zamieniasz, peta z bkclient przy ramieniu
+i emotki – w tym samym tempie, z płynnym wejściem i wyjściem – a ty widzisz ich. Idzie to przez ten sam przekaźnik co
+Messages (Settings → Messages → Server), osobnym połączeniem: leci tylko mała wiadomość z nazwami rzeczy z moda, bez
+nicku i adresu serwera (gracza poznaje się po skrócie jego id), a to, co przychodzi, jest sprawdzane z listą rzeczy
+z moda – nic spoza niej się nie pokaże. Twoje własne peleryny (z `config/v1zir/capes`) nie są wysyłane, widzisz je
+tylko ty. Wygląd znika z przekaźnika, gdy wychodzisz ze świata, wyłączasz **Show my look** albo zamykasz grę (także
+gdy gra zamknie się nagle), a sam w świecie (singleplayer) mod w ogóle się nie łączy. **See others' looks** wyłącza
+oglądanie cudzych wyglądów; brani są gracze do 96 bloków od ciebie.
 
 ### Packs (osobna zakładka, Pack Mixer)
 **Pack Mixer** (podmiana pojedynczych tekstur z dowolnego resource packa z folderu `resourcepacks` – także takiego,

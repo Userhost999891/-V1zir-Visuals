@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.render.model;
 
+import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import net.minecraft.client.MinecraftClient;
@@ -21,7 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The model pets: little animals that float at your shoulder, playing their own animation (a big cat, a capybara in
  * a scarf, a guinea pig, a panda with its bamboo, a perch swimming in the air, a piggy, a little dragon, an owl). Drawn with your player, in the
- * space of its body, so it turns, leans and sneaks with you; on the side Pets' Side setting says. Only your own player.
+ * space of its body, so it turns, leans and sneaks with you; on the side Pets' Side setting says. Your own player's,
+ * and other players' who have one with their Aesthetic Visuals (Looks), at their right shoulder.
  * <p>
  * Adapted from bkclient's pet cosmetics (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md), with its pets' models, textures and animations: the placing at the body's side.
@@ -83,9 +85,12 @@ public final class ModelPets {
 		public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbAngle,
 						   float limbDistance) {
 			MinecraftClient mc = MinecraftClient.getInstance();
-			if (mc.player == null || state.id != mc.player.getId() || state.invisible || state.spectator) return;
+			if (mc.player == null || state.invisible || state.spectator) return;
+			boolean self = state.id == mc.player.getId();
+			// Another player's comes with their look (Looks), at their right shoulder.
+			if (!self && state.squaredDistanceToCamera > 48.0 * 48.0) return;
 			PetsModule pets = ModuleManager.get(PetsModule.class);
-			Entry entry = pets != null && pets.isEnabled() ? pets.modelPet() : null;
+			Entry entry = !self ? Looks.pet(state.id) : pets != null && pets.isEnabled() ? pets.modelPet() : null;
 			ModelAsset asset = entry != null ? entry.asset() : null;
 			if (asset == null) return;
 			float[] fit = fit(asset);
@@ -97,7 +102,7 @@ public final class ModelPets {
 			root.applyTransform(matrices);
 			model.body.applyTransform(matrices);
 			// Upright in the body's space; out past the arm on the chosen side, at chest height, floating gently.
-			float side = pets.side.f() < 0f ? -1f : 1f;
+			float side = self && pets.side.f() < 0f ? -1f : 1f;
 			float out = 0.5f + fit[1] * fit[0] + 0.06f;
 			float bob = 0.035f * (float) Math.sin(seconds * 2.2f);
 			Matrix4f place = new Matrix4f()

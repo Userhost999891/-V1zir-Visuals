@@ -19,6 +19,8 @@ public final class MqttTransport implements ChatTransport {
 	private final String host;
 	private final int port;
 	private final boolean tls;
+	/** Whether the relay keeps the session (subscriptions, messages while away) between connections. */
+	private final boolean keepSession;
 	private final Set<String> topics = ConcurrentHashMap.newKeySet();
 	private final Map<Integer, Runnable> acks = new ConcurrentHashMap<>();
 	private volatile Mqtt client;
@@ -26,9 +28,14 @@ public final class MqttTransport implements ChatTransport {
 	private Thread loop;
 
 	public MqttTransport(String host, int port, boolean tls) {
+		this(host, port, tls, true);
+	}
+
+	public MqttTransport(String host, int port, boolean tls, boolean keepSession) {
 		this.host = host;
 		this.port = port;
 		this.tls = tls;
+		this.keepSession = keepSession;
 	}
 
 	@Override
@@ -45,7 +52,7 @@ public final class MqttTransport implements ChatTransport {
 		while (running) {
 			String reason = "Closed";
 			try {
-				Mqtt mqtt = Mqtt.connect(host, port, tls, clientId, false, willTopic, will, KEEP_ALIVE_SECONDS, new Mqtt.Handler() {
+				Mqtt mqtt = Mqtt.connect(host, port, tls, clientId, !keepSession, willTopic, will, KEEP_ALIVE_SECONDS, new Mqtt.Handler() {
 					@Override
 					public void message(String topic, byte[] payload) {
 						listener.message(topic, payload);

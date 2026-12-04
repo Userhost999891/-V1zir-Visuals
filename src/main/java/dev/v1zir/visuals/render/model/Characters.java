@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.render.model;
 
+import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.CharactersModule;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
@@ -20,8 +21,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The characters you can turn into, and drawing one in place of your player: the character's model stands where you
  * do, as tall as you, playing its idle, walk and attack animations as you stand, move and swing, its head following
- * your look; your armour, held items, cape and cosmetics are not drawn while you are it. Only your own player, and
- * not while invisible or spectating; screens that show your player (the inventory) show the character too.
+ * your look; your armour, held items, cape and cosmetics are not drawn while you are it. Your own player, and others
+ * who turned into one with their Aesthetic Visuals (Looks), not while invisible or spectating; screens that show your
+ * player (the inventory) show the character too.
  * <p>
  * Adapted from bkclient's CharacterCosmeticRenderer (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md), with its characters' models, textures and animations; this mod's names and module.
@@ -95,7 +97,7 @@ public final class Characters {
 
 	/**
 	 * The model to draw instead of this player, or null to draw the player: the one a preview in the click GUI asks
-	 * for, else your character.
+	 * for, else your character, or another player's they turned into (Looks, shared by their Aesthetic Visuals).
 	 */
 	@Nullable
 	public static ModelAsset shown(PlayerEntityRenderState state) {
@@ -103,7 +105,11 @@ public final class Characters {
 		if (marked.v1zir$model() != null) return marked.v1zir$model();
 		if (marked.v1zir$plain()) return null;
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc.player == null || state.id != mc.player.getId() || state.invisible || state.spectator) return null;
+		if (mc.player == null || state.invisible || state.spectator) return null;
+		if (state.id != mc.player.getId()) {
+			Entry theirs = Looks.character(state.id);
+			return theirs != null ? theirs.asset() : null;
+		}
 		CharactersModule module = ModuleManager.get(CharactersModule.class);
 		if (module == null || !module.isEnabled()) return null;
 		return module.entry().asset();

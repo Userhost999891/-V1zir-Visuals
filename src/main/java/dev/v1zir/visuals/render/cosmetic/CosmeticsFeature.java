@@ -1,5 +1,7 @@
 package dev.v1zir.visuals.render.cosmetic;
 
+import dev.v1zir.visuals.look.Look;
+import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
 import net.minecraft.client.MinecraftClient;
@@ -23,8 +25,8 @@ import java.util.Map;
  * around, sneaking, swimming, flying) because they are drawn in the space of its head and body. A picture cape waves
  * on a chain of its own for each wearer (CapeChain), moved with the game's ticks by the wearer's motion, as bkclient's
  * capes wave; the screens that show a player (the inventory, the Cosmetics tab) draw the same one. Runs wherever the
- * player model is drawn, and never in first person, where the model is not drawn. Other players only when the module
- * says so.
+ * player model is drawn, and never in first person, where the model is not drawn. Other players wear their own when
+ * their Aesthetic Visuals shares it (Looks), else yours when the module says so.
  */
 public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
 	/** Set while the world is being drawn (WorldRendererMixin): players drawn otherwise are on a screen. */
@@ -53,18 +55,21 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 	@Override
 	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbAngle,
 					   float limbDistance) {
+		if (state.invisible) return;
 		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
-		if (module == null || !module.isEnabled() || state.invisible) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean self = mc.player != null && state.id == mc.player.getId();
-		if (!self && !module.others.on()) return;
+		// Another player's own look (Looks), else, with Other players on, yours on them.
+		Look theirs = self ? null : Looks.look(state.id);
+		if (theirs == null && (module == null || !module.isEnabled() || !self && !module.others.on())) return;
 		// Another player far off: their cosmetics would be a few pixels, not worth their cloth and models.
 		if (!self && state.squaredDistanceToCamera > OTHERS_RANGE * OTHERS_RANGE) return;
-		Cosmetic hat = module.item(Cosmetic.Slot.HAT);
-		Cosmetic wings = module.item(Cosmetic.Slot.WINGS);
-		Cosmetic cape = module.item(Cosmetic.Slot.CAPE);
-		TextureCape picture = module.textureCape();
-		if (hat != null && module.hideUnderHelmet.on() && !state.equippedHeadStack.isEmpty()) hat = null;
+		Cosmetic hat = theirs != null ? theirs.hat : module.item(Cosmetic.Slot.HAT);
+		Cosmetic wings = theirs != null ? theirs.wings : module.item(Cosmetic.Slot.WINGS);
+		Cosmetic cape = theirs != null ? null : module.item(Cosmetic.Slot.CAPE);
+		TextureCape picture = theirs != null ? theirs.cape : module.textureCape();
+		boolean underHelmet = theirs != null || module.hideUnderHelmet.on();
+		if (hat != null && underHelmet && !state.equippedHeadStack.isEmpty()) hat = null;
 		// An elytra takes the back.
 		if (state.equippedChestStack.isOf(Items.ELYTRA)) {
 			wings = null;
@@ -118,21 +123,34 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 	}
 
 	/**
-	 * Each game tick: the capes of the players wearing one move on (yours, and others' near you when they are shown);
-	 * the chains of players gone are forgotten.
+	 * Each game tick: the capes of the players wearing one move on (yours; others' near you, their own (Looks) or yours
+	 * on them); the chains of players gone are forgotten.
 	 */
 	public static void tick(MinecraftClient client) {
 		ticks++;
-		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
-		if (module == null || !module.isEnabled() || client.world == null || client.player == null || module.textureCape() == null) {
+		if (client.world == null || client.player == null) {
 			CHAINS.clear();
 			return;
 		}
-		float gravity = module.capeGravity.f();
+		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
+		boolean mine = module != null && module.isEnabled() && module.textureCape() != null;
+		float gravity = module != null ? module.capeGravity.f() : CapeChain.WEIGHT;
 		for (net.minecraft.client.network.AbstractClientPlayerEntity player : client.world.getPlayers()) {
 			boolean self = player == client.player;
-			if (!self && (!module.others.on() || player.squaredDistanceTo(client.player) > OTHERS_RANGE * OTHERS_RANGE)) continue;
-			CHAINS.computeIfAbsent(player.getId(), id -> new CapeChain()).tick(player, ticks, gravity);
+			float weight = gravity;
+			if (!self) {
+				if (player.squaredDistanceTo(client.player) > OTHERS_RANGE * OTHERS_RANGE) continue;
+				Look theirs = Looks.look(player.getId());
+				if (theirs != null) {
+					if (theirs.cape == null) continue;
+					weight = theirs.gravity;
+				} else if (!mine || !module.others.on()) {
+					continue;
+				}
+			} else if (!mine) {
+				continue;
+			}
+			CHAINS.computeIfAbsent(player.getId(), id -> new CapeChain()).tick(player, ticks, weight);
 		}
 		CHAINS.values().removeIf(chain -> chain.ticked != ticks);
 	}
@@ -227,12 +245,15 @@ public final class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderSt
 
 	/** Whether this player wears a cosmetic cape, which then hides the vanilla one (CapeFeatureRendererMixin). */
 	public static boolean wearsCape(PlayerEntityRenderState state) {
-		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
-		if (module == null || !module.isEnabled() || module.item(Cosmetic.Slot.CAPE) == null && module.textureCape() == null) return false;
+		if (state.equippedChestStack.isOf(Items.ELYTRA)) return false;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean self = mc.player != null && state.id == mc.player.getId();
-		return (self || module.others.on() && state.squaredDistanceToCamera <= OTHERS_RANGE * OTHERS_RANGE)
-			&& !state.equippedChestStack.isOf(Items.ELYTRA);
+		if (!self && state.squaredDistanceToCamera > OTHERS_RANGE * OTHERS_RANGE) return false;
+		Look theirs = self ? null : Looks.look(state.id);
+		if (theirs != null) return theirs.cape != null;
+		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
+		if (module == null || !module.isEnabled() || module.item(Cosmetic.Slot.CAPE) == null && module.textureCape() == null) return false;
+		return self || module.others.on();
 	}
 
 	private static final class Cloth {

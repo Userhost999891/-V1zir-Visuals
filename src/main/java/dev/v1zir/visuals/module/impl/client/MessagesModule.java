@@ -50,11 +50,16 @@ public final class MessagesModule extends Module {
 		if (openKey.isSet() && key == openKey.key()) Messages.openLatest(mc.currentScreen);
 	}
 
-	/** The relay of the chosen server: MQTT over TLS. */
+	/** The relay of the chosen server: MQTT over TLS, which keeps the session while you are away. */
 	public ChatTransport transport() {
+		return transport(true);
+	}
+
+	/** The relay of the chosen server: MQTT over TLS; keepSession, whether it keeps the session between connections. */
+	public ChatTransport transport(boolean keepSession) {
 		return switch (server.get()) {
-			case "HiveMQ" -> new MqttTransport("broker.hivemq.com", 8883, true);
-			default -> new MqttTransport("broker.emqx.io", 8883, true);
+			case "HiveMQ" -> new MqttTransport("broker.hivemq.com", 8883, true, keepSession);
+			default -> new MqttTransport("broker.emqx.io", 8883, true, keepSession);
 		};
 	}
 }

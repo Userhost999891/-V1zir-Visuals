@@ -4,7 +4,9 @@ import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.account.Accounts;
 import dev.v1zir.visuals.audio.AudioFiles;
 import dev.v1zir.visuals.audio.Pcm;
+import com.mojang.authlib.GameProfile;
 import dev.v1zir.visuals.chat.ChatService;
+import dev.v1zir.visuals.chat.ChatTransport;
 import dev.v1zir.visuals.chat.Conversation;
 import dev.v1zir.visuals.chat.LoopbackTransport;
 import dev.v1zir.visuals.chat.Message;
@@ -31,6 +33,8 @@ import dev.v1zir.visuals.gui.menu.MenuShots;
 import dev.v1zir.visuals.gui.menu.V1zirMainMenu;
 import dev.v1zir.visuals.gui.messages.MessagesScreen;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
+import dev.v1zir.visuals.look.Look;
+import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.media.LyricsService;
 import dev.v1zir.visuals.media.Media;
 import dev.v1zir.visuals.media.NowPlaying;
@@ -42,6 +46,7 @@ import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.world.CobwebsModule;
 import dev.v1zir.visuals.module.impl.world.TntTimerModule;
 import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
+import dev.v1zir.visuals.module.impl.client.LooksModule;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
@@ -131,6 +136,7 @@ import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
+import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.KeyBinding;
@@ -160,6 +166,7 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -169,6 +176,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 
@@ -237,6 +245,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			characters(context, singleplayer);
 			popChams(context);
 			emotes(context, singleplayer);
+			sharedLooks(context, singleplayer);
 			winter(context, singleplayer);
 			cobwebs(context, singleplayer, "");
 			packs(context, singleplayer);
@@ -2812,6 +2821,136 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			client.options.setPerspective(Perspective.FIRST_PERSON);
 		});
 		context.waitTicks(5);
+	}
+
+	/** The in-game relay of the Shared Looks steps. */
+	private static final LoopbackTransport.Bus LOOK_BUS = new LoopbackTransport.Bus();
+
+	/**
+	 * Shared looks over an in-game relay. Another player of the mod (one made in this game only) stands in front of you
+	 * and their look comes from the relay: the mod's top hat, bkclient's blue dragon wings and Galaxy cape, the capybara
+	 * at their shoulder, waving; seen from behind; then they turn into Tung Tung Tung Sahur. Then your own look as their
+	 * game gets it (V1ZIR-LOOKS): a hat, cat ears, a cape and the emote you play; with Show my look off, cleared.
+	 */
+	private static void sharedLooks(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		singleplayer.getServer().runCommand("execute as @a at @s positioned over world_surface run tp @s ~ ~ ~");
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-5 ~ ~-5 ~5 ~4 ~5 air");
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-5 ~-1 ~-5 ~5 ~-1 ~5 grass_block");
+		look(singleplayer, 30f, 8f);
+		context.waitTicks(5);
+		context.runOnClient(client -> Looks.useTransport(() -> new LoopbackTransport(LOOK_BUS)));
+		UUID friendId = UUID.nameUUIDFromBytes("v1zir-test:AestheticFriend".getBytes(StandardCharsets.UTF_8));
+		String friendTopic = Looks.topic(friendId);
+		// The friend's game: on the same relay, it gets your look once it looks you up.
+		List<String> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+		LoopbackTransport peer = new LoopbackTransport(LOOK_BUS);
+		peer.start("v1zir-look-friend", friendTopic, new byte[0], new ChatTransport.Listener() {
+			@Override
+			public void connected() {
+			}
+
+			@Override
+			public void disconnected(String reason) {
+			}
+
+			@Override
+			public void message(String topic, byte[] payload) {
+				mine.add(new String(payload, StandardCharsets.UTF_8));
+			}
+		});
+		peer.publish(friendTopic, ("{\"v\":1,\"hat\":\"Top Hat\",\"wings\":\"Dragon Wings (Blue)\",\"cape\":\"Galaxy\","
+			+ "\"pet\":\"Capybara\",\"emote\":\"wave\"}").getBytes(StandardCharsets.UTF_8), 1, true, null);
+		int id = context.computeOnClient(client -> {
+			OtherClientPlayerEntity friend = new OtherClientPlayerEntity(client.world, new GameProfile(friendId, "AestheticFriend"));
+			float yaw = client.player.getYaw();
+			double rad = Math.toRadians(yaw);
+			friend.refreshPositionAndAngles(client.player.getX() - Math.sin(rad) * 3.6, client.player.getY(),
+				client.player.getZ() + Math.cos(rad) * 3.6, yaw + 180f, 0f);
+			client.world.addEntity(friend);
+			return friend.getId();
+		});
+		context.runOnClient(client -> face(client, id, client.player.getYaw() + 180f));
+		for (int i = 0; i < 40 && !context.computeOnClient(client -> Looks.look(id) != null); i++) context.waitTicks(2);
+		String theirs = context.computeOnClient(client -> {
+			Look look = Looks.look(id);
+			return look == null ? "none" : look.signature();
+		});
+		System.out.println("V1ZIR-LOOKS friend: " + theirs);
+		boolean whole = context.computeOnClient(client -> {
+			Look look = Looks.look(id);
+			return look != null && look.hat != null && look.wearable(dev.v1zir.visuals.render.model.Wearable.Slot.WINGS) != null
+				&& look.cape != null && Looks.pet(id) != null && look.emote == Emote.byId("wave");
+		});
+		if (!whole) throw new AssertionError("The friend's look should have come whole from the relay, it is " + theirs);
+		context.waitTicks(20);
+		context.takeScreenshot("looks-friend");
+		// From behind: the cape and the wings.
+		context.runOnClient(client -> face(client, id, client.player.getYaw()));
+		context.waitTicks(30);
+		context.takeScreenshot("looks-friend-back");
+
+		// They turn into a character.
+		peer.publish(friendTopic, "{\"v\":1,\"character\":\"tungtungtungsahur\"}".getBytes(StandardCharsets.UTF_8), 1, true, null);
+		context.runOnClient(client -> face(client, id, client.player.getYaw() + 180f));
+		for (int i = 0; i < 40 && context.computeOnClient(client -> Looks.character(id) == null); i++) context.waitTicks(2);
+		String character = context.computeOnClient(client -> String.valueOf(Looks.character(id)));
+		System.out.println("V1ZIR-LOOKS friend's character: " + character);
+		if (!character.contains("tungtungtungsahur")) throw new AssertionError("The friend should be Tung Tung Tung Sahur, is " + character);
+		context.waitTicks(20);
+		context.takeScreenshot("looks-friend-character");
+
+		// Your own look, as the friend's game gets it.
+		UUID myId = context.computeOnClient(client -> client.player.getUuid());
+		boolean[] were = context.computeOnClient(client -> {
+			CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
+			EmotesModule emotes = ModuleManager.get(EmotesModule.class);
+			boolean[] on = {cosmetics.isEnabled(), emotes.isEnabled()};
+			cosmetics.settings().forEach(Setting::reset);
+			cosmetics.hat.set("Top Hat");
+			cosmetics.ears.set("Cat ears");
+			cosmetics.cape.set("Azure");
+			cosmetics.setEnabled(true, false);
+			emotes.setEnabled(true, false);
+			emotes.cancelOnMove.set(false);
+			EmotePlayer.play(Emote.byId("clap"));
+			return on;
+		});
+		peer.subscribe(Looks.topic(myId));
+		for (int i = 0; i < 40 && mine.stream().noneMatch(sent -> sent.contains("\"clap\"")); i++) context.waitTicks(2);
+		String sentLook = mine.isEmpty() ? "" : mine.get(mine.size() - 1);
+		System.out.println("V1ZIR-LOOKS mine: " + sentLook);
+		for (String part : new String[]{"\"hat\":\"Top Hat\"", "\"ears\":\"Cat ears\"", "\"cape\":\"Azure\"", "\"emote\":\"clap\""}) {
+			if (!sentLook.contains(part)) throw new AssertionError("Your look on the relay should have " + part + ", it is " + sentLook);
+		}
+		// Show my look off: it is cleared from the relay.
+		context.runOnClient(client -> ModuleManager.get(LooksModule.class).share.set(false));
+		for (int i = 0; i < 40 && !mine.get(mine.size() - 1).isEmpty(); i++) context.waitTicks(2);
+		if (!mine.get(mine.size() - 1).isEmpty()) throw new AssertionError("With Show my look off, your look should be cleared, it is " + mine.get(mine.size() - 1));
+
+		context.runOnClient(client -> {
+			EmotePlayer.reset();
+			client.world.removeEntity(id, Entity.RemovalReason.DISCARDED);
+			CosmeticsModule cosmetics = ModuleManager.get(CosmeticsModule.class);
+			cosmetics.settings().forEach(Setting::reset);
+			cosmetics.setEnabled(were[0], false);
+			EmotesModule emotes = ModuleManager.get(EmotesModule.class);
+			emotes.settings().forEach(Setting::reset);
+			emotes.setEnabled(were[1], false);
+			ModuleManager.get(LooksModule.class).settings().forEach(Setting::reset);
+			Looks.useTransport(null);
+			client.options.setPerspective(Perspective.FIRST_PERSON);
+		});
+		peer.stop(null, null);
+		context.waitTicks(5);
+	}
+
+	/** Turns a player of this world (body and head) to the yaw. */
+	private static void face(MinecraftClient client, int id, float yaw) {
+		if (client.world.getEntityById(id) instanceof LivingEntity living) {
+			living.setYaw(yaw);
+			living.setHeadYaw(yaw);
+			living.setBodyYaw(yaw);
+		}
 	}
 
 	/** Pop Chams' Cubes on the player, as if they had popped a totem, seen from behind: just after and bursting. */

@@ -1,5 +1,7 @@
 package dev.v1zir.visuals.render.model;
 
+import dev.v1zir.visuals.look.Look;
+import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.cosmetics.CosmeticsModule;
 import dev.v1zir.visuals.render.world.MarkedRenderState;
@@ -32,7 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * Ported from bkclient's CosmeticFeatureRenderer (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md). Changes: drawn through the game's render command queue; the flight blend eases by time;
- * other players too when the Cosmetics module says so; hats, heads and ears can give way to a helmet.
+ * other players wear their own when their Aesthetic Visuals shares it (Looks), else yours when the Cosmetics module says
+ * so; hats, heads and ears can give way to a helmet.
  */
 public final class WearablesFeature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
 	private static final Wearable.Slot[] ORDER = {Wearable.Slot.BACKPACK, Wearable.Slot.WINGS, Wearable.Slot.TAIL, Wearable.Slot.STOCKINGS,
@@ -57,9 +60,11 @@ public final class WearablesFeature extends FeatureRenderer<PlayerEntityRenderSt
 		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
 		MinecraftClient mc = MinecraftClient.getInstance();
 		boolean self = mc.player != null && state.id == mc.player.getId();
+		// Another player's own look (Looks), else, with Other players on, yours on them.
+		Look theirs = only == null && !self ? Looks.look(state.id) : null;
 		if (only == null) {
-			if (module == null || !module.isEnabled() || state.invisible || state.spectator) return;
-			if (!self && !module.others.on()) return;
+			if (state.invisible || state.spectator) return;
+			if (theirs == null && (module == null || !module.isEnabled() || !self && !module.others.on())) return;
 			// Another player far off: their cosmetics would be a few pixels, not worth their models.
 			if (!self && state.squaredDistanceToCamera > 48.0 * 48.0) return;
 		}
@@ -69,10 +74,11 @@ public final class WearablesFeature extends FeatureRenderer<PlayerEntityRenderSt
 		// Pose the shared model for this player now: it is posed again when the queue draws it.
 		model.setAngles(state);
 		ModelPart root = model.getRootPart();
-		boolean helmet = !state.equippedHeadStack.isEmpty() && module != null && module.hideUnderHelmet.on();
-		boolean wings = only == null && module != null && module.wearable(Wearable.Slot.WINGS) != null;
+		boolean helmet = !state.equippedHeadStack.isEmpty() && (theirs != null || module != null && module.hideUnderHelmet.on());
+		boolean wings = only == null && (theirs != null ? theirs.wearable(Wearable.Slot.WINGS) != null
+			: module != null && module.wearable(Wearable.Slot.WINGS) != null);
 		for (Wearable.Slot slot : ORDER) {
-			Wearable wearable = only != null ? (only.slot() == slot ? only : null) : module.wearable(slot);
+			Wearable wearable = only != null ? (only.slot() == slot ? only : null) : theirs != null ? theirs.wearable(slot) : module.wearable(slot);
 			if (wearable == null) continue;
 			if (only == null && helmet && (slot == Wearable.Slot.HAT || slot == Wearable.Slot.HEAD || slot == Wearable.Slot.EARS)) continue;
 			Wearables.Asset asset = Wearables.asset(wearable);

@@ -11,6 +11,7 @@ import net.minecraft.entity.EntityType;
 import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.chat.Messages;
+import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.gui.hud.HudRenderer;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
 import dev.v1zir.visuals.gui.menu.MainMenus;
@@ -100,6 +101,7 @@ public final class V1zirClient implements ClientModInitializer {
 			Effects.tick(client);
 			HudRenderer.tick(client);
 			Messages.tick(client);
+			Looks.tick(client);
 			MenuShots.tick(client);
 			VoiceChatMusicModule.idleTick();
 			HitchMonitor.end(HitchMonitor.TICK, begun);
@@ -115,6 +117,8 @@ public final class V1zirClient implements ClientModInitializer {
 			ConfigManager.save();
 			// Contacts see this account go offline now, not when the relay notices the dropped connection.
 			Messages.stop();
+			// Your look leaves the relay with you.
+			Looks.stop();
 		});
 		long end = System.nanoTime();
 		V1zir.LOGGER.info("{} {} loaded in {} ms (modules {} ms, settings {} ms, packs {} ms, the rest {} ms)", V1zir.NAME, V1zir.version(),
