@@ -459,9 +459,11 @@ public final class BkTargetEsp {
 			x += vx * k;
 			y += vy * k;
 			z += vz * k;
-			vx *= 0.992f;
-			vz *= 0.992f;
-			vy *= 0.989f;
+			// The same drag at any frame rate: bkclient's per-step factors raised to the steps this frame is long.
+			float side = (float) Math.pow(0.992, k);
+			vx *= side;
+			vz *= side;
+			vy *= (float) Math.pow(0.989, k);
 			double top = entity != null ? Math.max(2.2, entity.getHeight() * 1.85) : 2.2;
 			if (y >= top) {
 				y = top;

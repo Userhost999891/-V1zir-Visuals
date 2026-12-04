@@ -22,6 +22,11 @@ final class Scroller {
 		offset.snap(0f);
 	}
 
+	/** Back to the top, gliding there. */
+	void toTop() {
+		target = 0f;
+	}
+
 	/** Scrolls just far enough that the content from top to bottom shows in a viewport this high. */
 	void reveal(float top, float bottom, float viewport) {
 		if (top < target) target = top;

@@ -77,7 +77,8 @@ public final class CustomHotbar {
 
 		// Attack cooldown, when vanilla's indicator is set to the hotbar: a slim pill that fills up.
 		if (client.options.getAttackIndicator().getValue() == AttackIndicator.HOTBAR) {
-			float progress = player.getAttackCooldownProgress(0f);
+			// With the tick's progress, so the pill fills smoothly instead of in twentieths of a second.
+			float progress = player.getAttackCooldownProgress(tickCounter.getTickProgress(false));
 			float shown = COOLDOWN.target(progress < 1f ? 1f : 0f).get();
 			if (shown > 0.01f) {
 				// Opposite the off hand slot, as in vanilla.

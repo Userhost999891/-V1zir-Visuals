@@ -109,6 +109,8 @@ public final class MessagesScreen extends Screen {
 	/** How far the messages are scrolled up from the newest, in window units. */
 	private float msgScroll;
 	private float msgScrollShown;
+	/** When the messages last scrolled toward msgScroll (ns), so they follow alike at any frame rate. */
+	private long msgScrollFrame;
 
 	private float winX;
 	private float winY;
@@ -685,7 +687,10 @@ public final class MessagesScreen extends Screen {
 			scrollToHighlight = false;
 		}
 		msgScroll = Math.max(0f, Math.min(msgScroll, max));
-		msgScrollShown += (msgScroll - msgScrollShown) * 0.35f;
+		long frame = System.nanoTime();
+		float dt = msgScrollFrame == 0L ? 0f : Math.min((frame - msgScrollFrame) / 1.0e9f, 0.1f);
+		msgScrollFrame = frame;
+		msgScrollShown += (msgScroll - msgScrollShown) * (1f - (float) Math.exp(-26f * dt));
 		if (Math.abs(msgScroll - msgScrollShown) < 0.2f) msgScrollShown = msgScroll;
 		float base = viewBottom - contentHeight + msgScrollShown;
 		if (contentHeight < viewH) base = viewBottom - contentHeight;

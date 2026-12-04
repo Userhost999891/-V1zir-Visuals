@@ -13,14 +13,18 @@ import net.minecraft.client.gui.DrawContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Module cards of one tab (or of a search) in a scrolling grid of two or three columns. Above it,
  * a row of chips filters the grid: the starred favourites, all, and the sub-categories; an outlined
  * pill glides to the selected chip. Searches list favourites first. The arrow keys move a focus
- * ring over the cards.
+ * ring over the cards. When the cards shown change (a search typed further, a chip, a star), those
+ * still shown glide to their new places and the new ones come in one after another, instead of the
+ * whole grid starting over.
  */
 final class ModuleGrid {
 	static final String ALL = "All";
@@ -33,6 +37,10 @@ final class ModuleGrid {
 
 	private final List<ModuleCard> cards = new ArrayList<>();
 	private final List<ModuleCard> visible = new ArrayList<>();
+	/** The cards shown before the last filtering, to tell the ones that stay from the new ones. */
+	private final List<ModuleCard> before = new ArrayList<>();
+	/** Each card's place in this grid (the cards are shared with the search's grid, their places are not). */
+	private final Map<ModuleCard, Slot> slots = new IdentityHashMap<>();
 	private final List<String> chips = new ArrayList<>();
 	private final Label[] chipLabels;
 	private final Anim[] chipHover;
@@ -44,7 +52,6 @@ final class ModuleGrid {
 	private int chip;
 	private String query = "";
 	private final Scroller scroller = new Scroller();
-	private long shownAt = System.nanoTime();
 	private final Label emptyWidth = new Label();
 	private final Label hintWidth = new Label();
 	/** Module list version the visible cards were filtered for: a star or a toggle filters again. */
@@ -68,6 +75,7 @@ final class ModuleGrid {
 		for (String sub : order) for (ModuleCard card : source) if (card.module.subCategory().equals(sub) && !subs.contains(sub)) subs.add(sub);
 		for (ModuleCard card : source) if (!subs.contains(card.module.subCategory())) subs.add(card.module.subCategory());
 		for (String sub : subs) for (ModuleCard card : source) if (card.module.subCategory().equals(sub)) cards.add(card);
+		for (ModuleCard card : cards) slots.put(card, new Slot());
 		if (withChips) {
 			chips.add(FAVOURITES);
 			chips.add(ALL);
@@ -97,24 +105,36 @@ final class ModuleGrid {
 		return visible.size();
 	}
 
-	/** Restarts the staggered appearance of the cards (tab switch, opening the GUI). */
+	/** Restarts the staggered appearance of the cards (tab switch, opening the GUI); they start in their places. */
 	void show(boolean animate) {
-		shownAt = System.nanoTime();
+		long now = System.nanoTime();
 		for (ModuleCard card : cards) card.appear.snap(animate ? 0f : 1f);
+		for (Slot slot : slots.values()) slot.placed = false;
+		for (int i = 0; i < visible.size(); i++) slots.get(visible.get(i)).cue(now, i * STAGGER);
 	}
 
-	/** Applies a search query (case-insensitive name match); returns whether it changed. */
+	/**
+	 * Applies a search query (case-insensitive name match); returns whether it changed. The first letter brings the
+	 * results in one after another; typing on, the cards still found glide to their new places.
+	 */
 	boolean search(String search) {
 		if (search.equals(query)) return false;
+		boolean fresh = query.isEmpty();
 		query = search;
-		scroller.reset();
 		filter();
-		show(true);
+		if (fresh) {
+			scroller.reset();
+			show(true);
+		} else {
+			scroller.toTop();
+		}
 		return true;
 	}
 
 	private void filter() {
 		filteredFor = ModuleManager.version();
+		before.clear();
+		before.addAll(visible);
 		visible.clear();
 		String q = query.toLowerCase(Locale.ROOT);
 		String sub = chips.isEmpty() ? ALL : chips.get(chip);
@@ -129,14 +149,25 @@ final class ModuleGrid {
 				visible.add(card);
 			}
 		}
+		// A card not shown a moment ago comes in at its place, one after another; the others glide to theirs.
+		long now = System.nanoTime();
+		int arriving = 0;
+		for (ModuleCard card : visible) {
+			if (before.contains(card)) continue;
+			Slot slot = slots.get(card);
+			slot.placed = false;
+			slot.cue(now, arriving++ * STAGGER);
+			card.appear.snap(0f);
+		}
+		before.clear();
 	}
 
+	/** Another chip: the cards it keeps glide to their places, the others come in. */
 	private void select(int index) {
 		if (index == chip) return;
 		chip = index;
-		scroller.reset();
+		scroller.toTop();
 		filter();
-		show(true);
 	}
 
 	// ------------------------------------------------------------------ chips
@@ -227,13 +258,16 @@ final class ModuleGrid {
 			return;
 		}
 		ctx.enableScissor((int) Math.floor(x - 6f), (int) Math.floor(y), (int) Math.ceil(x + w + 6f), (int) Math.ceil(y + h));
-		float since = (System.nanoTime() - shownAt) / 1.0e9f;
+		long now = System.nanoTime();
 		float alpha = Render2D.alpha();
 		for (int i = 0; i < visible.size(); i++) {
 			ModuleCard card = visible.get(i);
-			float cx = x + (i % cols) * (cardW + gap);
-			float cy = y + 2f + (i / cols) * (Ui.CARD_HEIGHT + gap) - scroll;
-			if (since >= i * STAGGER) card.appear.target(1f);
+			Slot slot = slots.get(card);
+			// Every card's place moves on each frame, also off screen, so none is left behind mid-glide.
+			slot.place(i % cols * (cardW + gap), 2f + i / cols * (Ui.CARD_HEIGHT + gap));
+			float cx = x + slot.x.get();
+			float cy = y + slot.y.get() - scroll;
+			if (slot.due(now)) card.appear.target(1f);
 			float a = card.appear.get();
 			if (cy > y + h || cy + Ui.CARD_HEIGHT < y || a <= 0.005f) {
 				card.hide();
@@ -289,5 +323,35 @@ final class ModuleGrid {
 
 	void scroll(double amount) {
 		scroller.scroll(amount);
+	}
+
+	/** A card's place in this grid (from its top left, before scrolling), gliding to a new one, and when it may come in. */
+	private static final class Slot {
+		final Anim x = new Anim(0f, 15f);
+		final Anim y = new Anim(0f, 15f);
+		/** False until laid out: the card then starts at its place instead of gliding there from an old one. */
+		boolean placed;
+		private long cuedAt;
+		private float delay;
+
+		void place(float goalX, float goalY) {
+			if (!placed) {
+				x.snap(goalX);
+				y.snap(goalY);
+				placed = true;
+			}
+			x.target(goalX);
+			y.target(goalY);
+		}
+
+		/** The card may start coming in delay seconds from now. */
+		void cue(long now, float delay) {
+			cuedAt = now;
+			this.delay = delay;
+		}
+
+		boolean due(long now) {
+			return (now - cuedAt) / 1.0e9f >= delay;
+		}
 	}
 }

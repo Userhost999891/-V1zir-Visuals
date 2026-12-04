@@ -61,9 +61,15 @@ public final class BkChat {
 	private static final Map<ChatHudLine, Bubble> BUBBLES = new IdentityHashMap<>();
 	private static final List<Region> REGIONS = new ArrayList<>();
 	private static final Tween INPUT = new Tween(200L, 0f, Tween.OUT_CUBIC);
+	/** A wheel notch's push (pixels a second), how fast it dies away and how fast the bubbles follow (per second). */
+	private static final float FLING = 512f;
+	private static final float FRICTION = 7.7f;
+	private static final float FOLLOW = 7.7f;
 	private static float scroll;
 	private static float targetScroll;
+	/** Pixels a second. */
 	private static float velocity;
+	private static long lastFrame;
 	private static float content;
 	private static boolean follow = true;
 	private static boolean seeded;
@@ -212,13 +218,18 @@ public final class BkChat {
 			follow = true;
 			velocity = 0f;
 		}
-		velocity *= 0.88f;
-		if (Math.abs(velocity) < 0.5f) velocity = 0f;
-		targetScroll += velocity;
+		// By the frame's time, so the wheel's push dies away and the bubbles follow alike at any frame rate.
+		long now = System.nanoTime();
+		float dt = lastFrame == 0L ? 0f : Math.min((now - lastFrame) / 1.0e9f, 0.1f);
+		lastFrame = now;
+		float decay = (float) Math.exp(-FRICTION * dt);
+		targetScroll += velocity * (1f - decay) / FRICTION;
+		velocity *= decay;
+		if (Math.abs(velocity) < 30f) velocity = 0f;
 		if (follow) targetScroll = min;
 		targetScroll = Math.max(min, Math.min(0f, targetScroll));
 		if (targetScroll <= min + 1f) follow = true;
-		scroll += (targetScroll - scroll) * 0.12f;
+		scroll += (targetScroll - scroll) * (1f - (float) Math.exp(-FOLLOW * dt));
 		if (Math.abs(scroll - targetScroll) < 0.1f) scroll = targetScroll;
 		float drawY = areaY + scroll;
 		ctx.enableScissor((int) Math.floor(areaX), (int) Math.floor(areaY - FEATHER), (int) Math.ceil(areaX + areaW), (int) Math.ceil(areaY + areaH + FEATHER));
@@ -334,7 +345,7 @@ public final class BkChat {
 	/** The wheel over the bubbles scrolls them; true if it was used. */
 	public static boolean scroll(double mx, double my, double amount) {
 		if (content <= areaH || mx < areaX || mx > areaX + areaW || my < areaY || my > areaY + areaH + INPUT_H + 4f) return false;
-		velocity += (float) (amount * 8.0);
+		velocity += (float) (amount * FLING);
 		if (amount > 0) follow = false;
 		return true;
 	}

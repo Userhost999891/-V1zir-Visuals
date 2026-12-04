@@ -18,7 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/** Enabled modules, sorted by width, sliding in and out. */
+/** Enabled modules, sorted by width, sliding in and out; a row whose place changes (its suffix grew) glides there. */
 public final class ArrayListModule extends HudModule {
 	public final BoolSetting suffixes = add(new BoolSetting("Suffixes", true));
 	public final BoolSetting background = add(new BoolSetting("Background", true));
@@ -57,6 +57,8 @@ public final class ArrayListModule extends HudModule {
 			if (row.anim.get() > 0.01f) {
 				row.measure(font, size, withSuffix);
 				shown.add(row);
+			} else {
+				row.placed = false;
 			}
 		}
 		shown.sort(WIDEST_FIRST);
@@ -71,10 +73,12 @@ public final class ArrayListModule extends HudModule {
 		height = Math.max(rowH, total);
 
 		boolean right = anchoredRight();
-		float cy = y;
+		float top = 0f;
 		for (int index = 0; index < shown.size(); index++) {
 			Row row = shown.get(index);
 			float t = row.anim.value();
+			float cy = y + row.place(top);
+			top += rowH * t;
 			float w = row.width + 12f;
 			float rx = right ? x + width - w : x;
 			float slide = (1f - t) * (w + 10f) * (right ? 1f : -1f);
@@ -99,7 +103,6 @@ public final class ArrayListModule extends HudModule {
 			float advance = Render2D.textMiddle(ctx, font, row.module.name(), tx, cy + rowH * t / 2f, size, ColorUtil.lerp(Theme.text(), accent, 0.25f));
 			if (row.suffix != null) Render2D.textMiddle(ctx, font, row.suffix, tx + advance + 4f, cy + rowH * t / 2f, size, Theme.textDim());
 			Render2D.setAlpha(1f);
-			cy += rowH * t;
 		}
 	}
 
@@ -107,6 +110,9 @@ public final class ArrayListModule extends HudModule {
 	private static final class Row {
 		final Module module;
 		final Anim anim = new Anim(0f, 12f);
+		/** Its place under the list's top: it glides when the order changes, a row coming in starts at its own. */
+		private final Anim offset = new Anim(0f, 16f);
+		boolean placed;
 		String suffix;
 		float width = -1f;
 		private SdfFont font;
@@ -114,6 +120,14 @@ public final class ArrayListModule extends HudModule {
 
 		Row(Module module) {
 			this.module = module;
+		}
+
+		float place(float goal) {
+			if (!placed) {
+				offset.snap(goal);
+				placed = true;
+			}
+			return offset.target(goal).get();
 		}
 
 		void measure(SdfFont font, float size, boolean withSuffix) {

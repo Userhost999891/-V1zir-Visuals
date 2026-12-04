@@ -39,13 +39,15 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
 
 ### Click GUI (Right Shift)
 - Poziome okno w matowym stylu: u góry logo, nazwa, przycisk edytora HUD i wyszukiwarka
-  (Ctrl+F albo po prostu pisz), po lewej zakładki **Visuals, Combat, Shaders, Hud, Settings**.
+  (Ctrl+F albo po prostu pisz), po lewej zakładki **Visuals, Combat, Shaders, HUD, Settings**.
 - Moduły jako karty z opisem i przełącznikiem; LPM włącza, PPM (lub strzałka) wysuwa panel
   ustawień z prawej, ŚPM przypisuje klawisz. Filtry podkategorii nad listą.
 - Gwiazdka na karcie dodaje moduł do **ulubionych** (filtr z gwiazdką nad listą każdej zakładki,
   w wyszukiwarce ulubione są pierwsze). Po chwili na karcie pojawia się podpowiedź (pełny opis,
   klawisz), zakładki zmieniają się płynnym przejściem, a klawiatura działa wszędzie: strzałki,
-  Enter (włącz/wyłącz), Shift+Enter (ustawienia), Tab (zakładki).
+  Enter (włącz/wyłącz), Shift+Enter (ustawienia), Tab (zakładki). Przy wpisywaniu dalej w wyszukiwarce
+  albo zmianie filtra karty, które zostają, płyną na nowe miejsca, a nowe wchodzą po kolei – lista nie
+  zaczyna się od nowa.
 - **Profile konfiguracji** w stopce paska bocznego: przełączanie, nowy profil (kopia obecnych
   ustawień), zmiana nazwy i usuwanie; zapisywane w `config/v1zir/configs`.
 - **Settings**: motywy (domyślny Aesthetic – bursztyn w koral; także Midnight, Sakura, Ocean, Aurora, Sunset i inne –
@@ -129,7 +131,7 @@ zamknięcie menu wczytuje wybrane tekstury, Reset wraca do zwykłych).
 
 ### Combat
 **Chams** (gracze i opcjonalnie moby jako Glass – szkło z jasną krawędzią, Glow – świecąca
-sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z paskiem zdrowia),
+sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z paskiem zdrowia; ramki płynnie się pojawiają i znikają),
 Target ESP (tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring,
 Cubes i Gravity), **Hit Particles** (płynne, miękko świecące cząsteczki z miejsca uderzenia, z błyskiem; przy krycie
 dwa razy więcej, większe i jaśniejsze, z białym błyskiem i iskierkami; styl Sparks to dawne iskry), **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
@@ -141,7 +143,7 @@ Gravity – drobinki podskakują i spadają, odbijając się od bloków, Dismemb
 odpadają i koziołkują po ziemi; dla twoich zabójstw albo każdej śmierci w pobliżu), Pop Chams (duch gracza
 albo Cubes – ciało rozpryskuje się na wirujące kostki), Totem Animation, Crystal Chams, Trajectories (łuk, kusza,
 trójząb, perły, mikstury…), Damage Tint, **Nametags** (jak w bkclient: czarna pigułka z przedrostkiem,
-nickiem, kolorowym HP i ikonami przedmiotów z zaklęciami i wytrzymałością), Health Indicator (dokładne zdrowie w sercach
+nickiem, kolorowym HP i ikonami przedmiotów z zaklęciami i wytrzymałością; tag płynnie się pojawia i znika), Health Indicator (dokładne zdrowie w sercach
 nad graczami, z połówkami i złotymi sercami absorpcji), Entity Glow.
 
 ### Shaders
@@ -163,7 +165,7 @@ przysypane (nie są rysowane). Śnieg pojawia się na chunku od razu, gdy ten si
 zamienia się w mokrą breję z błotem i połyskiem, a płatki padają ciężej i szybciej; po deszczu powoli wraca. Do tego szron na ekranie, który topnieje przy ognisku,
 chrzęst kroków w śniegu, świąteczne niebo, zimny odcień, lampki choinkowe i śnieg w menu.
 
-### Hud
+### HUD
 Watermark (z logo), Array List, Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta
 z jego tekstury; style Classic i Card – treść wjeżdża z lekkim odbiciem, pancerz wysuwa się spod panelu,
 a jedzone jedzenie pulsuje), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia

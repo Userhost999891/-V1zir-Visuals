@@ -35,6 +35,7 @@ import java.util.WeakHashMap;
  * (a cross in an empty slot) and the main hand's item; the enchantments in short letters over each item and its
  * durability as a thin bar and a percentage under it. Items slide in and out as they come and go, and with Simplify
  * at distance only the name and health are left far away. Drawn over everything, like bkclient's, smaller further off.
+ * A tag fades and grows in as its player comes into range, and fades out where they were when they go (or die).
  * <p>
  * Ported from bkclient's SimpleNametags, NameTagCache, NameTagEntry and NameTagAnimations (Copyright (c) 2026
  * bkclient, used under its licence, see THIRD_PARTY_NOTICES.md). Changes: drawn on the screen over the world instead of
@@ -64,7 +65,11 @@ final class BkNametags {
 
 	private final NametagsModule settings;
 	private final Int2ObjectOpenHashMap<Slots> slots = new Int2ObjectOpenHashMap<>();
-	private final List<AbstractClientPlayerEntity> order = new ArrayList<>();
+	private final List<Slots> order = new ArrayList<>();
+	/** The world the tags belong to: another one starts them over. */
+	private Object world;
+	/** How far the tag being drawn has come in: its items, which cannot fade, shrink with it instead. */
+	private float fade = 1f;
 	private final Matrix4f viewProjection = new Matrix4f();
 	private final Vector4f point = new Vector4f();
 
@@ -88,8 +93,12 @@ final class BkNametags {
 		return 0.5f + 16f * scale * perPixel;
 	}
 
-	/** The items each tag shows, eased in and out. */
+	/** A tag: its player, how far it has come in, and the items it shows, eased in and out. */
 	private static final class Slots {
+		/** The tag coming in (0 to 1) as its player is in range, going as they are not. */
+		final Anim in = new Anim(0f, 11f);
+		float shown;
+		AbstractClientPlayerEntity player;
 		final Anim left = new Anim(0f, 14f);
 		final Anim right = new Anim(0f, 14f);
 		final Anim[] armor = {new Anim(0f, 14f), new Anim(0f, 14f), new Anim(0f, 14f), new Anim(0f, 14f)};
@@ -101,17 +110,33 @@ final class BkNametags {
 
 	void render(DrawContext ctx, float tickDelta, List<AbstractClientPlayerEntity> players) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (players.isEmpty() || mc.player == null) return;
+		if (mc.player == null) return;
+		if (mc.world != world) {
+			world = mc.world;
+			slots.clear();
+		}
+		if (players.isEmpty() && slots.isEmpty()) return;
 		viewProjection.set(WorldEffectRenderer.projection()).mul(WorldEffectRenderer.view());
 		float sw = ctx.getScaledWindowWidth();
 		float sh = ctx.getScaledWindowHeight();
-		order.clear();
-		order.addAll(players);
-		// Far ones first, so the near ones are drawn over them.
-		order.sort(Comparator.comparingDouble(p -> -p.squaredDistanceTo(WorldEffectRenderer.camX, WorldEffectRenderer.camY, WorldEffectRenderer.camZ)));
 		for (Slots s : slots.values()) s.seen = false;
+		for (AbstractClientPlayerEntity player : players) {
+			Slots s = slots.computeIfAbsent(player.getId(), id -> new Slots());
+			s.seen = true;
+			s.player = player;
+		}
+		// The tags of players gone a moment ago fade out where they were.
+		order.clear();
+		for (Slots s : slots.values()) {
+			s.shown = s.in.target(s.seen ? 1f : 0f).get();
+			if (s.seen || s.shown > 0.01f) order.add(s);
+		}
+		slots.values().removeIf(s -> !s.seen && s.shown <= 0.01f);
+		// Far ones first, so the near ones are drawn over them.
+		order.sort(Comparator.comparingDouble(s -> -s.player.squaredDistanceTo(WorldEffectRenderer.camX, WorldEffectRenderer.camY, WorldEffectRenderer.camZ)));
 		SdfFont font = Fonts.medium();
-		for (AbstractClientPlayerEntity player : order) {
+		for (Slots s : order) {
+			AbstractClientPlayerEntity player = s.player;
 			double x = MathHelper.lerp(tickDelta, player.lastRenderX, player.getX()) - WorldEffectRenderer.camX;
 			double y = MathHelper.lerp(tickDelta, player.lastRenderY, player.getY()) + player.getHeight() + 0.5 - WorldEffectRenderer.camY;
 			double z = MathHelper.lerp(tickDelta, player.lastRenderZ, player.getZ()) - WorldEffectRenderer.camZ;
@@ -122,12 +147,15 @@ final class BkNametags {
 			float sy = (0.5f - point.y / point.w * 0.5f) * sh;
 			if (sx < -200f || sy < -60f || sx > sw + 200f || sy > sh + 60f) continue;
 			float distance = (float) Math.sqrt(x * x + y * y + z * z);
-			Slots s = slots.computeIfAbsent(player.getId(), id -> new Slots());
-			s.seen = true;
-			float scale = settings.scale.f() * UNIT * MathHelper.clamp(1.25f - distance / 48f, 0.55f, 1f);
+			// Coming in, the tag also grows the last bit to its size.
+			float scale = settings.scale.f() * UNIT * MathHelper.clamp(1.25f - distance / 48f, 0.55f, 1f) * (0.9f + 0.1f * s.shown);
+			float alpha = Render2D.alpha();
+			Render2D.setAlpha(alpha * s.shown);
+			fade = s.shown;
 			draw(ctx, font, player, s, distance, sx, sy, scale);
+			Render2D.setAlpha(alpha);
 		}
-		slots.values().removeIf(s -> !s.seen);
+		fade = 1f;
 	}
 
 	private void draw(DrawContext ctx, SdfFont font, AbstractClientPlayerEntity player, Slots s, float distance, float sx, float sy, float scale) {
@@ -233,7 +261,7 @@ final class BkNametags {
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(x + 8f, y + 8f);
-		m.scale(a, a);
+		m.scale(a * fade, a * fade);
 		ctx.drawItem(stack, -8, -8);
 		m.popMatrix();
 		SdfFont font = Fonts.medium();

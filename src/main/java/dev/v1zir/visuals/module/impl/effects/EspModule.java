@@ -34,7 +34,8 @@ import java.util.List;
  * Boxes around players (and optionally mobs) that show through walls. Box 2D and Corners are drawn on
  * the screen around the projected bounding box (rounded box with a soft glow, or corner brackets);
  * Box 3D outlines the bounding box in the world with glowing edges. A health bar runs along the side.
- * Targets are collected once per tick; the boxes follow the interpolated positions every frame.
+ * Targets are collected once per tick; the boxes follow the interpolated positions every frame. A box fades in as it
+ * closes onto its target, and fades out (opening a little) where its target was when it goes, dies or hides behind a wall.
  */
 public final class EspModule extends Module implements WorldEffect {
 	private static final int BOX = 0;
@@ -44,6 +45,8 @@ public final class EspModule extends Module implements WorldEffect {
 	private static final int HIGH = 0xFF5CFF8A;
 	/** Room around the bounding box, in blocks. */
 	private static final float PAD = 0.08f;
+	/** Ticks a target no longer there is kept, for its box to fade out. */
+	private static final int GONE_TICKS = 10;
 
 	public final ModeSetting mode = add(new ModeSetting("Mode", "Box 2D", "Box 2D", "Corners", "Box 3D"));
 	public final ModeSetting colorMode = add(new ModeSetting("Color", "Theme", "Theme", "Health", "Custom"));
@@ -111,14 +114,16 @@ public final class EspModule extends Module implements WorldEffect {
 				}
 				target.entity = living;
 				target.seen = true;
+				target.gone = 0;
 				target.health.target(health(living));
 				// A ray per target and tick, only when boxes must not show through walls.
 				target.visible = walls || mc.player.canSee(entity);
 			}
 		}
+		// One no longer there fades out where it was last and is let go once it has.
 		for (int i = targets.size() - 1; i >= 0; i--) {
 			Target target = targets.get(i);
-			if (!target.seen) {
+			if (!target.seen && ++target.gone > GONE_TICKS) {
 				byId.remove(target.entity.getId());
 				targets.remove(i);
 			}
@@ -152,23 +157,27 @@ public final class EspModule extends Module implements WorldEffect {
 		Vector3f right = WorldEffectRenderer.RIGHT;
 		for (int i = 0; i < targets.size(); i++) {
 			Target target = targets.get(i);
-			if (!target.visible) continue;
+			float shown = target.fade();
+			if (shown <= 0.01f) continue;
 			LivingEntity e = target.entity;
+			// Coming in, the box closes onto its target from a little wider.
+			double open = (1f - shown) * 0.2;
 			double x = MathHelper.lerp(tickDelta, e.lastRenderX, e.getX());
-			double y = MathHelper.lerp(tickDelta, e.lastRenderY, e.getY());
+			double y = MathHelper.lerp(tickDelta, e.lastRenderY, e.getY()) - open;
 			double z = MathHelper.lerp(tickDelta, e.lastRenderZ, e.getZ());
-			double hw = e.getWidth() * 0.5 + PAD;
-			double h = e.getHeight() + PAD;
+			double hw = e.getWidth() * 0.5 + PAD + open;
+			double h = e.getHeight() + PAD + open * 2.0;
 			float health = target.health.get();
-			int bottom = boxColor(health, false), top = boxColor(health, true);
+			int bottom = ColorUtil.fade(boxColor(health, false), shown), top = ColorUtil.fade(boxColor(health, true), shown);
 			Draw3D.roundedBox(glow, x - hw, y, z - hw, x + hw, y + h, z + hw, bottom, top);
 			if (fill.on()) Draw3D.solidBox(body, x - hw, y, z - hw, x + hw, y + h, z + hw, ColorUtil.fade(bottom, 0.16f), ColorUtil.fade(top, 0.05f));
 			if (!healthBar.on()) continue;
 			// A bar standing beside the box, on its left as seen from the camera.
 			double side = hw * 1.42 + 0.12;
 			double bx = x - right.x * side, bz = z - right.z * side;
-			Draw3D.line(body, bx, y, bz, bx, y + h, bz, 0.05f, 0x99000000, 0x99000000);
-			int c = healthColor(health);
+			int track = ColorUtil.fade(0x99000000, shown);
+			Draw3D.line(body, bx, y, bz, bx, y + h, bz, 0.05f, track, track);
+			int c = ColorUtil.fade(healthColor(health), shown);
 			Draw3D.line(glow, bx, y, bz, bx, y + h * health, bz, 0.04f, c, c);
 		}
 	}
@@ -184,18 +193,24 @@ public final class EspModule extends Module implements WorldEffect {
 		boolean corners = mode.index() == CORNERS;
 		float t = thickness.f();
 		SdfFont font = Fonts.semibold();
+		float alpha = Render2D.alpha();
 		for (int i = 0; i < targets.size(); i++) {
 			Target target = targets.get(i);
-			if (!target.visible || !project(target.entity, tickDelta, sw, sh)) continue;
-			float x = minX, y = minY, w = maxX - minX, h = maxY - minY;
-			if (w < 2f || h < 2f || maxX < 0f || maxY < 0f || minX > sw || minY > sh) continue;
+			float shown = target.fade();
+			if (shown <= 0.01f || !project(target.entity, tickDelta, sw, sh)) continue;
+			if (maxX - minX < 2f || maxY - minY < 2f || maxX < 0f || maxY < 0f || minX > sw || minY > sh) continue;
+			// Coming in, the box closes onto its target from a little wider.
+			float open = (1f - shown) * 6f;
+			float x = minX - open, y = minY - open, w = maxX - minX + open * 2f, h = maxY - minY + open * 2f;
 			float health = target.health.get();
 			int top = boxColor(health, true), bottom = boxColor(health, false);
+			Render2D.setAlpha(alpha * shown);
 			if (corners) corners(ctx, x, y, w, h, t, top, bottom);
 			else box(ctx, x, y, w, h, t, top, bottom);
 			if (healthBar.on()) bar(ctx, x - 4f - t * 1.5f, y, h, t * 1.25f, health);
 			if (names.on()) name(ctx, font, target, x + w * 0.5f, y - 2f - t);
 		}
+		Render2D.setAlpha(alpha);
 	}
 
 	/** Screen rectangle (GUI pixels) around the entity's interpolated bounding box; false when part of it is behind the camera. */
@@ -300,10 +315,18 @@ public final class EspModule extends Module implements WorldEffect {
 		LivingEntity entity;
 		boolean seen;
 		boolean visible = true;
+		/** Ticks since it was last there. */
+		int gone;
+		/** The box coming in (0 to 1) while its target is there and in sight, going while it is not. */
+		final Anim in = new Anim(0f, 10f);
 		/** Health fraction, eased so the bar drains smoothly. */
 		final Anim health = new Anim(1f, 7f);
 		/** "Name  12m", rebuilt when the distance changes. */
 		String label;
 		int meters = -1;
+
+		float fade() {
+			return in.target(seen && visible ? 1f : 0f).get();
+		}
 	}
 }

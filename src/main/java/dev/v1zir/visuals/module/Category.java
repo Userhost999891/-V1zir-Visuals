@@ -9,7 +9,7 @@ public enum Category {
 	VISUALS("Visuals", Icons.EYE, "Camera", "Render", "World"),
 	COMBAT("Combat", Icons.SWORDS, "Target", "Hits", "Info"),
 	SHADERS("Shaders", Icons.CLOUD_SUN, "Sky", "World"),
-	HUD("Hud", Icons.LAYOUT_DASHBOARD, "Info", "Widgets", "Media"),
+	HUD("HUD", Icons.LAYOUT_DASHBOARD, "Info", "Widgets", "Media"),
 	KNIVES("Knives", Icons.SWORD),
 	COSMETICS("Cosmetics", Icons.SHIRT),
 	/** Characters to turn into, a library like Knives. */
