@@ -82,7 +82,7 @@ public final class SpeedModule extends HudModule {
 		float h = 18f;
 		float factor = unit.is("km/h") ? 3.6f : 1f;
 		value.set(shown.target(speed * factor).get());
-		float valueW = value.width(bold, 8f);
+		float valueW = value.steadyWidth(bold, 8f);
 		String unitText = unit.get();
 		float unitW = unitWidth.width(font, unitText, 6.5f);
 		float target = 19f + valueW + 2.5f + unitW + (graph.on() ? 8f + GRAPH_W + 6f : 7f);
@@ -96,7 +96,8 @@ public final class SpeedModule extends HudModule {
 		int accent = Theme.accent();
 		Render2D.icon(ctx, Icons.GAUGE, x + 10f, y + h / 2f, 8f, accent);
 		float cx = x + 19f;
-		cx += Render2D.textMiddle(ctx, bold, value.text(), cx, y + h / 2f, 8f, Theme.text()) + 2.5f;
+		Render2D.textMiddle(ctx, bold, value.text(), cx, y + h / 2f, 8f, Theme.text());
+		cx += valueW + 2.5f;
 		Render2D.textMiddle(ctx, font, unitText, cx, y + h / 2f, 6.5f, Theme.textDim());
 		if (graph.on()) {
 			float gx = x + w - 6f - GRAPH_W;

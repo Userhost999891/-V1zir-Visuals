@@ -219,9 +219,9 @@ public final class BkChat {
 			velocity = 0f;
 		}
 		// By the frame's time, so the wheel's push dies away and the bubbles follow alike at any frame rate.
-		long now = System.nanoTime();
-		float dt = lastFrame == 0L ? 0f : Math.min((now - lastFrame) / 1.0e9f, 0.1f);
-		lastFrame = now;
+		long frame = System.nanoTime();
+		float dt = lastFrame == 0L ? 0f : Math.min((frame - lastFrame) / 1.0e9f, 0.1f);
+		lastFrame = frame;
 		float decay = (float) Math.exp(-FRICTION * dt);
 		targetScroll += velocity * (1f - decay) / FRICTION;
 		velocity *= decay;

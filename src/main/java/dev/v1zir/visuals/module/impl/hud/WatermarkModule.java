@@ -34,6 +34,8 @@ public final class WatermarkModule extends HudModule {
 	private final int[] icons = new int[SECTIONS];
 	private final String[] texts = new String[SECTIONS];
 	private final Label[] textWidth = new Label[SECTIONS];
+	/** The section's number (FPS, ping), measured with steady digits so the sections after it stay put; null for text. */
+	private final NumberText[] numbers = new NumberText[SECTIONS];
 	private final Label titleWidth = new Label();
 	private final NumberText fps = new NumberText(0, " fps");
 	private final NumberText ping = new NumberText(0, " ms");
@@ -63,17 +65,17 @@ public final class WatermarkModule extends HudModule {
 			ServerInfo server = mc.getCurrentServerEntry();
 			count = section(count, Icons.SERVER, mc.isInSingleplayer() ? "Singleplayer" : server != null ? server.address : "Offline");
 		}
-		if (showFps.on()) count = section(count, Icons.MONITOR, fps.set(mc.getCurrentFps()));
+		if (showFps.on()) count = section(count, Icons.MONITOR, fps.set(mc.getCurrentFps()), fps);
 		if (showPing.on() && !mc.isInSingleplayer() && mc.getNetworkHandler() != null && mc.player != null) {
 			PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-			if (entry != null) count = section(count, Icons.WIFI, ping.set(entry.getLatency()));
+			if (entry != null) count = section(count, Icons.WIFI, ping.set(entry.getLatency()), ping);
 		}
 		if (showTime.on()) count = section(count, Icons.CLOCK, clock());
 
 		float logo = h;
 		float titleW = titleWidth.width(bold, TITLE, 8f);
 		float w = logo + 4f + titleW + 8f;
-		for (int i = 0; i < count; i++) w += 10f + 11f + textWidth[i].width(font, texts[i], size);
+		for (int i = 0; i < count; i++) w += 10f + 11f + sectionWidth(i, font, size);
 		w += 4f;
 		width = w;
 		height = h;
@@ -91,14 +93,23 @@ public final class WatermarkModule extends HudModule {
 			Render2D.icon(ctx, icons[i], cx + 4f, y + h / 2f, 8f, Theme.accentWave(cx * 0.004f));
 			cx += 11f;
 			Render2D.textMiddle(ctx, font, texts[i], cx, y + h / 2f, size, Theme.text());
-			cx += textWidth[i].width(font, texts[i], size) + 4f;
+			cx += sectionWidth(i, font, size) + 4f;
 		}
 	}
 
 	private int section(int index, int icon, String text) {
+		return section(index, icon, text, null);
+	}
+
+	private int section(int index, int icon, String text, NumberText number) {
 		icons[index] = icon;
 		texts[index] = text;
+		numbers[index] = number;
 		return index + 1;
+	}
+
+	private float sectionWidth(int index, SdfFont font, float size) {
+		return numbers[index] != null ? numbers[index].steadyWidth(font, size) : textWidth[index].width(font, texts[index], size);
 	}
 
 	/** The local time as HH:mm, formatted once a minute. */

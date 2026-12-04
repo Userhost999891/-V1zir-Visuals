@@ -5,10 +5,13 @@ import dev.v1zir.visuals.render.font.SdfFont;
 /**
  * A number shown by a HUD element. The string is built only when the shown value changes and
  * measured only when the string, font or size changes, so drawing it every frame allocates nothing.
+ * Its steady width counts every digit as wide as the widest (the fonts' digits are not all as wide),
+ * so whatever follows the number stays put while it counts.
  */
 final class NumberText {
 	private static final String[] SMALL = new String[1000];
 	private static final int[] SCALE = {1, 10, 100};
+	private static final String[] DIGITS = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
 
 	private final int decimals;
 	private final String suffix;
@@ -17,6 +20,11 @@ final class NumberText {
 	private SdfFont font;
 	private float size;
 	private float width;
+	private SdfFont steadyFont;
+	private float steadySize;
+	private String steadyText;
+	private float steady;
+	private char widest = '0';
 
 	NumberText(int decimals, String suffix) {
 		this.decimals = decimals;
@@ -53,6 +61,33 @@ final class NumberText {
 			width = font.width(text, size);
 		}
 		return width;
+	}
+
+	/** The width with every digit as wide as the font's widest: the same for every value with as many digits. */
+	float steadyWidth(SdfFont font, float size) {
+		if (font != steadyFont || size != steadySize || text != steadyText) {
+			if (font != steadyFont) widest = widest(font);
+			steadyFont = font;
+			steadySize = size;
+			steadyText = text;
+			char[] chars = text.toCharArray();
+			for (int i = 0; i < chars.length; i++) if (chars[i] >= '0' && chars[i] <= '9') chars[i] = widest;
+			steady = font.width(new String(chars), size);
+		}
+		return steady;
+	}
+
+	private static char widest(SdfFont font) {
+		char best = '0';
+		float most = -1f;
+		for (int d = 0; d < DIGITS.length; d++) {
+			float w = font.width(DIGITS[d], 10f);
+			if (w > most) {
+				most = w;
+				best = (char) ('0' + d);
+			}
+		}
+		return best;
 	}
 
 	private String format(long scaled) {
