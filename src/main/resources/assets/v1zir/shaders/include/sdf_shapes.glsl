@@ -6,9 +6,44 @@ float v1zirCornerRadius(vec2 p, vec4 rad) {
 	return p.y < 0.0 ? rad.y : rad.z;
 }
 
+// Corners with continuous curvature ("smooth corners"): inside a corner the outline is a superellipse instead of a
+// circular arc. Its curvature starts at zero where the straight side ends and grows towards the middle of the corner,
+// so a side flows into its corner without the slight kink a circular arc leaves. Drawn 1.25 times the radius it reads
+// as round as a circular corner of that radius. Corners that take up most of the side (pills, circles) turn back into
+// circular arcs, so a pill keeps round ends and a circle stays a circle.
+// Returns the corner's exponent (2 is a circle) and its size, for radius r on a box whose shorter half side is side.
+vec2 v1zirCornerShape(float r, float side) {
+	float smoothness = 1.0 - smoothstep(0.55, 0.95, r / max(side, 1e-4));
+	return vec2(mix(2.0, 2.8, smoothness), min(r * mix(1.0, 1.25, smoothness), side));
+}
+
 float v1zirRoundBox(vec2 p, vec2 halfSize, float r) {
-	vec2 q = abs(p) - halfSize + r;
-	return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+	vec2 corner = v1zirCornerShape(max(r, 0.0), min(halfSize.x, halfSize.y));
+	float k = corner.y;
+	if (k < 0.001) {
+		// Square corners (also a box with no width or height, whose corners cannot be rounded).
+		vec2 b = abs(p) - halfSize;
+		return min(max(b.x, b.y), 0.0) + length(max(b, 0.0));
+	}
+	vec2 q = abs(p) - halfSize + k;
+	if (q.x <= 0.0 || q.y <= 0.0) return max(q.x, q.y) - k;
+	// The superellipse's level f is 1 on the outline; over the length of its gradient it is the distance near the
+	// outline (exactly the distance for a circle), which is where edges, rims and their anti-aliasing need it.
+	float n = corner.x;
+	vec2 a = q / k;
+	float f = pow(pow(a.x, n) + pow(a.y, n), 1.0 / n);
+	vec2 g = pow(a / f, vec2(n - 1.0));
+	return (f - 1.0) * k / length(g);
+}
+
+// Outward normal of v1zirRoundBox at p: straight out of the sides, following the corner's curve inside a corner.
+vec2 v1zirRoundBoxNormal(vec2 p, vec2 halfSize, float r) {
+	vec2 sgn = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+	vec2 corner = v1zirCornerShape(max(r, 0.0), min(halfSize.x, halfSize.y));
+	vec2 q = abs(p) - halfSize + corner.y;
+	if (corner.y < 0.001 || q.x <= 0.0 || q.y <= 0.0) return (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * sgn;
+	vec2 g = pow(q / max(q.x, q.y), vec2(corner.x - 1.0));
+	return normalize(g) * sgn;
 }
 
 // The smaller of two distances, melted together where they come within k of each other (a round fillet between

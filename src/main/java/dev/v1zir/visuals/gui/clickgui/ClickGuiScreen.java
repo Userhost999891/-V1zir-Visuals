@@ -296,13 +296,17 @@ public final class ClickGuiScreen extends Screen {
 		ctx.getMatrices().scale(s * scale, s * scale);
 		ctx.getMatrices().translate(-sw / 2f, -sh / 2f);
 		Render2D.setAlpha(alpha);
+		Render2D.setIconWeight(Ui.ICON_WEIGHT);
 		if (hudEditor) {
 			// Nothing in the window reacts while the HUD editor is in front of it.
 			mx = -1000;
 			my = -1000;
 		}
 
-		Render2D.panelShadow(ctx, winX, winY + 4f, winW, winH, Ui.RADIUS, 22f, 0xA0000000, winX, winY, winW, winH);
+		// Two shadows, as a thing floating above a surface casts: a wide, faint one far below and a tighter, deeper one
+		// close under it.
+		Render2D.panelShadow(ctx, winX, winY + 12f, winW, winH, Ui.RADIUS, 46f, 0x5C000000, winX, winY, winW, winH);
+		Render2D.panelShadow(ctx, winX, winY + 3f, winW, winH, Ui.RADIUS, 16f, 0x8C000000, winX, winY, winW, winH);
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		boolean glow = gui == null || gui.windowGlow.on();
 		boolean lively = gui == null || gui.animations.on();
@@ -314,7 +318,10 @@ public final class ClickGuiScreen extends Screen {
 				ColorUtil.withAlpha(Theme.accent2(), a));
 		}
 		Render2D.panel(ctx, winX, winY, winW, winH, Ui.RADIUS, 0, Ui.LIT);
-		if (glow) drawRim(ctx, time);
+		if (glow) {
+			drawLightLeak(ctx, time);
+			drawRim(ctx, time);
+		}
 		// A hairline of the accents along the top edge, fading out towards the corners.
 		float lineW = winW * 0.4f;
 		Render2D.gradientH(ctx, winX + (winW - lineW) * 0.5f, winY, lineW * 0.5f, 1f, 0f, ColorUtil.withAlpha(Theme.accent(), 0),
@@ -354,8 +361,22 @@ public final class ClickGuiScreen extends Screen {
 		ModuleGrid grid = activeGrid();
 		tooltip.render(ctx, grid != null ? grid.hovered() : null, mx, my, winX, winY, winX + winW, winY + winH);
 		sidebar.renderMenu(ctx, mx, my);
+		Render2D.setIconWeight(0f);
 		ctx.getMatrices().popMatrix();
 		Targets.scale(1f);
+	}
+
+	/**
+	 * A soft light of the accents coming in through the top of the window, as through the top of a pane of glass, under
+	 * the top bar's things; it drifts slowly from side to side. It stays inside the window, clear of its corners.
+	 */
+	private void drawLightLeak(DrawContext ctx, double time) {
+		float soft = 24f;
+		float w = winW * 0.34f;
+		float cx = winX + winW * 0.5f + (float) Math.sin(time * 0.21) * winW * 0.06f;
+		int a = Theme.style() == Theme.Style.GLASS ? 30 : 22;
+		Render2D.glow(ctx, cx - w / 2f, winY + soft + 1f, w, 1f, 0f, soft, ColorUtil.withAlpha(Theme.accent(), a),
+			ColorUtil.withAlpha(Theme.accent2(), a));
 	}
 
 	/**

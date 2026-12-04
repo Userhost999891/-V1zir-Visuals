@@ -230,6 +230,13 @@ public final class Render2D {
 
 	/** glass() with the softness channel given: the tab's or the pill's width of a melted shape (ShapeElement.tabMask). */
 	private static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags, int tint, float softness) {
+		glass(ctx, x, y, w, h, radius, corners, flags, tint, tint, tint, tint, softness);
+	}
+
+	/** glass() tinted per corner (top-left, top-right, bottom-right, bottom-left): the tint flows across the pane. */
+	private static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags,
+							  int tl, int tr, int br, int bl, float softness) {
+		int tint = br;
 		if (BackdropBlur.available()) {
 			if ((flags & (ShapeElement.MATTE | ShapeElement.FROSTED)) == ShapeElement.MATTE && Theme.style() == Theme.Style.GLASS) {
 				flags |= ShapeElement.CLEAR;
@@ -249,7 +256,7 @@ public final class Render2D {
 			// Vertex alpha is the tint strength, so the global fade travels in the (unused for fills)
 			// thickness channel: the blur itself fades in instead of popping in at the end of a fade.
 			ctx.state.addSimpleElement(new ShapeElement(V1zirPipelines.GLASS, backdrop, pose, scissor, bounds,
-				x, y, w, h, radius, softness, GLASS_FADE * alpha, flags, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
+				x, y, w, h, radius, softness, GLASS_FADE * alpha, flags, corners, tl, tr, br, bl, 0f, 0f, 0f, 0f));
 		} else {
 			int fill = ColorUtil.withAlpha(tint, Math.max(ColorUtil.alpha(tint), 225));
 			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, softness, 0, flags, corners, fill, fill, fill, fill);
@@ -290,13 +297,25 @@ public final class Render2D {
 	public static void panel(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags) {
 		int surface = ShapeElement.FILL | ShapeElement.MATTE | flags;
 		if (Theme.style() == Theme.Style.GLASS) {
-			glass(ctx, x, y, w, h, radius, corners, surface | ShapeElement.FROSTED, Theme.frostTint());
+			// The pane takes a breath of the theme's colours, most at its top left where the light comes in.
+			int tint = Theme.frostTint();
+			int strength = ColorUtil.alpha(tint);
+			glass(ctx, x, y, w, h, radius, corners, surface | ShapeElement.FROSTED,
+				ColorUtil.withAlpha(ColorUtil.lerp(tint, Theme.accent(), 0.14f), strength),
+				ColorUtil.withAlpha(ColorUtil.lerp(tint, Theme.accent2(), 0.06f), strength), tint,
+				ColorUtil.withAlpha(ColorUtil.lerp(tint, Theme.accent2(), 0.04f), strength), 0f);
 			// The pane's fine outline, lit from the top left and fading towards the bottom right.
 			int lit = ColorUtil.withAlpha(0xFFFFFF, 84);
 			int side = ColorUtil.withAlpha(0xFFFFFF, 44);
 			int shade = ColorUtil.withAlpha(0xFFFFFF, 16);
 			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 1f, ShapeElement.OUTLINE | flags, corners,
 				lit, side, shade, side);
+			// A dark hairline just outside a large pane (a window) keeps it apart from a bright world behind.
+			if (Math.min(w, h) >= 60f) {
+				int apart = 0x2A000000;
+				shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x - 1f, y - 1f, w + 2f, h + 2f, radius + 1f, 0, 1f, ShapeElement.OUTLINE,
+					corners, apart, apart, apart, apart);
+			}
 			return;
 		}
 		// One flat black: no gradient, no gloss.
@@ -308,16 +327,37 @@ public final class Render2D {
 			rim, rim, rim, rim);
 	}
 
-	/** A matte sub-surface (card, sidebar, well) of one colour; flags as for panel(). */
+	/**
+	 * A matte sub-surface (card, sidebar, well) of one colour; flags as for panel(). A light surface (a pane of white
+	 * over the panel) is lit from above: a little stronger at its top than at its foot. Dark wells stay even.
+	 */
 	public static void matte(DrawContext ctx, float x, float y, float w, float h, float radius, int color, int flags) {
+		int top = color;
+		int bottom = color;
+		if (light(color)) {
+			int a = ColorUtil.alpha(color);
+			top = ColorUtil.withAlpha(color, Math.min(255, Math.round(a * 1.3f)));
+			bottom = ColorUtil.withAlpha(color, Math.round(a * 0.75f));
+		}
 		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 0, ShapeElement.FILL | ShapeElement.MATTE | flags, 0,
-			color, color, color, color);
+			top, top, bottom, bottom);
 	}
 
-	/** One pixel rim around a rounded rectangle; with ShapeElement.LIT it brightens where the cursor is. */
+	/** Whether a colour is a light one (each channel at least 176): a pane of white or a pale tint of it. */
+	private static boolean light(int color) {
+		return ColorUtil.red(color) >= 176 && ColorUtil.green(color) >= 176 && ColorUtil.blue(color) >= 176;
+	}
+
+	/**
+	 * One pixel rim around a rounded rectangle, a bevel that catches the light: brighter at its top left, dimmer at its
+	 * bottom right. With ShapeElement.LIT it also brightens where the cursor is.
+	 */
 	public static void rim(DrawContext ctx, float x, float y, float w, float h, float radius, int color, int flags) {
+		int a = ColorUtil.alpha(color);
+		int lit = ColorUtil.withAlpha(color, Math.min(255, Math.round(a * 1.5f)));
+		int shade = ColorUtil.withAlpha(color, Math.round(a * 0.55f));
 		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 1f, ShapeElement.OUTLINE | flags, 0,
-			color, color, color, color);
+			lit, color, shade, color);
 	}
 
 	/** A texture (album art) filling a rounded rectangle; color tints it and carries its opacity (white = unchanged). */
@@ -489,11 +529,20 @@ public final class Render2D {
 	}
 
 	/** Draws an icon glyph centred at (cx, cy). */
+	/**
+	 * How much bolder than Lucide's own strokes the icons drawn in one colour are (SDF weight, 0 for as drawn). A screen
+	 * sets it while it draws and puts it back to 0 after.
+	 */
+	public static void setIconWeight(float weight) {
+		ICON.weight = weight;
+	}
+
 	public static void icon(DrawContext ctx, int codepoint, float cx, float cy, float size, int color) {
 		ICON.color = color;
 		icon(ctx, codepoint, cx, cy, size, ICON);
 	}
 
+	/** An icon centred on (cx, cy); with a shadow in the style it casts a soft one just below it, as text does. */
 	public static void icon(DrawContext ctx, int codepoint, float cx, float cy, float size, TextStyle style) {
 		SdfFont font = Fonts.icons();
 		SdfFont.Glyph glyph = font.glyph(codepoint);
@@ -501,7 +550,18 @@ public final class Render2D {
 		// Centre the visible bitmap (minus the SDF padding) instead of the advance box.
 		float gx = (glyph.x0() + glyph.x1()) * 0.5f * k;
 		float gy = (glyph.y0() + glyph.y1()) * 0.5f * k;
-		emitText(ctx, font, Icons.str(codepoint), cx - gx, cy - gy - font.ascent(size), size, style);
+		String text = Icons.str(codepoint);
+		float x = cx - gx;
+		float y = cy - gy - font.ascent(size);
+		if (style.shadow) {
+			SHADOW.color = style.shadowColor;
+			SHADOW.weight = style.weight + 0.04f;
+			SHADOW.softness = 0.12f + style.softness;
+			SHADOW.letterSpacing = 0f;
+			SHADOW.fadeEdges(style.fadeLeft, style.fadeRight, style.fadeWidth);
+			emitText(ctx, font, text, x, y + Math.max(0.5f, size * 0.06f), size, SHADOW);
+		}
+		emitText(ctx, font, text, x, y, size, style);
 	}
 
 	private static float emitText(DrawContext ctx, SdfFont font, String text, float x, float y, float size, TextStyle style) {

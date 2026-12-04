@@ -94,7 +94,7 @@ final class CardTooltip {
 			Render2D.textMiddle(ctx, regular, lines[i], x + PAD, cy + 10f + i * LINE, Ui.SMALL, Theme.textDim());
 		}
 		float fy = cy + 10f + lines.length * LINE + 4f;
-		Render2D.rect(ctx, x + PAD, fy - 4.5f, width - PAD * 2f, 1f, Ui.HAIRLINE);
+		Ui.separator(ctx, x + PAD, fy - 4.5f, width - PAD * 2f, Ui.HAIRLINE);
 		float hx = x + PAD;
 		if (!keyText.isEmpty()) hx += Ui.keyChip(ctx, keyWidth, keyText, hx, fy + 2f, Theme.text()) + 5f;
 		if (!hint.isEmpty()) Render2D.textMiddle(ctx, regular, hint, hx, fy + 2f, Ui.TINY, Theme.textFaint());

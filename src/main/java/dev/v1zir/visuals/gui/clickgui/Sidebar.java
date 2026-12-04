@@ -121,7 +121,7 @@ final class Sidebar {
 		countEnabled();
 		if (Category.SETTINGS.ordinal() < TABS.length) {
 			// A hairline separates the pinned Settings tab from the others.
-			Render2D.rect(ctx, tx + 4f, y + tabY(Category.SETTINGS.ordinal()) - tabGap - 1f, tw - 8f, 1f, Ui.HAIRLINE);
+			Ui.separator(ctx, tx + 4f, y + tabY(Category.SETTINGS.ordinal()) - tabGap - 1f, tw - 8f, Ui.HAIRLINE);
 		}
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		boolean lively = gui == null || gui.animations.on();
@@ -139,8 +139,15 @@ final class Sidebar {
 			if (hv > 0.01f) Render2D.matte(ctx, tx, ry, tw, tabH, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(9 * hv)), Ui.LIT);
 			float light = Math.max(near, hv * 0.7f);
 			int iconColor = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hv), accent, near);
+			// The chosen tab's icon in both accents, one flowing into the other, on a soft light of them.
+			int iconEnd = ColorUtil.lerp(iconColor, Theme.accent2(), near * 0.85f);
 			float since = lively && active ? (now - animatedSince) / 1.0e9f : -1f;
-			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON * textScale, iconColor, since, lively ? hv : 0f);
+			if (near > 0.01f) {
+				Render2D.glow(ctx, tx + 10f, ry + tabH / 2f - 2f, 4f, 4f, 2f, 7f, ColorUtil.withAlpha(accent, Math.round(52 * near)),
+					ColorUtil.withAlpha(Theme.accent2(), Math.round(52 * near)));
+			}
+			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON * textScale, iconColor, iconEnd, since,
+				lively ? hv : 0f);
 			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 22f, ry + tabH / 2f, 6.8f * textScale, ColorUtil.lerp(Theme.textDim(), Theme.text(), light));
 			if (TABS[i] != Category.SETTINGS) renderBadge(ctx, i, tx + tw - 6f, ry + tabH / 2f, near, hv);
 		}
@@ -199,7 +206,7 @@ final class Sidebar {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null) return;
 		footer = true;
-		Render2D.rect(ctx, fx + 8f, fy, fw - 16f, 1f, Ui.HAIRLINE);
+		Ui.separator(ctx, fx + 8f, fy, fw - 16f, Ui.HAIRLINE);
 		float hv = footerHover.target(profiles.isOpen() || overFooter(mx, my) ? 1f : 0f).get();
 		if (hv > 0.01f) Render2D.matte(ctx, fx + 6f, fy + 4f, fw - 12f, FOOTER - 7f, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 * hv)), Ui.LIT);
 		Render2D.icon(ctx, profiles.isOpen() ? Icons.CHEVRON_DOWN : Icons.CHEVRON_UP, fx + fw - 16f, fy + FOOTER / 2f, 6.5f,

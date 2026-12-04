@@ -1648,6 +1648,42 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/**
+	 * Crops of the click GUI window at the screenshot's full resolution, beside it: the whole window ("-window") and its
+	 * top left corner up close ("-corner"), where the shape, the glass edge and the rim show best.
+	 */
+	private static void windowCrops(ClientGameTestContext context, Path shot) {
+		float[] win = context.computeOnClient(client -> {
+			if (!(client.currentScreen instanceof ClickGuiScreen screen)) return new float[0];
+			ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
+			// The window's space is the screen's divided by the GUI's own scale and centred on it, so a point of it lands
+			// on the screen at its own coordinates times that scale.
+			float s = (gui != null ? gui.scale.f() : 1f) * (float) client.getWindow().getScaleFactor();
+			return new float[]{((Number) field(screen, ClickGuiScreen.class, "winX")).floatValue() * s,
+				((Number) field(screen, ClickGuiScreen.class, "winY")).floatValue() * s,
+				((Number) field(screen, ClickGuiScreen.class, "winW")).floatValue() * s,
+				((Number) field(screen, ClickGuiScreen.class, "winH")).floatValue() * s};
+		});
+		if (win.length < 4) return;
+		crop(shot, "window", win[0] - 14f, win[1] - 14f, win[2] + 28f, win[3] + 28f);
+		crop(shot, "corner", win[0] - 18f, win[1] - 18f, 224f, 126f);
+	}
+
+	/** Saves the part (x, y, w, h) of a screenshot, in its pixels, beside it with the name added. */
+	private static void crop(Path shot, String name, float x, float y, float w, float h) {
+		try {
+			BufferedImage image = ImageIO.read(shot.toFile());
+			int x0 = Math.max(0, Math.min(image.getWidth() - 1, Math.round(x)));
+			int y0 = Math.max(0, Math.min(image.getHeight() - 1, Math.round(y)));
+			int cw = Math.max(1, Math.min(image.getWidth() - x0, Math.round(w)));
+			int ch = Math.max(1, Math.min(image.getHeight() - y0, Math.round(h)));
+			String file = shot.getFileName().toString().replace(".png", "-" + name + ".png");
+			ImageIO.write(image.getSubimage(x0, y0, cw, ch), "png", shot.resolveSibling(file).toFile());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	/**
 	 * The HUD in bkclient's look: Keybinds and Potions with their tabs melted into their panels, the armour pills, a
 	 * cooldown (a goat horn just blown), the World Info and Player Info pills and the Radar; then the same in the Normal
 	 * (solid) style, and in the HUD editor.
@@ -3644,7 +3680,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			context.setScreen(ClickGuiScreen::new);
 		}
 		context.waitTicks(30);
-		context.takeScreenshot("clickgui-modules");
+		windowCrops(context, context.takeScreenshot("clickgui-modules"));
 		bench(context, "clickgui");
 
 		context.getInput().typeChars("sky");
@@ -3656,7 +3692,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		for (Theme.Style style : new Theme.Style[]{Theme.Style.NORMAL, Theme.Style.GLASS}) {
 			context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(style.title()));
 			context.waitTicks(8);
-			context.takeScreenshot("clickgui-style-" + style.name().toLowerCase());
+			windowCrops(context, context.takeScreenshot("clickgui-style-" + style.name().toLowerCase()));
 		}
 
 		// One screenshot per tab; Settings holds the theme editor.
@@ -3678,7 +3714,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			if (client.currentScreen instanceof ClickGuiScreen screen) screen.openSettings(ModuleManager.get(ShaderSkyModule.class));
 		});
 		context.waitTicks(20);
-		context.takeScreenshot("clickgui-module-settings");
+		windowCrops(context, context.takeScreenshot("clickgui-module-settings"));
 
 		context.setScreen(() -> null);
 		context.setScreen(ClickGuiScreen::hudEditor);

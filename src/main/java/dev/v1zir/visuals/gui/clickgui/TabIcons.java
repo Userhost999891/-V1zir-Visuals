@@ -15,18 +15,25 @@ final class TabIcons {
 	private static final float DEG = (float) (Math.PI / 180.0);
 	/** How long the motion of a tab just chosen lasts, seconds. */
 	private static final float INTRO = 0.8f;
+	private static final Render2D.TextStyle STYLE = new Render2D.TextStyle().weight(Ui.ICON_WEIGHT);
 
 	private TabIcons() {
 	}
 
-	/** Draws a tab's icon at (cx, cy): since seconds after it was chosen, or below zero for a tab not chosen. */
-	static void draw(DrawContext ctx, Category category, int icon, float cx, float cy, float size, int color, float since, float hover) {
+	/**
+	 * Draws a tab's icon at (cx, cy) in color flowing into colorEnd across it: since seconds after it was chosen, or below
+	 * zero for a tab not chosen.
+	 */
+	static void draw(DrawContext ctx, Category category, int icon, float cx, float cy, float size, int color, int colorEnd, float since,
+					 float hover) {
+		STYLE.color = color;
+		STYLE.colorEnd = colorEnd;
 		if (since < 0f) {
 			if (hover < 0.01f) {
-				Render2D.icon(ctx, icon, cx, cy, size, color);
+				Render2D.icon(ctx, icon, cx, cy, size, STYLE);
 				return;
 			}
-			transformed(ctx, icon, cx, cy, size, color, 0f, 1f + 0.1f * hover, 1f + 0.1f * hover, 0f);
+			transformed(ctx, icon, cx, cy, size, 0f, 1f + 0.1f * hover, 1f + 0.1f * hover, 0f);
 			return;
 		}
 		float t = since;
@@ -79,17 +86,17 @@ final class TabIcons {
 			}
 			case SETTINGS -> rot = intro ? 180f * (1f - (float) Math.pow(1f - t / INTRO, 3)) : 180f + loop * 24f;
 		}
-		transformed(ctx, icon, cx, cy, size, color, rot, sx * (1f + pop), sy * (1f + pop), oy);
+		transformed(ctx, icon, cx, cy, size, rot, sx * (1f + pop), sy * (1f + pop), oy);
 	}
 
-	private static void transformed(DrawContext ctx, int icon, float cx, float cy, float size, int color, float rot, float sx, float sy, float oy) {
+	private static void transformed(DrawContext ctx, int icon, float cx, float cy, float size, float rot, float sx, float sy, float oy) {
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(cx, cy + oy);
 		if (rot != 0f) m.rotate(rot * DEG);
 		m.scale(sx, sy);
 		m.translate(-cx, -cy);
-		Render2D.icon(ctx, icon, cx, cy, size, color);
+		Render2D.icon(ctx, icon, cx, cy, size, STYLE);
 		m.popMatrix();
 	}
 

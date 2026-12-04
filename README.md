@@ -42,8 +42,13 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   (Ctrl+F albo po prostu pisz), po lewej zakładki **Visuals, Combat, Shaders, HUD, Settings**.
 - Moduły jako karty z własną ikonką, opisem i przełącznikiem; LPM włącza, PPM (lub strzałka) wysuwa panel
   ustawień z prawej, ŚPM przypisuje klawisz. Filtry podkategorii nad listą.
-- Wygląd: włączony moduł ma kafelek ikonki w kolorach motywu – przy włączaniu kafelek lekko podskakuje i rozchodzi
-  się od niego pierścień, a gałka przełącznika płynie po gradiencie akcentów, rozciągając się w ruchu. Karta pod
+- Wygląd: wszystkie kształty mają płynne rogi (krzywizna narasta od prostej krawędzi, bez załamania jak przy zwykłym
+  łuku), okno i karty są mocniej zaokrąglone, a okno rzuca dwa cienie (szeroki, miękki i bliski, głębszy), przez górę
+  jego szkła wpada delikatne, wędrujące światło w kolorach motywu, a linie podziału zanikają na końcach. Ikony są
+  grubsze i ostrzejsze; kafelek ikonki to tafla z odcieniem motywu oświetlona z lewego górnego rogu, a ikona rzuca na
+  nim miękki cień. Włączony moduł ma kafelek w kolorach motywu, z połyskiem u góry i cieniem u dołu jak mała
+  soczewka – przy włączaniu kafelek lekko podskakuje i rozchodzi się od niego pierścień; ikona wybranej zakładki ma
+  gradient akcentów i poświatę, a gałka przełącznika płynie po gradiencie akcentów, rozciągając się w ruchu. Karta pod
   kursorem unosi się na delikatnej poświacie, a w wyszukiwarce pasujące litery nazw są podświetlone. Liczba
   włączonych modułów przy zakładkach to plakietka, która podskakuje przy zmianie (na wybranej zakładce w kolorze
   akcentu). Napis „Aesthetic Visuals” u góry błyszczy, a okno ma miękką poświatę w kolorach motywu i światło powoli
@@ -58,9 +63,11 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   ustawień), zmiana nazwy i usuwanie; zapisywane w `config/v1zir/configs`.
 - **Settings**: motywy (domyślny Aesthetic – bursztyn w koral; także Midnight, Sakura, Ocean, Aurora, Sunset i inne –
   każdy to dwa bliskie sobie kolory na ciemnym tle w ich odcieniu, więc panele, poświaty i akcenty tworzą jedną całość), styl paneli GUI i HUD – **Glass**
-  (panele z oszronionego szkła: świat za nimi rozproszony szronem, mleczna mgiełka i cienki odcień dla
-  czytelności, a zaokrąglona krawędź tafli lekko załamuje światło i łapie blask; przyciski menu z czystego
-  szkła; domyślny) albo Normal (pełna czerń), edytor motywu, animacje
+  (panele z oszronionego szkła: świat za nimi rozproszony szronem, jego kolory lekko żywsze, mleczna mgiełka i cienki
+  odcień dla czytelności – z oddechem kolorów motywu od lewego górnego rogu; światło pada z góry, po tafli przesuwają
+  się dwa ukośne odbicia (zależnie od kursora, jak odbicie okna w szybie), a zaokrąglona krawędź lekko załamuje
+  światło i łapie blask; duże tafle oddziela od jasnego tła cienka ciemna linia; ramki przycisków i kart są
+  oświetlone z góry jak fazowane; przyciski menu z czystego szkła; domyślny) albo Normal (pełna czerń), edytor motywu, animacje
   otwierania (Normal, 3D) i zamykania (Fade out, **3D Frost** – okno pęka jak szkło),
   skala interfejsu, karty Main Menu i Custom UI oraz sekcja **Performance**.
 

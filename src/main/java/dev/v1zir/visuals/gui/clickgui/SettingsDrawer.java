@@ -132,7 +132,7 @@ final class SettingsDrawer {
 			description = Fonts.regular().trim(m.description(), Ui.TINY, maxDesc);
 		}
 		Render2D.textMiddle(ctx, Fonts.regular(), description, x + 12f, y + 29f, Ui.TINY, Theme.textDim());
-		Render2D.rect(ctx, x + 12f, y + HEADER - 1f, w - 24f, 1f, Ui.HAIRLINE);
+		Ui.separator(ctx, x + 12f, y + HEADER - 1f, w - 24f, Ui.HAIRLINE);
 	}
 
 	private void renderBody(DrawContext ctx, double mx, double my) {

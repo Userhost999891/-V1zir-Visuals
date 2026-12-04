@@ -30,6 +30,8 @@ final class ModuleCard {
 	private static final float TILE = 18f;
 	private static final float TILE_INSET = 7f;
 	private static final float TILE_GAP = 7f;
+	/** The tile's glyph: a little bolder than the window's other icons, in a gradient, casting a soft shadow. */
+	private static final Render2D.TextStyle GLYPH = new Render2D.TextStyle().weight(0.065f).shadow();
 
 	final Module module;
 	/** Staggered appearance when the grid is shown. */
@@ -199,11 +201,18 @@ final class ModuleCard {
 	 * on a soft glow of them, with a sheen on its top half, and the icon turns white. Toggling bounces the tile; turning
 	 * on also sends a ring of the accent out from it.
 	 */
+	/**
+	 * The module's icon on its tile. Off, the tile is a pane of frosted white with a breath of the theme's colours, lit
+	 * from the top left, and the glyph a pale tint of them; on, the tile fills with the accents, glossy at the top and
+	 * shaded at the foot like a small lens, on a glow of them, and the glyph turns white. The glyph casts a soft shadow
+	 * either way, so it sits on the tile instead of being printed on it.
+	 */
 	private void renderTile(DrawContext ctx, float tx, float ty, float e, float h, int accent) {
 		float pop = tilePop.target(0f).get();
 		float ring = tileRing.target(1f).get();
 		int accent2 = Theme.accent2();
-		float r = 4.5f;
+		int mid = ColorUtil.lerp(accent, accent2, 0.5f);
+		float r = 5.5f;
 		float cx = tx + TILE / 2f;
 		float cy = ty + TILE / 2f;
 		if (ring < 0.999f) {
@@ -218,22 +227,35 @@ final class ModuleCard {
 		float x0 = cx - size / 2f;
 		float y0 = cy - size / 2f;
 		if (e > 0.01f) {
-			Render2D.glow(ctx, x0, y0 + 1f, size, size, r, 6f, ColorUtil.withAlpha(accent, Math.round(90 * e)),
-				ColorUtil.withAlpha(accent2, Math.round(90 * e)));
+			Render2D.glow(ctx, x0, y0 + 1.5f, size, size, r, 6f, ColorUtil.withAlpha(accent, Math.round(100 * e)),
+				ColorUtil.withAlpha(accent2, Math.round(100 * e)));
 		}
-		int well = ColorUtil.withAlpha(0xFFFFFF, Math.round((12 + 10 * h) * (1f - e)));
-		if ((well >>> 24) != 0) Render2D.round(ctx, x0, y0, size, size, r, well);
+		float off = 1f - e;
+		if (off > 0.01f) {
+			int a = Math.round((15 + 11 * h) * off);
+			Render2D.round(ctx, x0, y0, size, size, r,
+				ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFFFF, accent, 0.3f), Math.round(a * 1.6f)),
+				ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFFFF, mid, 0.2f), a),
+				ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFFFF, accent2, 0.3f), Math.round(a * 0.55f)),
+				ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFFFF, mid, 0.2f), a));
+		}
 		if (e > 0.01f) {
-			int mid = ColorUtil.lerp(accent, accent2, 0.5f);
 			Render2D.round(ctx, x0, y0, size, size, r, ColorUtil.fade(accent, e), ColorUtil.fade(mid, e), ColorUtil.fade(accent2, e),
 				ColorUtil.fade(mid, e));
-			Render2D.gradientV(ctx, x0, y0, size, size, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(52 * e)), ColorUtil.withAlpha(0xFFFFFF, 0));
+			// The gloss over its upper part and a shade at its foot: it bulges a little, like a lens.
+			Render2D.gradientV(ctx, x0, y0, size, size * 0.6f, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(70 * e)),
+				ColorUtil.withAlpha(0xFFFFFF, 0));
+			Render2D.gradientV(ctx, x0, y0 + size * 0.45f, size, size * 0.55f, r, 0, ColorUtil.withAlpha(0x000000, Math.round(46 * e)));
 		}
-		int top = ColorUtil.withAlpha(0xFFFFFF, Math.round(26 + 14 * h + 40 * e));
-		int bottom = ColorUtil.withAlpha(0xFFFFFF, Math.round(8 + 6 * h + 14 * e));
-		Render2D.outline(ctx, x0, y0, size, size, r, 0.8f, top, top, bottom, bottom);
-		int color = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), h), 0xFFFFFFFF, e);
-		Render2D.icon(ctx, icon, cx, cy, 8.5f * k * (1f + 0.06f * h), color);
+		int top = ColorUtil.withAlpha(0xFFFFFF, Math.round(30 + 16 * h + 46 * e));
+		int side = ColorUtil.withAlpha(0xFFFFFF, Math.round(16 + 10 * h + 22 * e));
+		int bottom = ColorUtil.withAlpha(0xFFFFFF, Math.round(7 + 5 * h + 12 * e));
+		Render2D.outline(ctx, x0, y0, size, size, r, 0.8f, top, side, bottom, side);
+		int pale = ColorUtil.lerp(Theme.textDim(), Theme.text(), 0.35f + 0.65f * h);
+		GLYPH.color = ColorUtil.lerp(ColorUtil.lerp(pale, accent, 0.16f), 0xFFFFFFFF, e);
+		GLYPH.colorEnd = ColorUtil.lerp(ColorUtil.lerp(pale, accent2, 0.3f), 0xFFFFFFFF, e);
+		GLYPH.shadowColor = ColorUtil.lerp(0x50000000, ColorUtil.withAlpha(ColorUtil.darken(accent, 0.55f), 150), e);
+		Render2D.icon(ctx, icon, cx, cy, 8.5f * k * (1f + 0.06f * h), GLYPH);
 	}
 
 	/**

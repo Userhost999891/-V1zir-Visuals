@@ -11,23 +11,24 @@ import net.minecraft.client.gui.DrawContext;
 
 /**
  * Shared metrics and small widgets of the click GUI: a slim, compact black window. Radii step down from the
- * window (8) to panels (6), cards (5) and controls (3.5). The accent marks state only: the selected tab,
- * enabled modules and focused or active controls. Everything else stays neutral.
+ * window (12) to panels (8), cards (7) and controls (4.5); the shapes draw them as smooth corners, whose curve
+ * eases in from the straight edge. The accent marks state only: the selected tab, enabled modules and focused or
+ * active controls. Everything else stays neutral.
  */
 public final class Ui {
 	/** Corner radius of the window. */
-	public static final float RADIUS = 8f;
+	public static final float RADIUS = 12f;
 	/** Corner radius of panels inside the window (sidebar, settings column, groups). */
-	public static final float PANEL_RADIUS = 6f;
+	public static final float PANEL_RADIUS = 8f;
 	/** Height of the top bar (logo, title, search). */
 	public static final float BAR = 26f;
 	/** Margin between the window edge and its panels, and between panels. */
 	public static final float PAD = 6f;
 	public static final float CARD_HEIGHT = 32f;
 	public static final float CARD_GAP = 6f;
-	public static final float CARD_RADIUS = 5f;
+	public static final float CARD_RADIUS = 7f;
 	/** Corner radius of chips, buttons, fields and other controls. */
-	public static final float CELL_RADIUS = 3.5f;
+	public static final float CELL_RADIUS = 4.5f;
 	public static final float TEXT = 6.5f;
 	public static final float SMALL = 6f;
 	/** Size of setting labels. */
@@ -36,6 +37,8 @@ public final class Ui {
 	public static final float TINY = 5.5f;
 	/** Size of interface icons. */
 	public static final float ICON = 7.5f;
+	/** How much bolder the window draws its icons than Lucide's thin strokes: firmer lines that read at a glance. */
+	public static final float ICON_WEIGHT = 0.05f;
 	public static final float SWITCH_W = 14f;
 	public static final float SWITCH_H = 7f;
 	/** Hairline separators and quiet rims. */
@@ -87,6 +90,15 @@ public final class Ui {
 		Render2D.matte(ctx, x, y, size, size, CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(8 + 10 * hover)), LIT);
 		Render2D.rim(ctx, x, y, size, size, CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 14 * hover)), LIT);
 		Render2D.icon(ctx, icon, x + size / 2f, y + size / 2f, ICON * (1f - 0.12f * press), ColorUtil.lerp(Theme.textDim(), Theme.text(), hover));
+	}
+
+	/** A hairline separator of that colour that fades out towards both ends instead of stopping short. */
+	static void separator(DrawContext ctx, float x, float y, float w, int color) {
+		float fade = Math.min(w * 0.3f, 56f);
+		int clear = ColorUtil.withAlpha(color, 0);
+		Render2D.gradientH(ctx, x, y, fade, 1f, 0f, clear, color);
+		Render2D.rect(ctx, x + fade, y, w - fade * 2f, 1f, color);
+		Render2D.gradientH(ctx, x + w - fade, y, fade, 1f, 0f, color, clear);
 	}
 
 	/** Section heading: a muted icon and a semibold title, centred on y + 4. */

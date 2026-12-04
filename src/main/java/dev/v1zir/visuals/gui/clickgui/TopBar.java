@@ -73,7 +73,7 @@ final class TopBar {
 		float hp = hudPress.target(hudPressed ? 1f : 0f).get();
 		Ui.iconButton(ctx, hudX, hudY, BUTTON, Icons.MOVE, hh, hp);
 
-		Render2D.rect(ctx, x, y + Ui.BAR - 1f, w, 1f, Ui.HAIRLINE);
+		Ui.separator(ctx, x, y + Ui.BAR - 1f, w, Ui.HAIRLINE);
 	}
 
 	private void renderSearch(DrawContext ctx, double mx, double my, String search, boolean focused) {
