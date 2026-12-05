@@ -3776,7 +3776,21 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 
 		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
 		context.setScreen(() -> null);
+		closesWhileSearching(context);
 		animations(context);
+	}
+
+	/** A letter typed by chance (W, trying to walk) goes into the search; the GUI's own key (Right Shift) still closes it. */
+	private static void closesWhileSearching(ClientGameTestContext context) {
+		context.setScreen(ClickGuiScreen::new);
+		context.waitTicks(5);
+		context.getInput().typeChars("w");
+		context.waitTicks(2);
+		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+		context.waitTicks(2);
+		String left = context.computeOnClient(client -> client.currentScreen == null ? null : client.currentScreen.getClass().getSimpleName());
+		if (left != null) throw new AssertionError("Right Shift did not close the Click GUI while its search had the keys: " + left);
+		context.waitTicks(20);
 	}
 
 	/** Three Visuals modules starred, the Visuals tab on its favourites chip and the mouse resting on the first card (its star and tooltip). */

@@ -713,12 +713,21 @@ public final class ClickGuiScreen extends Screen {
 			setSearch("");
 			return true;
 		}
+		// The GUI's own key closes it, also while the search has the keys (a letter typed by chance, as W while trying to
+		// walk, puts it there); only a key that types (bound to a letter) goes on into the search then.
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-		if (key == GLFW.GLFW_KEY_ESCAPE || gui != null && key == gui.key() && !searchFocused) {
+		if (key == GLFW.GLFW_KEY_ESCAPE || gui != null && key == gui.key() && !(searchFocused && types(key))) {
 			close();
 			return true;
 		}
 		return super.keyPressed(input);
+	}
+
+	/** Whether the key types a character (letters, digits, punctuation, space, the keypad's digits and signs). */
+	private static boolean types(int key) {
+		return key >= GLFW.GLFW_KEY_SPACE && key <= GLFW.GLFW_KEY_GRAVE_ACCENT
+			|| key == GLFW.GLFW_KEY_WORLD_1 || key == GLFW.GLFW_KEY_WORLD_2
+			|| key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_ADD || key == GLFW.GLFW_KEY_KP_EQUAL;
 	}
 
 	@Override
