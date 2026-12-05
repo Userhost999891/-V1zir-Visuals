@@ -3802,6 +3802,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
 		context.setScreen(() -> null);
 		closesWhileSearching(context);
+		bindingTypesNothing(context);
 		animations(context);
 	}
 
@@ -3815,6 +3816,34 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(2);
 		String left = context.computeOnClient(client -> client.currentScreen == null ? null : client.currentScreen.getClass().getSimpleName());
 		if (left != null) throw new AssertionError("Right Shift did not close the Click GUI while its search had the keys: " + left);
+		context.waitTicks(20);
+	}
+
+	/**
+	 * A key bound on a card (bind mode, then the key as it comes from the keyboard: pressed, its letter, let go): the
+	 * card's module takes it, and its letter is not typed into the search too.
+	 */
+	private static void bindingTypesNothing(ClientGameTestContext context) {
+		context.setScreen(ClickGuiScreen::new);
+		context.waitTicks(5);
+		Object[] bound = context.computeOnClient(client -> {
+			Object grid = ((Object[]) field(client.currentScreen, ClickGuiScreen.class, "grids"))[Category.VISUALS.ordinal()];
+			Object card = ((List<?>) field(grid, grid.getClass(), "visible")).getFirst();
+			invoke(card, card.getClass(), "toggleBinding");
+			Module module = (Module) field(card, card.getClass(), "module");
+			return new Object[]{module, module.key()};
+		});
+		Module module = (Module) bound[0];
+		context.getInput().holdKey(GLFW.GLFW_KEY_K);
+		context.getInput().typeChars("k");
+		context.getInput().releaseKey(GLFW.GLFW_KEY_K);
+		context.waitTicks(2);
+		String search = context.computeOnClient(client -> (String) field(client.currentScreen, ClickGuiScreen.class, "search"));
+		int key = context.computeOnClient(client -> module.key());
+		context.runOnClient(client -> module.setKey((Integer) bound[1]));
+		context.setScreen(() -> null);
+		if (key != GLFW.GLFW_KEY_K) throw new AssertionError(module.name() + " did not take K when it was bound: " + key);
+		if (!search.isEmpty()) throw new AssertionError("The key bound on a card was typed into the search too: \"" + search + "\"");
 		context.waitTicks(20);
 	}
 

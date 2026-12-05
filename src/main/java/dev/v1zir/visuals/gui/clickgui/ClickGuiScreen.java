@@ -89,6 +89,11 @@ public final class ClickGuiScreen extends Screen {
 	private final Label toolbarTitleWidth = new Label();
 	private String search = "";
 	private boolean searchFocused;
+	/**
+	 * The key that was just bound, until it is let go: the letter it types right after it and its repeats while held
+	 * go nowhere (not into the search, nor a held Escape on to closing the GUI).
+	 */
+	private int boundKey = GLFW.GLFW_KEY_UNKNOWN;
 	private boolean initialized;
 	private int lastMouseX;
 	private int lastMouseY;
@@ -675,6 +680,8 @@ public final class ClickGuiScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyInput input) {
 		int key = input.key();
+		if (boundKey != GLFW.GLFW_KEY_UNKNOWN && key == boundKey) return true;
+		boundKey = anyBinding() ? key : GLFW.GLFW_KEY_UNKNOWN;
 		if (hudEditor) {
 			if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER) {
 				exitHudEditor();
@@ -731,8 +738,15 @@ public final class ClickGuiScreen extends Screen {
 	}
 
 	@Override
+	public boolean keyReleased(KeyInput input) {
+		if (input.key() == boundKey) boundKey = GLFW.GLFW_KEY_UNKNOWN;
+		return super.keyReleased(input);
+	}
+
+	@Override
 	public boolean charTyped(CharInput input) {
 		if (!input.isValidChar() || hudEditor) return false;
+		if (boundKey != GLFW.GLFW_KEY_UNKNOWN) return true;
 		if (sidebar.menuCharTyped(input.asString())) return true;
 		if (anyBinding()) return true;
 		searchFocused = true;
