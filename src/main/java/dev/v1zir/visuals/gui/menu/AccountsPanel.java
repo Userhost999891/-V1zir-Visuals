@@ -67,12 +67,14 @@ final class AccountsPanel {
 	private final Map<String, Anim> rowIn = new HashMap<>();
 	/** Each row's tick: up on the account in use, down on the others. */
 	private final Map<String, Anim> ticks = new HashMap<>();
+	/** The light under the pointer on each row not in use: the whole glass fades with it, so none stays behind. */
+	private final Map<String, Anim> lights = new HashMap<>();
 	/** Rows of accounts just forgotten, drawn closing up while the rows under them move up. */
 	private final List<Leaving> leaving = new ArrayList<>();
 	/** The panel's height, following its rows. */
 	private final Anim height = new Anim(0f, 16f);
 	/** The liquid pill under the account in use, gliding over to another when it is picked. */
-	private final Anim activeY = new Anim(0f, 15f);
+	private final Anim activeY = new Anim(0f, 20f);
 	/** The field's focus ring, its add button popping in, the button's colour once the name is good. */
 	private final Anim focus = new Anim(0f, 14f);
 	private final Anim addButton = new Anim(0f, 18f);
@@ -199,6 +201,7 @@ final class AccountsPanel {
 			rowY.clear();
 			rowIn.clear();
 			ticks.clear();
+			lights.clear();
 			leaving.clear();
 			height.snap(fixed + visible * ROW);
 			if (using >= 0) activeY.snap((using - first) * ROW);
@@ -280,12 +283,17 @@ final class AccountsPanel {
 			float lit = hover(key).target(over ? 1f : 0f).get();
 			boolean inUse = i == using;
 			float tick = ticks.computeIfAbsent(key, k -> new Anim(inUse ? 1f : 0f, 14f)).target(inUse ? 1f : 0f).get();
-			Render2D.setAlpha(shownAlpha * slide * come);
-			// The light under the pointer, on the rows not in use (the one in use has its pill).
-			if (!inUse && lit > 0.01f) {
-				int tint = LockWidgets.liquidTint(base, lit, 0f);
-				if (glass) Render2D.liquid(ctx, rx, ry, rw, pill, pill / 2f, ColorUtil.withAlpha(tint, Math.round((tint >>> 24) * lit)));
-				else Render2D.round(ctx, rx, ry, rw, pill, pill / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(16 * lit)));
+			float rowAlpha = shownAlpha * slide * come;
+			Render2D.setAlpha(rowAlpha);
+			// The light under the pointer, on the rows not in use (the one in use has its pill). The whole of its glass
+			// fades with it, rim and lens too, so it goes from a row as the pointer leaves it (or as the row is picked and
+			// the pill comes over) instead of staying there whole for a moment and then vanishing.
+			float light = lights.computeIfAbsent(key, k -> new Anim(0f, 20f)).target(over && !inUse ? 1f : 0f).get();
+			if (light > 0.01f) {
+				Render2D.setAlpha(rowAlpha * light);
+				if (glass) Render2D.liquid(ctx, rx, ry, rw, pill, pill / 2f, LockWidgets.liquidTint(base, light, 0f));
+				else Render2D.round(ctx, rx, ry, rw, pill, pill / 2f, ColorUtil.withAlpha(0xFFFFFF, 16));
+				Render2D.setAlpha(rowAlpha);
 			}
 			// A click makes the row give a little, as a button pressed.
 			float give = key.equals(pressedKey) ? (float) Math.sin(Math.PI * since(pressedAt, PRESS_NS)) : 0f;
@@ -668,6 +676,7 @@ final class AccountsPanel {
 				Anim at = rowY.remove(key);
 				rowIn.remove(key);
 				ticks.remove(key);
+				lights.remove(key);
 				leaving.add(new Leaving(account, at != null ? at.get() : row * ROW, new Anim(1f, 14f)));
 				Accounts.remove(client, account);
 			} else {
