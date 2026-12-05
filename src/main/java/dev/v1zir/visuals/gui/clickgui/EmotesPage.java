@@ -113,8 +113,7 @@ final class EmotesPage extends LibraryPage {
 		playX = x;
 		playY = y;
 		float hv = playHover.target(Ui.inside(mx, my, playX, playY, playW, BUTTON_H) ? 1f : 0f).get();
-		Render2D.matte(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 10 * hv)), Ui.LIT);
-		Render2D.rim(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(Theme.accent(), Math.round(110 + 80 * hv)), Ui.LIT);
+		Render2D.round(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)));
 		Render2D.icon(ctx, Icons.PLAY, playX + 11f, playY + BUTTON_H / 2f, 6.5f, Theme.accent());
 		Render2D.textMiddle(ctx, Fonts.semibold(), label, playX + 20f, playY + BUTTON_H / 2f, Ui.SMALL, Theme.text());
 		EmotesModule module = emotes();

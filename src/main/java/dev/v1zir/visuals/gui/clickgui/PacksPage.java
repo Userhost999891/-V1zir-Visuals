@@ -155,7 +155,7 @@ final class PacksPage {
 			applyX = x - applyW;
 			x = applyX - 6f;
 			float h = applyHover.target(Ui.inside(mx, my, applyX, buttonsY, applyW, BUTTON_H) ? 1f : 0f).get();
-			Render2D.matte(ctx, applyX, buttonsY, applyW, BUTTON_H, BUTTON_H / 2f, ColorUtil.withAlpha(Theme.accent(), Math.round(150 + 60 * h)), Ui.LIT);
+			Render2D.round(ctx, applyX, buttonsY, applyW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(Theme.accent(), Math.round(200 + 40 * h)));
 			Render2D.icon(ctx, Icons.CHECK, applyX + 10f, buttonsY + BUTTON_H / 2f, 6.5f, 0xFFFFFFFF);
 			Render2D.textMiddle(ctx, Fonts.semibold(), "Apply", applyX + 17f, buttonsY + BUTTON_H / 2f, Ui.SMALL, 0xFFFFFFFF);
 		}
@@ -164,8 +164,7 @@ final class PacksPage {
 			resetW = Fonts.semibold().width("Reset all", Ui.SMALL) + 18f;
 			resetX = x - resetW;
 			float h = resetHover.target(Ui.inside(mx, my, resetX, buttonsY, resetW, BUTTON_H) ? 1f : 0f).get();
-			Render2D.matte(ctx, resetX, buttonsY, resetW, BUTTON_H, BUTTON_H / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 12 * h)), Ui.LIT);
-			Render2D.rim(ctx, resetX, buttonsY, resetW, BUTTON_H, BUTTON_H / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(22 + 18 * h)), Ui.LIT);
+			Render2D.round(ctx, resetX, buttonsY, resetW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * h)));
 			Render2D.textMiddle(ctx, Fonts.semibold(), "Reset all", resetX + 9f, buttonsY + BUTTON_H / 2f, Ui.SMALL,
 				ColorUtil.lerp(Theme.textDim(), Theme.text(), h));
 		}
@@ -243,8 +242,7 @@ final class PacksPage {
 		sideY = y;
 		sideW = w;
 		sideH = h;
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.HAIRLINE, Ui.LIT);
+		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
 		int visible = 0;
 		for (int i = 0; i < FILTERS.length; i++) if (i < 3 || counts[i] > 0) visible++;
 		float content = visible * SIDE_ROW + SIDE_SPLIT + 8f;
@@ -350,10 +348,9 @@ final class PacksPage {
 			if (hovered) hoveredTile = i;
 			boolean sel = e == selected;
 			boolean changed = PackMixer.changed(e);
-			int fill = sel ? ColorUtil.withAlpha(Theme.accent(), 70) : hovered ? Theme.raisedLit() : Theme.raised();
-			Render2D.matte(ctx, tx, ty, TILE, TILE, Ui.CELL_RADIUS + 1f, fill, Ui.LIT);
-			int rim = sel || changed ? ColorUtil.withAlpha(Theme.accent(), sel ? 220 : 150) : ColorUtil.withAlpha(0xFFFFFF, hovered ? 40 : 18);
-			Render2D.rim(ctx, tx, ty, TILE, TILE, Ui.CELL_RADIUS + 1f, rim, Ui.LIT);
+			int fill = sel ? ColorUtil.withAlpha(Theme.accent(), 56) : hovered ? Theme.raisedLit() : Theme.raised();
+			Render2D.round(ctx, tx, ty, TILE, TILE, Ui.CELL_RADIUS, fill);
+			if (sel || changed) Render2D.outline(ctx, tx, ty, TILE, TILE, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(Theme.accent(), sel ? 220 : 150));
 			PackMixer.Version active = version(e, PackMixer.active(e));
 			if (active != null) drawPreview(ctx, e, active, tx + 4f, ty + 4f, TILE - 8f);
 			if (e.conflict()) {
@@ -373,16 +370,14 @@ final class PacksPage {
 			float ty = gridY + (hoveredTile / cols) * step - scroll - 13f;
 			if (ty < gridY) ty += TILE + 15f;
 			tx = Math.max(gridX, Math.min(gridX + gridW - tw, tx));
-			Render2D.round(ctx, tx, ty, tw, 11f, 5.5f, 0xE6141418);
-			Render2D.rim(ctx, tx, ty, tw, 11f, 5.5f, ColorUtil.withAlpha(0xFFFFFF, 28), 0);
+			Render2D.round(ctx, tx, ty, tw, 11f, 3f, 0xF0242427);
 			Render2D.textMiddle(ctx, font, e.name(), tx + 5f, ty + 5.5f, Ui.TINY, Theme.text());
 		}
 	}
 
 	/** The selected texture large, its id, and its versions, the one in use checked; a click on one uses it. */
 	private void renderDetail(DrawContext ctx, float x, float y, float w, float h, double mx, double my) {
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.HAIRLINE, Ui.LIT);
+		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
 		if (selected == null) {
 			Render2D.icon(ctx, Icons.LAYERS, x + w / 2f, y + h / 2f - 10f, 16f, Theme.textFaint());
 			String hint = "Pick a texture";

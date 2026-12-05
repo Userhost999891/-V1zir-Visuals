@@ -32,7 +32,7 @@ final class ModuleGrid {
 	static final String FAVOURITES = "Favourites";
 	/** Delay between two cards starting to appear, in seconds. */
 	private static final float STAGGER = 0.018f;
-	private static final float CHIP_H = 16f;
+	private static final float CHIP_H = 14f;
 	private static final float CHIP_GAP = 0f;
 
 	private final List<ModuleCard> cards = new ArrayList<>();
@@ -189,9 +189,8 @@ final class ModuleGrid {
 		}
 		chipY = centerY - CHIP_H / 2f;
 		float rowX = rightX - total;
-		// A segmented control: a quiet track, and a plate that glides to the selected segment.
-		Render2D.matte(ctx, rowX - 2f, chipY - 2f, total + 4f, CHIP_H + 4f, Ui.CELL_RADIUS + 2f, 0x1A000000, 0);
-		Render2D.rim(ctx, rowX - 2f, chipY - 2f, total + 4f, CHIP_H + 4f, Ui.CELL_RADIUS + 2f, Ui.HAIRLINE, Ui.LIT);
+		// A segmented control: a flat track, and a plate that glides to the selected segment.
+		Render2D.round(ctx, rowX - 2f, chipY - 2f, total + 4f, CHIP_H + 4f, Ui.CELL_RADIUS + 2f, 0x0DFFFFFF);
 		if (!selPlaced) {
 			selX.snap(chipX[chip]);
 			selW.snap(chipW[chip]);
@@ -199,8 +198,7 @@ final class ModuleGrid {
 		}
 		float sx = selX.target(chipX[chip]).get();
 		float sw = selW.target(chipW[chip]).get();
-		Render2D.matte(ctx, sx, chipY, sw, CHIP_H, Ui.CELL_RADIUS, 0x1CFFFFFF, Ui.LIT);
-		Render2D.rim(ctx, sx, chipY, sw, CHIP_H, Ui.CELL_RADIUS, 0x1AFFFFFF, Ui.LIT);
+		Render2D.round(ctx, sx, chipY, sw, CHIP_H, Ui.CELL_RADIUS, 0x1FFFFFFF);
 		for (int i = 0; i < n; i++) {
 			float hv = chipHover[i].target(i != chip && Ui.inside(mx, my, chipX[i], chipY, chipW[i], CHIP_H) ? 1f : 0f).get();
 			int color = i == chip ? Theme.text() : ColorUtil.lerp(Theme.textDim(), Theme.text(), hv);

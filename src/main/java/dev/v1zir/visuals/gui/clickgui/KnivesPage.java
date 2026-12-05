@@ -41,7 +41,9 @@ final class KnivesPage {
 	private static final float SWATCH = 12f;
 	private static final float SWATCH_GAP = 5f;
 	private static final float BUTTON_H = 18f;
-	private static final float GEAR = 18f;
+	private static final float GEAR = 16f;
+	/** Height of the Enabled switch button in the header. */
+	private static final float POWER_H = 16f;
 	/** Previews render at this times the pixels they cover, so the GUI's filtering smooths their edges. */
 	private static final float SUPERSAMPLE = 2f;
 	/** Resting view of the knives: a little turned and tilted towards the viewer. */
@@ -155,12 +157,10 @@ final class KnivesPage {
 		float textW = stateWidth.width(Fonts.medium(), state, Ui.SMALL);
 		powerW = textW + 8f + Ui.SWITCH_W + 16f;
 		powerX = gearX - 8f - powerW;
-		powerY = mid - 10f;
-		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, 20f) ? 1f : 0f).get();
+		powerY = mid - POWER_H / 2f;
+		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, POWER_H) ? 1f : 0f).get();
 		float t = power.target(on ? 1f : 0f).get();
-		Render2D.matte(ctx, powerX, powerY, powerW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 10 * ph)), Ui.LIT);
-		Render2D.rim(ctx, powerX, powerY, powerW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 + 16 * ph)),
-			ColorUtil.withAlpha(Theme.accent(), 150), t), Ui.LIT);
+		Render2D.round(ctx, powerX, powerY, powerW, POWER_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * ph)));
 		Render2D.textMiddle(ctx, Fonts.medium(), state, powerX + 8f, mid, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), t));
 		Ui.toggle(ctx, powerX + powerW - 8f - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2f, t, ph);
 	}
@@ -195,8 +195,7 @@ final class KnivesPage {
 							   float pixels) {
 		KnifeType type = module.type();
 		KnifeFinish finish = module.finish();
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.HAIRLINE, Ui.LIT);
+		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
 		Render2D.textMiddle(ctx, Fonts.bold(), type.title(), x + PAD, y + PAD + 4f, 10f, Theme.text());
 		Render2D.gradientH(ctx, x + PAD, y + PAD + 13f, 22f, 2f, 1f, finish.light(), finish.dark());
 		Render2D.textMiddle(ctx, Fonts.medium(), finish.title(), x + PAD + 27f, y + PAD + 14f, Ui.SMALL, Theme.textDim());
@@ -233,11 +232,9 @@ final class KnivesPage {
 			}
 		}
 
-		// A soft pool of the finish's light behind the knife, and its shadow below.
+		// The knife's soft shadow below it.
 		float cx = previewX + previewW / 2f;
 		float cy = previewY + previewH / 2f;
-		Render2D.glow(ctx, cx - previewW * 0.32f, cy - previewH * 0.18f, previewW * 0.64f, previewH * 0.36f, previewH * 0.18f, previewH * 0.35f,
-			ColorUtil.withAlpha(finish.light(), 34), ColorUtil.withAlpha(finish.dark(), 30));
 		Render2D.shadow(ctx, cx - previewW * 0.26f, previewY + previewH * 0.84f, previewW * 0.52f, 3f, 1.5f, 10f, 0x55000000);
 		TextureSetup image = BIG.render(type, finish, Math.round(previewW * pixels), Math.round(previewH * pixels), 0.8f, yaw, pitch, motion, parts);
 		if (image != null) Render2D.image(ctx, image, previewX, previewY, previewW, previewH, 0f, 0xFFFFFFFF, 0f, 1f, 1f, 0f, 0);
@@ -252,9 +249,8 @@ final class KnivesPage {
 		playW = labelW + 30f;
 		playX = x + PAD;
 		float hv = playHover.target(Ui.inside(mx, my, playX, playY, playW, BUTTON_H) ? 1f : 0f).get();
-		Render2D.matte(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 10 * hv)), Ui.LIT);
-		Render2D.rim(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS + 2f,
-			inspecting ? ColorUtil.withAlpha(Theme.accent(), 170) : ColorUtil.withAlpha(0xFFFFFF, Math.round(22 + 16 * hv)), Ui.LIT);
+		Render2D.round(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)));
+		if (inspecting) Render2D.outline(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(Theme.accent(), 170));
 		Render2D.icon(ctx, Icons.PLAY, playX + 11f, playY + BUTTON_H / 2f, 6.5f, inspecting ? Theme.accent() : Theme.text());
 		Render2D.textMiddle(ctx, Fonts.semibold(), label, playX + 20f, playY + BUTTON_H / 2f, Ui.SMALL, Theme.text());
 		if (module.inspectKey.isSet()) {
@@ -301,11 +297,10 @@ final class KnivesPage {
 			float sel = cardSelect[i].target(TYPES[i] == selected ? 1f : 0f).get();
 			if (cy + CARD_H < gridY || cy > gridY + gridH) continue;
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + CARD_H, gridY, gridY + gridH));
-			float top = cy - hv * 1.5f;
-			if (sel > 0.01f) Render2D.shadow(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, 10f, ColorUtil.withAlpha(Theme.accent(), Math.round(40 * sel)));
+			float top = cy;
 			Render2D.matte(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(Theme.raised(), Theme.raisedLit(), Math.max(hv, sel * 0.6f)), Ui.LIT);
-			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 22 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 210), sel), Ui.LIT);
+			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 * hv)),
+				ColorUtil.withAlpha(Theme.accent(), 220), sel), Ui.LIT);
 			float iw = cardW - 8f;
 			float ih = CARD_H - 22f;
 			TextureSetup image = cardImage(i, finish, iw, ih, hv, pixels);
@@ -361,7 +356,7 @@ final class KnivesPage {
 	boolean mouseClicked(double mx, double my, int button) {
 		KnivesModule module = ModuleManager.get(KnivesModule.class);
 		if (module == null) return false;
-		if (Ui.inside(mx, my, powerX, powerY, powerW, 20f)) {
+		if (Ui.inside(mx, my, powerX, powerY, powerW, POWER_H)) {
 			module.toggle();
 			return true;
 		}

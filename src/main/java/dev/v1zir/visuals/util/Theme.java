@@ -201,14 +201,14 @@ public final class Theme {
 		return ColorUtil.withAlpha(ColorUtil.brighten(black(), 0.03f), Math.round(255 * Math.max(0.9f, panelOpacity())));
 	}
 
-	/** Raised sub-surface (sidebar, cards): a breath lighter than the black under it; on glass, a lighter pane. */
+	/** Raised sub-surface (cards, panels in the window): a flat layer a little lighter than the black under it. */
 	public static int raised() {
-		return glass() ? 0x12FFFFFF : 0x09FFFFFF;
+		return glass() ? 0x10FFFFFF : 0x0BFFFFFF;
 	}
 
-	/** A raised surface that is lit: hovered, or an enabled module (a trace of the accent mixes in). */
+	/** A raised surface that is hovered or selected: a step lighter again, still neutral. */
 	public static int raisedLit() {
-		return ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFFFF, accent(), 0.12f), glass() ? 28 : 16);
+		return glass() ? 0x1AFFFFFF : 0x16FFFFFF;
 	}
 
 	/** Recessed well (tracks, fields) cut into a surface. */
@@ -216,21 +216,23 @@ public final class Theme {
 		return 0x40000000;
 	}
 
-	/** Soft 1 px rim of panels and cards; brighter on glass, whose edges catch the light. */
+	/** Soft 1 px rim of panels and cards; a little brighter on glass, whose edges catch the light. */
 	public static int outline() {
-		return ColorUtil.withAlpha(0xFFFFFF, glass() ? 40 : 18);
+		return ColorUtil.withAlpha(0xFFFFFF, glass() ? 30 : 20);
 	}
 
 	public static int text() {
-		return 0xFFEDEDEF;
+		return 0xFFEFEFF1;
 	}
 
+	/** Secondary text: descriptions, labels, idle icons. */
 	public static int textDim() {
-		return 0xFF9A9BA1;
+		return 0xFFA3A5AB;
 	}
 
+	/** Tertiary text: hints, placeholders, counts. */
 	public static int textFaint() {
-		return 0xFF6C6D73;
+		return 0xFF76787E;
 	}
 
 	public static int shadow() {

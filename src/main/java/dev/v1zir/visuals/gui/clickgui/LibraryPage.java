@@ -28,7 +28,9 @@ abstract class LibraryPage {
 	static final float CARD_H = 78f;
 	static final float CARD_GAP = 8f;
 	static final float BUTTON_H = 18f;
-	private static final float GEAR = 18f;
+	private static final float GEAR = 16f;
+	/** Height of the Enabled switch button in the header. */
+	private static final float POWER_H = 16f;
 
 	private final Consumer<Module> openSettings;
 	private final Scroller scroller = new Scroller();
@@ -136,12 +138,10 @@ abstract class LibraryPage {
 		float textW = stateWidth.width(Fonts.medium(), state, Ui.SMALL);
 		powerW = textW + 8f + Ui.SWITCH_W + 16f;
 		powerX = gearX - 8f - powerW;
-		powerY = mid - 10f;
-		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, 20f) ? 1f : 0f).get();
+		powerY = mid - POWER_H / 2f;
+		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, POWER_H) ? 1f : 0f).get();
 		float t = power.target(on ? 1f : 0f).get();
-		Render2D.matte(ctx, powerX, powerY, powerW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 10 * ph)), Ui.LIT);
-		Render2D.rim(ctx, powerX, powerY, powerW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 + 16 * ph)),
-			ColorUtil.withAlpha(Theme.accent(), 150), t), Ui.LIT);
+		Render2D.round(ctx, powerX, powerY, powerW, POWER_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * ph)));
 		Render2D.textMiddle(ctx, Fonts.medium(), state, powerX + 8f, mid, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), t));
 		Ui.toggle(ctx, powerX + powerW - 8f - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2f, t, ph);
 	}
@@ -188,8 +188,7 @@ abstract class LibraryPage {
 
 	/** The chosen item large: its name, the live view (swaying, turned by dragging) and the page's controls under it. */
 	private void renderPreview(DrawContext ctx, float x, float y, float w, float h, double mx, double my) {
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.HAIRLINE, Ui.LIT);
+		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
 		int chosen = chosen();
 		String name = chosen >= 0 ? title(chosen) : "";
 		Render2D.textMiddle(ctx, Fonts.bold(), name, x + PAD, y + PAD + 4f, 10f, Theme.text());
@@ -203,9 +202,7 @@ abstract class LibraryPage {
 		float yaw = -18f + userYaw + 24f * (float) Math.sin(clock * 0.55f) * sway;
 		float pitch = 6f + userPitch + 4f * (float) Math.sin(clock * 0.42f + 1f) * sway;
 		float cx = previewX + previewW / 2f;
-		// A soft pool of the accent behind it, and its shadow below.
-		Render2D.glow(ctx, cx - previewW * 0.3f, previewY + previewH * 0.18f, previewW * 0.6f, previewH * 0.6f, previewH * 0.2f, previewH * 0.35f,
-			ColorUtil.withAlpha(Theme.accent(), 26), ColorUtil.withAlpha(Theme.accent2(), 18));
+		// Its soft shadow below it.
 		Render2D.shadow(ctx, cx - previewW * 0.24f, previewY + previewH * 0.9f, previewW * 0.48f, 3f, 1.5f, 10f, 0x55000000);
 		if (chosen < 0 || !drawStage(ctx, chosen, previewX, previewY, previewW, previewH, yaw, pitch)) {
 			Render2D.icon(ctx, icon(), cx, previewY + previewH / 2f, 22f, Theme.textFaint());
@@ -238,11 +235,10 @@ abstract class LibraryPage {
 			float sel = cardSelect[i].target(i == chosen ? 1f : 0f).get();
 			if (cy + CARD_H < gridY || cy > gridY + gridH) continue;
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + CARD_H, gridY, gridY + gridH));
-			float top = cy - hv * 1.5f;
-			if (sel > 0.01f) Render2D.shadow(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, 10f, ColorUtil.withAlpha(Theme.accent(), Math.round(40 * sel)));
+			float top = cy;
 			Render2D.matte(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(Theme.raised(), Theme.raisedLit(), Math.max(hv, sel * 0.6f)), Ui.LIT);
-			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 22 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 210), sel), Ui.LIT);
+			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 * hv)),
+				ColorUtil.withAlpha(Theme.accent(), 220), sel), Ui.LIT);
 			float iw = cardW - 8f;
 			float ih = CARD_H - 22f;
 			// The pictures are clipped to the grid as the cards are (they do not fade at its edges); each grows in.
@@ -278,7 +274,7 @@ abstract class LibraryPage {
 	boolean mouseClicked(double mx, double my, int button) {
 		Module module = module();
 		if (module == null) return false;
-		if (Ui.inside(mx, my, powerX, powerY, powerW, 20f)) {
+		if (Ui.inside(mx, my, powerX, powerY, powerW, POWER_H)) {
 			module.toggle();
 			return true;
 		}
@@ -335,10 +331,9 @@ abstract class LibraryPage {
 			hits[i * 2 + 1] = chipW;
 			float hv = hover[i].target(Ui.inside(mx, my, cx, y, chipW, BUTTON_H) ? 1f : 0f).get();
 			boolean on = i == chosen;
-			Render2D.matte(ctx, cx, y, chipW, BUTTON_H, Ui.CELL_RADIUS + 2f, on ? ColorUtil.withAlpha(Theme.accent(), 60)
-				: ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 10 * hv)), Ui.LIT);
-			Render2D.rim(ctx, cx, y, chipW, BUTTON_H, Ui.CELL_RADIUS + 2f, on ? ColorUtil.withAlpha(Theme.accent(), 180)
-				: ColorUtil.withAlpha(0xFFFFFF, Math.round(20 + 16 * hv)), Ui.LIT);
+			Render2D.round(ctx, cx, y, chipW, BUTTON_H, Ui.CELL_RADIUS, on ? ColorUtil.withAlpha(Theme.accent(), 56)
+				: ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)));
+			if (on) Render2D.outline(ctx, cx, y, chipW, BUTTON_H, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(Theme.accent(), 170));
 			float tw = Fonts.semibold().width(labels[i], Ui.SMALL);
 			Render2D.textMiddle(ctx, Fonts.semibold(), labels[i], cx + (chipW - tw) / 2f, y + BUTTON_H / 2f, Ui.SMALL, on ? Theme.text() : Theme.textDim());
 		}

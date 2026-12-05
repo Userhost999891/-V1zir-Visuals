@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.gui.clickgui;
 
+import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
@@ -9,7 +10,9 @@ import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Heads;
+import dev.v1zir.visuals.render.ui.Logo;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.ui.TypingText;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
@@ -20,30 +23,51 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Left column of the window: the tabs with icons from the top, Settings pinned at the bottom above the
- * profile footer, a soft accent pill that glides (spring) to the selected tab, and hover light on the
- * others. The footer (player and config profile) opens the {@link ProfileMenu}.
+ * Left column of the window, its full height as in bkclient's dark window: the logo and name at the top, the search
+ * field under them, then the tabs in two groups (Modules and Library, labelled when there is room) with Settings
+ * pinned at the bottom above the profile footer. A flat plate glides (spring) to the selected tab, whose icon takes
+ * the accent; the others lighten on hover. Each tab shows how many of its modules are on as a plain number. On short
+ * windows the rows get a little lower so that every tab always fits, never overlapping. The footer (player and config
+ * profile) opens the {@link ProfileMenu}.
  */
 final class Sidebar {
 	private static final Category[] TABS = Category.values();
-	private static final float TAB_H = 22f;
-	private static final float TAB_GAP = 3f;
-	private static final float TABS_TOP = 6f;
-	private static final float FOOTER = 30f;
+	/** The first tab of the second group (the libraries: knives, cosmetics, characters, pets, emotes, packs). */
+	private static final int LIBRARY = Category.KNIVES.ordinal();
+	private static final int SETTINGS = Category.SETTINGS.ordinal();
+	/** Tabs listed from the top (all but the pinned Settings). */
+	private static final int LISTED = TABS.length - 1;
+	private static final float BRAND_H = 20f;
+	private static final float SEARCH_H = 15f;
+	/** Top of the first tab (or of the first group label) below the search field. */
+	private static final float TABS_TOP = BRAND_H + SEARCH_H + 7f;
+	private static final float ROW = 15f;
+	private static final float MIN_ROW = 12f;
+	private static final float ROW_GAP = 1f;
+	private static final float LABEL_H = 12f;
+	/** Space between the two groups when there is no room for their labels. */
+	private static final float GROUP_GAP = 5f;
+	private static final float FOOTER = 24f;
+	private static final String PLACEHOLDER = "Search";
+	private static final String SHORTCUT = "Ctrl F";
+	private static final String BRAND = "Aesthetic Visuals";
 
-	/** Top of the selection pill relative to the sidebar, so it can glide to the pinned Settings tab too. */
-	private final Anim pill;
-	private final Anim pillFade = new Anim(1f, 16f);
+	/** Top of the selection plate relative to the sidebar, so it can glide to the pinned Settings tab too. */
+	private final Anim plate = new Anim(0f, 16f);
+	private final Anim plateFade = new Anim(1f, 16f);
 	private final Anim[] hover = new Anim[TABS.length];
 	private final Label[] countWidth = new Label[TABS.length];
 	/** Enabled-module count per tab, rebuilt only when it changes. */
 	private final int[] counts = new int[TABS.length];
 	private final String[] countText = new String[TABS.length];
 	private final int[] enabled = new int[TABS.length];
-	/** Each tab's badge with its count of enabled modules: shown while there are any, and a pop when the count changes. */
-	private final Anim[] badge = new Anim[TABS.length];
-	private final Anim[] badgePop = new Anim[TABS.length];
 	private int countedFor = -1;
+	/** Top of each tab relative to the sidebar, laid out every frame (see layout). */
+	private final float[] tabTop = new float[TABS.length];
+	private float rowH = ROW;
+	private boolean labels;
+	private float label1;
+	private float label2;
 	/** Player name cut to the footer width, rebuilt only when it changes. */
 	private String shownName = "";
 	private String trimmedName = "";
@@ -54,75 +78,106 @@ final class Sidebar {
 	private String profileShown = "";
 	private String profileLabel = "";
 	private float profileMax;
+	private final Anim searchFocus = new Anim(0f, 18f);
+	private final Anim searchHover = new Anim(0f, 20f);
+	/** The search as it is typed: letters come in and go with a little motion, the caret glides. */
+	private final TypingText typing = new TypingText();
+	private final Label shortcutWidth = new Label();
+	private String shownSearch = "";
+	private String shownSearchFor = "";
+	private final String version = "Version " + V1zir.version();
 	private float x;
 	private float y;
 	private float w;
 	private float h;
-	/** Tab height and gap of this frame: squeezed when the window is short (see render). */
-	private float tabH = TAB_H;
-	private float tabGap = TAB_GAP;
-	/** The tabs' names and icons, scaled down a little when the tabs are squeezed hard. */
-	private float textScale = 1f;
 	/** The tab whose icon plays its motion, and since when (TabIcons). */
-	private int animated = -1;
+	private int animated;
 	private long animatedSince;
 	/** Whether the footer was drawn (only in a world). */
 	private boolean footer;
+	/** Whether the selection plate stands on a tab yet (it is put there without gliding on the first frame). */
+	private boolean placed;
 
 	Sidebar(int selected) {
-		pill = new Anim(TABS_TOP + selected * (TAB_H + TAB_GAP), 16f);
+		animated = selected;
 		for (int i = 0; i < TABS.length; i++) {
 			hover[i] = new Anim(0f, 20f);
-			badge[i] = new Anim(0f, 16f);
-			badgePop[i] = new Anim(0f, 9f);
 			countWidth[i] = new Label();
 			counts[i] = -1;
 		}
+		Logo.refresh();
 	}
 
 	static float width(float windowW) {
-		return Math.max(96f, Math.min(126f, windowW * 0.2f));
+		return Math.max(96f, Math.min(118f, windowW * 0.2f));
 	}
 
-	/** selected is the tab's ordinal; searching dims the pill, since results span every tab. */
-	void render(DrawContext ctx, float x, float y, float w, float h, int selected, boolean searching, double mx, double my) {
+	/**
+	 * Lays out the tabs for a sidebar of height h: rows of 15 when they fit, lower down to 12 on short windows, and the
+	 * group labels only while the rows keep their full height with them.
+	 */
+	private void layout(float h, boolean withFooter) {
+		float bottom = h - (withFooter ? FOOTER : 4f) - 4f;
+		// Room for the listed tabs between the search field and the line above Settings.
+		float room = bottom - ROW - 6f - TABS_TOP;
+		float full = LISTED * (ROW + ROW_GAP);
+		labels = room >= full + 2f * LABEL_H;
+		float rows = room - (labels ? 2f * LABEL_H : GROUP_GAP);
+		float scale = Math.max(MIN_ROW / ROW, Math.min(1f, rows / full));
+		rowH = ROW * scale;
+		float pitch = rowH + ROW_GAP * scale;
+		float top = TABS_TOP;
+		label1 = top;
+		if (labels) top += LABEL_H;
+		for (int i = 0; i < TABS.length; i++) {
+			if (i == SETTINGS) continue;
+			if (i == LIBRARY) {
+				label2 = top;
+				top += labels ? LABEL_H : GROUP_GAP;
+			}
+			tabTop[i] = top;
+			top += pitch;
+		}
+		tabTop[SETTINGS] = bottom - rowH;
+	}
+
+	/** selected is the tab's ordinal; searching dims the selection, since results span every tab. */
+	void render(DrawContext ctx, float x, float y, float w, float h, int selected, boolean searching, String search, boolean searchFocused,
+				double mx, double my) {
 		this.x = x;
 		this.y = y;
 		this.w = w;
 		this.h = h;
-		// Squeeze the tabs on short windows, so the listed tabs, the pinned Settings tab and the footer
-		// never overlap: everything between the top inset and the footer must fit.
-		int listed = TABS.length - 1;
-		float room = h - FOOTER - 8f - TABS_TOP;
-		float scale = Math.max(0.4f, Math.min(1f, room / ((listed + 1) * TAB_H + (listed + 2) * TAB_GAP)));
-		tabH = TAB_H * scale;
-		tabGap = TAB_GAP * scale;
-		// Squeezed hard, the names and icons get a little smaller too, so they keep inside their rows.
-		textScale = Math.max(0.8f, Math.min(1f, scale / 0.6f));
-		float barInset = Math.min(6f, tabH * 0.28f);
-		int accent = Theme.accent();
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.HAIRLINE, Ui.LIT);
+		footer = MinecraftClient.getInstance().player != null;
+		layout(h, footer);
+		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.glass() ? 0x0CFFFFFF : 0x08FFFFFF);
 
-		float tx = x + 6f;
-		float tw = w - 12f;
-		float slide = pill.target(tabY(selected)).get();
-		float fade = pillFade.target(searching ? 0.35f : 1f).get();
-		float py = y + slide;
-		// The selection: a neutral plate with a short accent bar on its left edge, gliding between tabs.
+		renderBrand(ctx);
+		renderSearch(ctx, mx, my, search, searchFocused);
+
+		float tx = x + 5f;
+		float tw = w - 10f;
+		if (!placed) {
+			plate.snap(tabTop[selected]);
+			placed = true;
+		}
+		float slide = plate.target(tabTop[selected]).get();
+		float fade = plateFade.target(searching ? 0.35f : 1f).get();
+		// The selection: one flat plate, gliding between the tabs.
 		float alpha = Render2D.alpha();
 		Render2D.setAlpha(alpha * fade);
-		Render2D.matte(ctx, tx, py, tw, tabH, Ui.CELL_RADIUS + 2f, 0x17FFFFFF, Ui.LIT);
-		Render2D.rim(ctx, tx, py, tw, tabH, Ui.CELL_RADIUS + 2f, Ui.HAIRLINE, Ui.LIT);
-		Render2D.round(ctx, tx, py + barInset, 2f, tabH - 2f * barInset, 1f, accent);
+		Render2D.round(ctx, tx, y + slide, tw, rowH, Ui.CELL_RADIUS, Ui.glass() ? 0x1CFFFFFF : 0x15FFFFFF);
 		Render2D.setAlpha(alpha);
 
-		SdfFont font = Fonts.medium();
-		countEnabled();
-		if (Category.SETTINGS.ordinal() < TABS.length) {
-			// A hairline separates the pinned Settings tab from the others.
-			Ui.separator(ctx, tx + 4f, y + tabY(Category.SETTINGS.ordinal()) - tabGap - 1f, tw - 8f, Ui.HAIRLINE);
+		if (labels) {
+			SdfFont label = Fonts.medium();
+			Render2D.textMiddle(ctx, label, "Modules", x + 9f, y + label1 + LABEL_H / 2f + 1f, 5.2f, Theme.textFaint());
+			Render2D.textMiddle(ctx, label, "Library", x + 9f, y + label2 + LABEL_H / 2f + 1f, 5.2f, Theme.textFaint());
 		}
+		// A hairline separates the pinned Settings tab from the others.
+		Ui.separator(ctx, x + 9f, y + tabTop[SETTINGS] - 4f, w - 18f, Ui.HAIRLINE);
+
+		countEnabled();
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		boolean lively = gui == null || gui.animations.on();
 		long now = System.nanoTime();
@@ -130,63 +185,81 @@ final class Sidebar {
 			animated = selected;
 			animatedSince = now;
 		}
+		SdfFont font = Fonts.medium();
+		float textSize = rowH >= 14f ? 6.3f : 6f;
 		for (int i = 0; i < TABS.length; i++) {
-			float ry = y + tabY(i);
+			float ry = y + tabTop[i];
+			float mid = ry + rowH / 2f;
 			boolean active = i == selected && !searching;
-			// A tab brightens while the selection glides over it.
-			float near = Math.max(0f, 1f - Math.abs(slide - tabY(i)) / (tabH + tabGap)) * fade;
-			float hv = hover[i].target(!active && Ui.inside(mx, my, tx, ry, tw, tabH) ? 1f : 0f).get();
-			if (hv > 0.01f) Render2D.matte(ctx, tx, ry, tw, tabH, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(9 * hv)), Ui.LIT);
-			float light = Math.max(near, hv * 0.7f);
-			int iconColor = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hv), accent, near);
-			// The chosen tab's icon in both accents, one flowing into the other, on a soft light of them.
-			int iconEnd = ColorUtil.lerp(iconColor, Theme.accent2(), near * 0.85f);
+			// A tab takes the selection's colours as the plate glides over it.
+			float near = Math.max(0f, 1f - Math.abs(slide - tabTop[i]) / (rowH + 1f)) * fade;
+			float hv = hover[i].target(!active && Ui.inside(mx, my, tx, ry, tw, rowH) ? 1f : 0f).get();
+			if (hv > 0.01f) Render2D.round(ctx, tx, ry, tw, rowH, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(9 * hv)));
+			int ink = ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(near, hv));
 			float since = lively && active ? (now - animatedSince) / 1.0e9f : -1f;
-			if (near > 0.01f) {
-				Render2D.glow(ctx, tx + 10f, ry + tabH / 2f - 2f, 4f, 4f, 2f, 7f, ColorUtil.withAlpha(accent, Math.round(52 * near)),
-					ColorUtil.withAlpha(Theme.accent2(), Math.round(52 * near)));
-			}
-			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 12f, ry + tabH / 2f, Ui.ICON * textScale, iconColor, iconEnd, since,
-				lively ? hv : 0f);
-			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 22f, ry + tabH / 2f, 6.8f * textScale, ColorUtil.lerp(Theme.textDim(), Theme.text(), light));
-			if (TABS[i] != Category.SETTINGS) renderBadge(ctx, i, tx + tw - 6f, ry + tabH / 2f, near, hv);
+			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 9f, mid, Ui.ICON, ColorUtil.lerp(ink, Theme.accent(), near), since);
+			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 19f, mid, textSize, ink);
+			if (i != SETTINGS) renderCount(ctx, i, tx + tw - 6f, mid, near);
 		}
-		footer = false;
-		renderFooter(ctx, x, y + h - FOOTER, w, mx, my);
+		if (footer) renderFooter(ctx, x, y + h - FOOTER, w, mx, my);
+		else Render2D.textMiddle(ctx, Fonts.regular(), version, x + 9f, y + h - 9f, 5f, Theme.textFaint());
 	}
 
-	/**
-	 * The count of the tab's enabled modules on a small pill ending at right: faint on the other tabs, in the accent on
-	 * the selected one. It scales in with the first module turned on and out with the last, and pops when the count
-	 * changes.
-	 */
-	private void renderBadge(DrawContext ctx, int i, float right, float mid, float near, float hover) {
+	/** The logo and the client's name. */
+	private void renderBrand(DrawContext ctx) {
+		float mid = y + 4f + (BRAND_H - 4f) / 2f;
+		float logo = 11f;
+		Logo.drawGui(ctx, x + 8f, mid - logo / 2f, logo);
+		Render2D.textMiddle(ctx, Fonts.semibold(), BRAND, x + 23f, mid, 6.3f, Theme.text());
+	}
+
+	/** The search field under the name: typing anywhere in the window searches too. */
+	private void renderSearch(DrawContext ctx, double mx, double my, String search, boolean focused) {
+		float sx = x + 6f;
+		float sy = y + BRAND_H + 2f;
+		float sw = w - 12f;
+		float focus = searchFocus.target(focused ? 1f : 0f).get();
+		float hv = searchHover.target(Ui.inside(mx, my, sx, sy, sw, SEARCH_H) ? 1f : 0f).get();
+		Ui.field(ctx, sx, sy, sw, SEARCH_H, hv, focus);
+		float mid = sy + SEARCH_H / 2f;
+		Render2D.icon(ctx, Icons.SEARCH, sx + 7.5f, mid, 6.5f, ColorUtil.lerp(Theme.textFaint(), Theme.text(), Math.max(focus, hv * 0.5f)));
+		SdfFont font = Fonts.medium();
+		float tx = sx + 14f;
+		float size = 5.8f;
+		if (search.isEmpty() && !focused) {
+			Render2D.textMiddle(ctx, font, PLACEHOLDER, tx, mid, size, Theme.textFaint());
+			float kw = shortcutWidth.width(font, SHORTCUT, 5f);
+			if (sw - 14f - font.width(PLACEHOLDER, size) - kw > 12f) Render2D.textMiddle(ctx, font, SHORTCUT, sx + sw - 6f - kw, mid, 5f, Theme.textFaint());
+			return;
+		}
+		if (!search.equals(shownSearchFor)) {
+			shownSearchFor = search;
+			shownSearch = font.trim(search, size, sw - 20f);
+		}
+		typing.draw(ctx, font, shownSearch, tx, mid, size, Theme.text());
+		if (focused) {
+			// A caret that breathes instead of blinking, gliding along as letters come and go.
+			float pulse = 0.5f + 0.5f * (float) Math.cos(System.nanoTime() / 1.0e9 * Math.PI * 2.0);
+			Render2D.round(ctx, typing.caret(tx) + 1f, mid - 3.5f, 1f, 7f, 0.5f, ColorUtil.withAlpha(Theme.accent(), Math.round(255 * pulse)));
+		}
+	}
+
+	boolean overSearch(double mx, double my) {
+		return Ui.inside(mx, my, x + 6f, y + BRAND_H + 2f, w - 12f, SEARCH_H);
+	}
+
+	/** How many of the tab's modules are on, a plain number at the end of the row (none while there are none). */
+	private void renderCount(DrawContext ctx, int i, float right, float mid, float near) {
 		int n = enabled[i];
-		if (n > 0 && n != counts[i]) {
-			if (counts[i] > 0) badgePop[i].snap(1f);
+		if (n <= 0) return;
+		if (n != counts[i]) {
 			counts[i] = n;
 			countText[i] = Integer.toString(n);
 		}
-		float shown = badge[i].target(n > 0 ? 1f : 0f).get();
-		float pop = badgePop[i].target(0f).get();
-		if (shown < 0.01f || countText[i] == null) return;
-		SdfFont font = Fonts.semibold();
-		float size = 5.2f * textScale;
-		float bh = 8.5f * textScale;
-		float bw = Math.max(bh, countWidth[i].width(font, countText[i], size) + 5f);
-		float k = (0.6f + 0.4f * shown) * (1f + 0.25f * pop * (1f - pop) * 4f);
-		float pw = bw * k;
-		float ph = bh * k;
-		float cx = right - bw / 2f;
-		float lit = Math.max(near, pop);
-		int accent = Theme.accent();
-		float alpha = Render2D.alpha();
-		Render2D.setAlpha(alpha * shown);
-		Render2D.round(ctx, cx - pw / 2f, mid - ph / 2f, pw, ph, ph / 2f,
-			ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(16 + 10 * hover)), ColorUtil.withAlpha(accent, 220), lit));
-		float textW = countWidth[i].width(font, countText[i], size) * k;
-		Render2D.textMiddle(ctx, font, countText[i], cx - textW / 2f, mid, size * k, ColorUtil.lerp(Theme.textDim(), 0xFFFFFFFF, lit));
-		Render2D.setAlpha(alpha);
+		SdfFont font = Fonts.medium();
+		float size = 5.2f;
+		float tw = countWidth[i].width(font, countText[i], size);
+		Render2D.textMiddle(ctx, font, countText[i], right - tw, mid, size, ColorUtil.lerp(Theme.textFaint(), Theme.textDim(), near));
 	}
 
 	/** Counts enabled (toggleable) modules per tab in one pass over the module list, only after a module was toggled. */
@@ -201,45 +274,44 @@ final class Sidebar {
 		}
 	}
 
-	/** Player head (rounded, fading with the window) and name over the config profile, which opens the profiles; only drawn in a world. */
+	/** Player head and name over the config profile, which opens the profiles; only drawn in a world. */
 	private void renderFooter(DrawContext ctx, float fx, float fy, float fw, double mx, double my) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null) return;
-		footer = true;
-		Ui.separator(ctx, fx + 8f, fy, fw - 16f, Ui.HAIRLINE);
+		Ui.separator(ctx, fx + 9f, fy, fw - 18f, Ui.HAIRLINE);
 		float hv = footerHover.target(profiles.isOpen() || overFooter(mx, my) ? 1f : 0f).get();
-		if (hv > 0.01f) Render2D.matte(ctx, fx + 6f, fy + 4f, fw - 12f, FOOTER - 7f, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 * hv)), Ui.LIT);
-		Render2D.icon(ctx, profiles.isOpen() ? Icons.CHEVRON_DOWN : Icons.CHEVRON_UP, fx + fw - 16f, fy + FOOTER / 2f, 6.5f,
+		if (hv > 0.01f) Render2D.round(ctx, fx + 5f, fy + 3f, fw - 10f, FOOTER - 6f, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(9 * hv)));
+		float mid = fy + FOOTER / 2f;
+		Render2D.icon(ctx, profiles.isOpen() ? Icons.CHEVRON_DOWN : Icons.CHEVRON_UP, fx + fw - 13f, mid, 6f,
 			ColorUtil.lerp(Theme.textFaint(), Theme.text(), hv));
-		float head = 14f;
-		float hx = fx + 10f;
-		float hy = fy + (FOOTER - head) / 2f;
-		Heads.skin(ctx, mc.player.getSkin(), hx, hy, head, Ui.CELL_RADIUS, 0xFFFFFFFF);
-		Render2D.outline(ctx, hx, hy, head, head, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(0xFFFFFF, 30));
+		float head = 12f;
+		float hx = fx + 9f;
+		Heads.skin(ctx, mc.player.getSkin(), hx, mid - head / 2f, head, 3f, 0xFFFFFFFF);
 		String name = mc.getSession().getUsername();
-		float maxName = fw - 56f;
+		float maxName = fw - 46f;
 		if (!name.equals(shownName) || maxName != nameMax) {
 			shownName = name;
 			nameMax = maxName;
-			trimmedName = Fonts.semibold().trim(name, 6.5f, maxName);
+			trimmedName = Fonts.semibold().trim(name, 6f, maxName);
 		}
-		Render2D.textMiddle(ctx, Fonts.semibold(), trimmedName, hx + head + 7f, hy + 3.5f, 6.5f, Theme.text());
+		float tx = hx + head + 6f;
+		Render2D.textMiddle(ctx, Fonts.semibold(), trimmedName, tx, mid - 3.3f, 6f, Theme.text());
 		String profile = ConfigManager.profile();
 		if (!profile.equals(profileShown) || maxName != profileMax) {
 			profileShown = profile;
 			profileMax = maxName;
-			profileLabel = Fonts.regular().trim(profile + " config", 5.5f, maxName);
+			profileLabel = Fonts.regular().trim(profile + " config", 5.2f, maxName);
 		}
-		Render2D.textMiddle(ctx, Fonts.regular(), profileLabel, hx + head + 7f, hy + 10.5f, 5.5f, Theme.textDim());
+		Render2D.textMiddle(ctx, Fonts.regular(), profileLabel, tx, mid + 3.6f, 5.2f, Theme.textDim());
 	}
 
 	private boolean overFooter(double mx, double my) {
-		return Ui.inside(mx, my, x + 6f, y + h - FOOTER + 4f, w - 12f, FOOTER - 7f);
+		return Ui.inside(mx, my, x + 5f, y + h - FOOTER + 3f, w - 10f, FOOTER - 6f);
 	}
 
 	/** The profiles menu, drawn last so it lies over the content. */
 	void renderMenu(DrawContext ctx, double mx, double my) {
-		profiles.render(ctx, x + 6f, y + h - FOOTER + 4f, Math.max(w - 12f, 150f), mx, my);
+		profiles.render(ctx, x + 5f, y + h - FOOTER + 3f, Math.max(w - 10f, 150f), mx, my);
 	}
 
 	/** A click for the footer or the open profiles menu; returns whether it used it. */
@@ -260,17 +332,11 @@ final class Sidebar {
 
 	/** The tab under the mouse, or -1. */
 	int tabAt(double mx, double my) {
-		float tx = x + 6f;
-		float tw = w - 12f;
+		float tx = x + 5f;
+		float tw = w - 10f;
 		for (int i = 0; i < TABS.length; i++) {
-			if (Ui.inside(mx, my, tx, y + tabY(i), tw, tabH)) return i;
+			if (Ui.inside(mx, my, tx, y + tabTop[i], tw, rowH)) return i;
 		}
 		return -1;
-	}
-
-	/** Top of a tab relative to the sidebar: listed from the top, Settings just above the footer. */
-	private float tabY(int index) {
-		if (TABS[index] == Category.SETTINGS) return h - FOOTER - 6f - tabH;
-		return TABS_TOP + index * (tabH + tabGap);
 	}
 }

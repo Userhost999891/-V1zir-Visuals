@@ -159,8 +159,8 @@ final class SettingsPage {
 			int a2 = p == Theme.Preset.CUSTOM ? module.accent2.argb() : p.accent2();
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + PRESET_H, viewY, viewY + viewH));
 			int fill = selected ? ColorUtil.withAlpha(a1, 30) : ColorUtil.withAlpha(0xFFFFFF, Math.round(7 + 9 * hv));
-			Render2D.round(ctx, cx, cy, cw, PRESET_H, PRESET_H / 2f, fill);
-			Render2D.rim(ctx, cx, cy, cw, PRESET_H, PRESET_H / 2f, selected ? ColorUtil.withAlpha(a1, 200) : ColorUtil.withAlpha(0xFFFFFF, Math.round(16 + 20 * hv)), 0);
+			Render2D.round(ctx, cx, cy, cw, PRESET_H, Ui.CELL_RADIUS, fill);
+			if (selected) Render2D.outline(ctx, cx, cy, cw, PRESET_H, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(a1, 200));
 			// The preset's own two colours as a dot, split down its middle.
 			float dot = 4f;
 			float dx = cx + 4f + dot;
@@ -192,8 +192,7 @@ final class SettingsPage {
 		float h = Math.max(left, right) - 4f + GROUP_PAD * 2f;
 		float alpha = Render2D.alpha();
 		Render2D.setAlpha(alpha * Ui.edgeFade(y, y + Math.min(h, 30f), viewY, viewY + viewH) * Ui.edgeFade(y + h - 30f, y + h, viewY, viewY + viewH));
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.HAIRLINE, Ui.LIT);
+		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
 		float ly = y + GROUP_PAD;
 		float ry = y + GROUP_PAD;
 		index = 0;

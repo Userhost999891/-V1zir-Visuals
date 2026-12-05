@@ -64,7 +64,9 @@ final class CosmeticsPage {
 	private static final float CHIP_H = 18f;
 	private static final float CARD_H = 74f;
 	private static final float CARD_GAP = 8f;
-	private static final float GEAR = 18f;
+	private static final float GEAR = 16f;
+	/** Height of the Enabled switch button in the header. */
+	private static final float POWER_H = 16f;
 	private static final float SUPERSAMPLE = 2f;
 
 	// Shared by every screen instance, so GPU targets are made once.
@@ -173,12 +175,10 @@ final class CosmeticsPage {
 		float textW = stateWidth.width(Fonts.medium(), state, Ui.SMALL);
 		powerW = textW + 8f + Ui.SWITCH_W + 16f;
 		powerX = gearX - 8f - powerW;
-		powerY = mid - 10f;
-		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, 20f) ? 1f : 0f).get();
+		powerY = mid - POWER_H / 2f;
+		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, POWER_H) ? 1f : 0f).get();
 		float t = power.target(on ? 1f : 0f).get();
-		Render2D.matte(ctx, powerX, powerY, powerW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 10 * ph)), Ui.LIT);
-		Render2D.rim(ctx, powerX, powerY, powerW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 + 16 * ph)),
-			ColorUtil.withAlpha(Theme.accent(), 150), t), Ui.LIT);
+		Render2D.round(ctx, powerX, powerY, powerW, POWER_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * ph)));
 		Render2D.textMiddle(ctx, Fonts.medium(), state, powerX + 8f, mid, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), t));
 		Ui.toggle(ctx, powerX + powerW - 8f - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2f, t, ph);
 	}
@@ -213,17 +213,15 @@ final class CosmeticsPage {
 		renderGrid(ctx, module, hx, hy, pixelScale() * SUPERSAMPLE);
 	}
 
-	/** Your player wearing the selection, on a soft pedestal of light; what is worn listed under it. */
+	/** Your player wearing the selection, with a soft shadow at its feet; what is worn listed under it. */
 	private void renderPlayer(DrawContext ctx, CosmeticsModule module, float x, float y, float w, float h, double mx, double my) {
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised(), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.HAIRLINE, Ui.LIT);
+		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
 		previewX = x + 6f;
 		previewY = y + 8f;
 		previewW = w - 12f;
 		previewH = h - 52f;
 		float cx = previewX + previewW / 2f;
-		Render2D.glow(ctx, cx - previewW * 0.3f, previewY + previewH * 0.82f, previewW * 0.6f, 8f, 4f, 14f,
-			ColorUtil.withAlpha(Theme.accent(), 60), ColorUtil.withAlpha(Theme.accent2(), 40));
+		Render2D.shadow(ctx, cx - previewW * 0.24f, previewY + previewH * 0.86f, previewW * 0.48f, 3f, 1.5f, 10f, 0x55000000);
 		float sway = idle.target(dragging ? 0f : 1f).get();
 		drawPlayer(ctx, previewX, previewY, previewW, previewH, userYaw + 14f * (float) Math.sin(clock * 0.5f) * sway, userPitch);
 		if (Ui.inside(mx, my, previewX, previewY, previewW, previewH) && !dragging) {
@@ -319,10 +317,9 @@ final class CosmeticsPage {
 			Render2D.setAlpha(alpha * (max > 0f ? Ui.edgeFade(cx, cx + chipW[i], x, x + width) : 1f));
 			float hv = chipHover[i].target(inRow && Ui.inside(mx, my, cx, rowY, chipW[i], CHIP_H) ? 1f : 0f).get();
 			float on = chipActive[i].target(s == slot ? 1f : 0f).get();
-			Render2D.matte(ctx, cx, rowY, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 10 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 60), on), Ui.LIT);
-			Render2D.rim(ctx, cx, rowY, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 + 16 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 180), on), Ui.LIT);
+			Render2D.round(ctx, cx, rowY, chipW[i], CHIP_H, Ui.CELL_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)),
+				ColorUtil.withAlpha(Theme.accent(), 56), on));
+			if (on > 0.01f) Render2D.outline(ctx, cx, rowY, chipW[i], CHIP_H, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(Theme.accent(), Math.round(170 * on)));
 			Render2D.textMiddle(ctx, Fonts.semibold(), label, cx + 11f, rowY + CHIP_H / 2f, Ui.SMALL,
 				ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(on, hv)));
 			// A dot when something of this shelf is worn.
@@ -372,11 +369,10 @@ final class CosmeticsPage {
 			float on = cardOn.computeIfAbsent(item, k -> new Anim(0f, 14f)).target(worn ? 1f : 0f).get();
 			if (cy + CARD_H < gridY || cy > gridY + gridH) continue;
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + CARD_H, gridY, gridY + gridH));
-			float top = cy - hv * 1.5f;
-			if (on > 0.01f) Render2D.shadow(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, 10f, ColorUtil.withAlpha(Theme.accent(), Math.round(40 * on)));
+			float top = cy;
 			Render2D.matte(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(Theme.raised(), Theme.raisedLit(), Math.max(hv, on * 0.6f)), Ui.LIT);
-			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 22 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 210), on), Ui.LIT);
+			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 * hv)),
+				ColorUtil.withAlpha(Theme.accent(), 220), on), Ui.LIT);
 			float iw = cardW - 8f;
 			float ih = CARD_H - 22f;
 			float turn = (float) Math.sin(clock * 0.8f + i) * (10f + 14f * hv);
@@ -457,7 +453,7 @@ final class CosmeticsPage {
 	boolean mouseClicked(double mx, double my, int button) {
 		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
 		if (module == null) return false;
-		if (Ui.inside(mx, my, powerX, powerY, powerW, 20f)) {
+		if (Ui.inside(mx, my, powerX, powerY, powerW, POWER_H)) {
 			module.toggle();
 			return true;
 		}

@@ -103,9 +103,7 @@ final class SettingsDrawer {
 		y = areaY;
 		float alpha = Render2D.alpha();
 		Render2D.setAlpha(alpha * Math.min(1f, t * 1.6f));
-		Render2D.shadow(ctx, x - 2f, y, w, h, Ui.PANEL_RADIUS, 14f, 0x70000000);
-		Render2D.matte(ctx, x, y, w, h, Ui.PANEL_RADIUS, ColorUtil.withAlpha(ColorUtil.brighten(Theme.preset().base(), 0.07f), 246), Ui.LIT);
-		Render2D.rim(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.outline(), Ui.LIT);
+		Ui.popup(ctx, x, y, w, h, Ui.PANEL_RADIUS);
 		Render2D.setAlpha(alpha * Math.min(1f, t * 1.6f) * contentFade.get());
 		renderHeader(ctx, mx, my);
 		renderBody(ctx, mx, my);
@@ -116,7 +114,7 @@ final class SettingsDrawer {
 		Module m = module;
 		float cx = x + w - 10f - CLOSE;
 		float ch = closeHover.target(Ui.inside(mx, my, cx, y + 8f, CLOSE, CLOSE) ? 1f : 0f).get();
-		Render2D.matte(ctx, cx, y + 8f, CLOSE, CLOSE, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(8 + 14 * ch)), Ui.LIT);
+		Render2D.round(ctx, cx, y + 8f, CLOSE, CLOSE, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 12 * ch)));
 		Render2D.icon(ctx, Icons.X, cx + CLOSE / 2f, y + 8f + CLOSE / 2f, 7f, ColorUtil.lerp(Theme.textDim(), Theme.text(), ch));
 		float right = cx - 8f;
 		if (m.canToggle()) {
@@ -125,7 +123,7 @@ final class SettingsDrawer {
 			Ui.toggle(ctx, sx, y + 15.5f - Ui.SWITCH_H / 2f, m.isEnabled() ? 1f : 0f, sh);
 			right = sx - 6f;
 		}
-		Render2D.textMiddle(ctx, Fonts.bold(), m.name(), x + 12f, y + 15.5f, 9f, m.isEnabled() ? 0xFFFFFFFF : Theme.text());
+		Render2D.textMiddle(ctx, Fonts.semibold(), m.name(), x + 12f, y + 15.5f, 8.5f, Theme.text());
 		float maxDesc = w - 24f;
 		if (maxDesc != descriptionWidth) {
 			descriptionWidth = maxDesc;

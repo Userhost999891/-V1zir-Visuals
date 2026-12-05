@@ -38,21 +38,21 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   każde późniejsze ładowanie ma zwykły, spokojny ekran.
 
 ### Click GUI (Right Shift)
-- Poziome okno w matowym stylu: u góry logo, nazwa, przycisk edytora HUD i wyszukiwarka
-  (Ctrl+F albo po prostu pisz), po lewej zakładki **Visuals, Combat, Shaders, HUD, Settings**.
+- Kompaktowe, czarne okno w stylu ciemnego motywu bkclient: pasek boczny na całą wysokość (logo i nazwa, pod nimi
+  wyszukiwarka – Ctrl+F albo po prostu pisz – dalej zakładki w dwóch grupach: **Modules** – Visuals, Combat,
+  Shaders, HUD – i **Library** – Knives, Cosmetics, Characters, Pets, Emotes, Packs – a **Settings** przypięte na dole
+  nad stopką z profilem). Na mniejszych oknach wiersze zakładek robią się trochę niższe, ale zawsze mieszczą się
+  wszystkie i nic na siebie nie wchodzi; podpisy grup pojawiają się, gdy jest na nie miejsce.
 - Moduły jako karty z własną ikonką, opisem i przełącznikiem; LPM włącza, PPM (lub strzałka) wysuwa panel
-  ustawień z prawej, ŚPM przypisuje klawisz. Filtry podkategorii nad listą.
-- Wygląd: wszystkie kształty mają płynne rogi (krzywizna narasta od prostej krawędzi, bez załamania jak przy zwykłym
-  łuku), okno i karty są mocniej zaokrąglone, a okno rzuca dwa cienie (szeroki, miękki i bliski, głębszy), przez górę
-  jego szkła wpada delikatne, wędrujące światło w kolorach motywu, a linie podziału zanikają na końcach. Ikony są
-  grubsze i ostrzejsze; kafelek ikonki to tafla z odcieniem motywu oświetlona z lewego górnego rogu, a ikona rzuca na
-  nim miękki cień. Włączony moduł ma kafelek w kolorach motywu, z połyskiem u góry i cieniem u dołu jak mała
-  soczewka – przy włączaniu kafelek lekko podskakuje i rozchodzi się od niego pierścień; ikona wybranej zakładki ma
-  gradient akcentów i poświatę, a gałka przełącznika płynie po gradiencie akcentów, rozciągając się w ruchu. Karta pod
-  kursorem unosi się na delikatnej poświacie, a w wyszukiwarce pasujące litery nazw są podświetlone. Liczba
-  włączonych modułów przy zakładkach to plakietka, która podskakuje przy zmianie (na wybranej zakładce w kolorze
-  akcentu). Napis „Aesthetic Visuals” u góry błyszczy, a okno ma miękką poświatę w kolorach motywu i światło powoli
-  krążące po krawędzi – do wyłączenia opcją **Window glow** w ustawieniach Click GUI.
+  ustawień z prawej, ŚPM przypisuje klawisz. Tytuł zakładki, liczba modułów i filtry podkategorii nad listą; na
+  zakładce HUD obok filtrów jest przycisk **Edit layout**, który otwiera edytor HUD.
+- Wygląd: płasko i spokojnie, bez poświat, gradientów i błysków. Okno to miękka czerń (#1A1A1C) z cienką ramką i
+  jednym delikatnym cieniem, pasek boczny i karty to kolejne, odrobinę jaśniejsze warstwy, a rogi są płynne (krzywizna
+  narasta od prostej krawędzi). Ikony to zwykłe, cienkie ikony liniowe w jednym kolorze: na kartach szare, a gdy moduł
+  jest włączony – w kolorze akcentu; ikona wybranej zakładki też w akcencie (przy wyborze robi jeden krótki ruch).
+  Akcent oznacza tylko stan: wybraną zakładkę, włączone moduły (wypełniony przełącznik z białą gałką), zaznaczenie i
+  fokus (cienka ramka). Liczba włączonych modułów przy zakładce to zwykła, wyciszona cyfra, a w wyszukiwarce pasujące
+  litery nazw są delikatnie zaznaczone.
 - Gwiazdka na karcie dodaje moduł do **ulubionych** (filtr z gwiazdką nad listą każdej zakładki,
   w wyszukiwarce ulubione są pierwsze). Po chwili na karcie pojawia się podpowiedź (pełny opis,
   klawisz), zakładki zmieniają się płynnym przejściem, a klawiatura działa wszędzie: strzałki,
@@ -63,11 +63,10 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   ustawień), zmiana nazwy i usuwanie; zapisywane w `config/v1zir/configs`.
 - **Settings**: motywy (domyślny Aesthetic – bursztyn w koral; także Midnight, Sakura, Ocean, Aurora, Sunset i inne –
   każdy to dwa bliskie sobie kolory na ciemnym tle w ich odcieniu, więc panele, poświaty i akcenty tworzą jedną całość), styl paneli GUI i HUD – **Glass**
-  (panele z oszronionego szkła: świat za nimi rozproszony szronem, jego kolory lekko żywsze, mleczna mgiełka i cienki
-  odcień dla czytelności – z oddechem kolorów motywu od lewego górnego rogu; światło pada z góry, po tafli przesuwają
-  się dwa ukośne odbicia (zależnie od kursora, jak odbicie okna w szybie), a zaokrąglona krawędź lekko załamuje
-  światło i łapie blask; duże tafle oddziela od jasnego tła cienka ciemna linia; ramki przycisków i kart są
-  oświetlone z góry jak fazowane; przyciski menu z czystego szkła; domyślny) albo Normal (pełna czerń), edytor motywu, animacje
+  (w Click GUI okno to ta sama czerń jako przyciemniona, oszroniona tafla, przez którą lekko prześwituje rozmyty świat –
+  Panel opacity ustawia, jak bardzo; panele HUD i menu z oszronionego szkła: świat za nimi rozproszony szronem,
+  mleczna mgiełka i cienki odcień dla czytelności, a zaokrąglona krawędź tafli lekko załamuje światło i łapie blask;
+  przyciski menu z czystego szkła; domyślny) albo Normal (pełna, matowa czerń bez prześwitu), edytor motywu, animacje
   otwierania (Normal, 3D) i zamykania (Fade out, **3D Frost** – okno pęka jak szkło),
   skala interfejsu, karty Main Menu i Custom UI oraz sekcja **Performance**.
 

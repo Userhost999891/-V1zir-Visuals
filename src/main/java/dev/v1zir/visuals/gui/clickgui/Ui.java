@@ -10,25 +10,23 @@ import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 
 /**
- * Shared metrics and small widgets of the click GUI: a slim, compact black window. Radii step down from the
- * window (12) to panels (8), cards (7) and controls (4.5); the shapes draw them as smooth corners, whose curve
- * eases in from the straight edge. The accent marks state only: the selected tab, enabled modules and focused or
- * active controls. Everything else stays neutral.
+ * Shared metrics and small widgets of the click GUI: a compact, flat black window in the manner of bkclient's dark
+ * one. Radii step down from the window (12) to panels (8), cards (6) and controls (4). Surfaces are flat layers of
+ * white over the black, a little lighter for each level up; nothing glows, shines or follows the cursor. The accent
+ * marks state only: the selected tab, enabled modules and focused or active controls. Everything else stays neutral.
  */
 public final class Ui {
 	/** Corner radius of the window. */
 	public static final float RADIUS = 12f;
 	/** Corner radius of panels inside the window (sidebar, settings column, groups). */
 	public static final float PANEL_RADIUS = 8f;
-	/** Height of the top bar (logo, title, search). */
-	public static final float BAR = 26f;
 	/** Margin between the window edge and its panels, and between panels. */
 	public static final float PAD = 6f;
-	public static final float CARD_HEIGHT = 32f;
-	public static final float CARD_GAP = 6f;
-	public static final float CARD_RADIUS = 7f;
+	public static final float CARD_HEIGHT = 30f;
+	public static final float CARD_GAP = 5f;
+	public static final float CARD_RADIUS = 6f;
 	/** Corner radius of chips, buttons, fields and other controls. */
-	public static final float CELL_RADIUS = 4.5f;
+	public static final float CELL_RADIUS = 4f;
 	public static final float TEXT = 6.5f;
 	public static final float SMALL = 6f;
 	/** Size of setting labels. */
@@ -37,68 +35,90 @@ public final class Ui {
 	public static final float TINY = 5.5f;
 	/** Size of interface icons. */
 	public static final float ICON = 7.5f;
-	/** How much bolder the window draws its icons than Lucide's thin strokes: firmer lines that read at a glance. */
-	public static final float ICON_WEIGHT = 0.05f;
-	public static final float SWITCH_W = 14f;
-	public static final float SWITCH_H = 7f;
+	/** A touch bolder than Lucide's thin strokes, so the small icons stay crisp. */
+	public static final float ICON_WEIGHT = 0.025f;
+	public static final float SWITCH_W = 16f;
+	public static final float SWITCH_H = 8f;
 	/** Hairline separators and quiet rims. */
 	public static final int HAIRLINE = 0x12FFFFFF;
-	/** Shapes that catch the cursor light. */
-	public static final int LIT = ShapeElement.LIT;
+	/** No cursor light: the window's surfaces stay still under the pointer. */
+	public static final int LIT = 0;
 
 	private Ui() {
 	}
 
-	/**
-	 * Toggle switch: as t goes from 0 (off) to 1 (on) the track fills with the accents, one flowing into the other, on a
-	 * soft glow of them, and the knob slides over on a small shadow, stretching a little while it travels.
-	 */
-	static void toggle(DrawContext ctx, float x, float y, float t, float hover) {
-		float r = SWITCH_H / 2f;
-		int accent = Theme.accent();
-		int accent2 = Theme.accent2();
-		if (t > 0.01f) {
-			Render2D.glowAround(ctx, x, y, SWITCH_W, SWITCH_H, r, 4f, ColorUtil.withAlpha(accent, Math.round(70 * t)),
-				ColorUtil.withAlpha(accent2, Math.round(70 * t)));
-		}
-		Render2D.round(ctx, x, y, SWITCH_W, SWITCH_H, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(26 + 14 * hover)));
-		if (t > 0.01f) Render2D.gradientH(ctx, x, y, SWITCH_W, SWITCH_H, r, ColorUtil.fade(accent, t), ColorUtil.fade(accent2, t));
-		float kr = r - 1f;
-		// Widest halfway, round again at either end.
-		float stretch = 2.4f * (1f - Math.abs(2f * t - 1f));
-		float kx = x + 1f + kr + t * (SWITCH_W - 2f - kr * 2f);
-		float kw = kr * 2f + stretch;
-		float ky = y + r;
-		Render2D.shadow(ctx, kx - kw / 2f, ky - kr + 0.6f, kw, kr * 2f, kr, 1.6f, 0x55000000);
-		Render2D.round(ctx, kx - kw / 2f, ky - kr, kw, kr * 2f, kr, ColorUtil.lerp(0xFFC9CACF, 0xFFFFFFFF, Math.max(t, hover)));
+	/** Whether the panels are glass (the Glass style): the window is then a dark frosted pane instead of solid black. */
+	static boolean glass() {
+		return Theme.style() == Theme.Style.GLASS;
 	}
 
-	/** Small key chip ("RShift") with a quiet rim; returns its width. */
+	/**
+	 * The window's own surface (also the HUD editor's toolbar): bkclient's soft black with a thin rim, or in the Glass
+	 * style the same black as a frosted pane, the world faintly showing through it (Panel opacity sets how much). Flat:
+	 * no sheen, no bevel.
+	 */
+	static void panel(DrawContext ctx, float x, float y, float w, float h, float radius) {
+		float opacity = Theme.panelOpacity();
+		if (glass()) {
+			int tint = ColorUtil.withAlpha(0xFF101012, Math.round(255 * Math.max(0.55f, Math.min(0.92f, opacity))));
+			Render2D.glass(ctx, x, y, w, h, radius, 0, ShapeElement.FILL | ShapeElement.FROSTED, tint);
+		} else {
+			Render2D.round(ctx, x, y, w, h, radius, ColorUtil.withAlpha(0xFF1A1A1C, Math.round(255 * Math.max(0.96f, opacity))));
+		}
+		Render2D.outline(ctx, x, y, w, h, radius, 1f, glass() ? 0x1CFFFFFF : 0x17FFFFFF);
+	}
+
+	/**
+	 * A surface that lies over the window (the settings column, menus, tooltips): one step lighter than the window's
+	 * black, opaque so what is on it reads over anything, with a thin rim and a soft shadow.
+	 */
+	static void popup(DrawContext ctx, float x, float y, float w, float h, float radius) {
+		Render2D.shadow(ctx, x, y + 2f, w, h, radius, 12f, 0x60000000);
+		Render2D.round(ctx, x, y, w, h, radius, 0xF7202023);
+		Render2D.outline(ctx, x, y, w, h, radius, 1f, 0x17FFFFFF);
+	}
+
+	/** The soft shadow under a panel(...) at (x, y, w, h). */
+	static void panelShadow(DrawContext ctx, float x, float y, float w, float h, float radius) {
+		Render2D.panelShadow(ctx, x, y + 3f, w, h, radius, 14f, 0x55000000, x, y, w, h);
+	}
+
+	/** A text field's plate (the search): a quiet plate with a rim that takes the accent while it has focus. */
+	static void field(DrawContext ctx, float x, float y, float w, float h, float hover, float focus) {
+		Render2D.round(ctx, x, y, w, h, CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(10 + 6 * hover)));
+		int rim = ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(14 + 10 * hover)), ColorUtil.withAlpha(Theme.accent(), 200), focus);
+		Render2D.outline(ctx, x, y, w, h, CELL_RADIUS, 1f, rim);
+	}
+
+	/** Toggle switch: a grey track that fills with the accent as t goes from 0 (off) to 1 (on), a white knob sliding over. */
+	static void toggle(DrawContext ctx, float x, float y, float t, float hover) {
+		float r = SWITCH_H / 2f;
+		int off = ColorUtil.withAlpha(0xFFFFFF, Math.round(52 + 16 * hover));
+		Render2D.round(ctx, x, y, SWITCH_W, SWITCH_H, r, ColorUtil.lerp(off, Theme.accent(), t));
+		float kx = x + r + t * (SWITCH_W - SWITCH_H);
+		Render2D.circle(ctx, kx, y + r, r - 1.25f, 0xFFFFFFFF);
+	}
+
+	/** Small key chip ("RShift") on a quiet plate; returns its width. */
 	static float keyChip(DrawContext ctx, Label width, String key, float x, float centerY, int textColor) {
-		SdfFont font = Fonts.semibold();
-		float size = 5.5f;
-		float w = width.width(font, key, size) + 8f;
+		SdfFont font = Fonts.medium();
+		float size = 5.2f;
+		float w = width.width(font, key, size) + 7f;
 		float h = 9f;
-		Render2D.round(ctx, x, centerY - h / 2f, w, h, 3f, 0x0FFFFFFF);
-		Render2D.outline(ctx, x, centerY - h / 2f, w, h, 3f, 1f, HAIRLINE);
-		Render2D.textMiddle(ctx, font, key, x + 4f, centerY, size, textColor);
+		Render2D.round(ctx, x, centerY - h / 2f, w, h, 2.5f, 0x17FFFFFF);
+		Render2D.textMiddle(ctx, font, key, x + 3.5f, centerY, size, textColor);
 		return w;
 	}
 
-	/** Square icon button: a neutral plate that lights up on hover; pressing scales the icon down a little. */
+	/** Square icon button: a flat plate that lightens on hover; pressing scales the icon down a little. */
 	static void iconButton(DrawContext ctx, float x, float y, float size, int icon, float hover, float press) {
-		Render2D.matte(ctx, x, y, size, size, CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(8 + 10 * hover)), LIT);
-		Render2D.rim(ctx, x, y, size, size, CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(18 + 14 * hover)), LIT);
+		Render2D.round(ctx, x, y, size, size, CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hover)));
 		Render2D.icon(ctx, icon, x + size / 2f, y + size / 2f, ICON * (1f - 0.12f * press), ColorUtil.lerp(Theme.textDim(), Theme.text(), hover));
 	}
 
-	/** A hairline separator of that colour that fades out towards both ends instead of stopping short. */
+	/** A hairline separator of that colour. */
 	static void separator(DrawContext ctx, float x, float y, float w, int color) {
-		float fade = Math.min(w * 0.3f, 56f);
-		int clear = ColorUtil.withAlpha(color, 0);
-		Render2D.gradientH(ctx, x, y, fade, 1f, 0f, clear, color);
-		Render2D.rect(ctx, x + fade, y, w - fade * 2f, 1f, color);
-		Render2D.gradientH(ctx, x + w - fade, y, fade, 1f, 0f, color, clear);
+		Render2D.rect(ctx, x, y, w, 1f, color);
 	}
 
 	/** Section heading: a muted icon and a semibold title, centred on y + 4. */

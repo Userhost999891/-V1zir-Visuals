@@ -74,9 +74,7 @@ final class ProfileMenu {
 		Render2D.setAlpha(alpha * t);
 		float rise = (1f - t) * 6f;
 		float top = y + rise;
-		Render2D.shadow(ctx, x, top + 2f, w, h, Ui.PANEL_RADIUS, 14f, 0x70000000);
-		Render2D.matte(ctx, x, top, w, h, Ui.PANEL_RADIUS, ColorUtil.withAlpha(ColorUtil.brighten(Theme.preset().base(), 0.09f), 248), Ui.LIT);
-		Render2D.rim(ctx, x, top, w, h, Ui.PANEL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, 26), Ui.LIT);
+		Ui.popup(ctx, x, top, w, h, Ui.PANEL_RADIUS);
 		Render2D.textMiddle(ctx, Fonts.semibold(), "PROFILES", x + 10f, top + PAD + LABEL / 2f, 5.5f, Theme.textFaint());
 
 		SdfFont font = Fonts.medium();

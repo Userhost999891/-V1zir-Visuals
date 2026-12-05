@@ -37,10 +37,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The click GUI: one landscape window over the blurred world. A top bar (logo, title, search), the
- * tabs on the left, and the selected tab's modules as a grid of cards; a card's settings slide in as
- * a column on the right. The Settings tab holds the theme editor and the GUI's own options, and the
- * HUD editor is reached from the Hud tab or the top bar.
+ * The click GUI: one compact black window over the world, in the manner of bkclient's dark one. The sidebar runs
+ * its full height (logo, search, the tabs, the profile); the selected tab's title and filters head the content, its
+ * modules below as a grid of cards. A card's settings slide in as a column on the right. The Settings tab holds the
+ * theme editor and the GUI's own options, and the HUD editor is reached from the Hud tab.
  * <p>
  * Switching tabs slides the content in from the side the new tab lies on. Resting on a card brings up
  * a tooltip; its star makes it a favourite. The sidebar footer opens the config profiles. Keys: arrows
@@ -49,7 +49,15 @@ import java.util.Map;
  */
 public final class ClickGuiScreen extends Screen {
 	private static final Category[] TABS = Category.values();
+	/** Height of the content's header row (title, count, filters), and the margin above it. */
 	private static final float HEADER = 20f;
+	private static final float TOP = 8f;
+	/** Size of the content's title. */
+	private static final float TITLE = 9f;
+	/** Height of the Edit layout button in the Hud tab's header. */
+	private static final float EDIT_H = 16f;
+	/** Inset of the sidebar from the window's edge. */
+	private static final float INSET = 4f;
 	/** Selected sub-category chip of every tab. */
 	private static final Map<Category, String> SUBS = new EnumMap<>(Category.class);
 	/** Selected tab (Category ordinal); static so it is remembered between openings. */
@@ -66,7 +74,6 @@ public final class ClickGuiScreen extends Screen {
 	private final PetsPage petsPage;
 	private final EmotesPage emotesPage;
 	private final Sidebar sidebar = new Sidebar(tab);
-	private final TopBar topBar = new TopBar();
 	private final SettingsDrawer drawer = new SettingsDrawer();
 	private final Anim open;
 	private final Anim editor = new Anim(0f, 12f);
@@ -76,6 +83,7 @@ public final class ClickGuiScreen extends Screen {
 	private final Anim tabSlide = new Anim(0f, 12f);
 	private final CardTooltip tooltip = new CardTooltip();
 	private final Label titleWidth = new Label();
+	private final Label countWidth = new Label();
 	private final Label editWidth = new Label();
 	private final Label toolbarWidth = new Label();
 	private final Label toolbarTitleWidth = new Label();
@@ -103,6 +111,7 @@ public final class ClickGuiScreen extends Screen {
 	private float contentY;
 	private float contentW;
 	private float contentH;
+	private float sideW;
 	private float editX;
 	private float editW;
 	private float doneX;
@@ -194,15 +203,15 @@ public final class ClickGuiScreen extends Screen {
 	private void layout() {
 		float sw = spaceW();
 		float sh = spaceH();
-		winW = Math.min(sw - 16f, Math.max(400f, Math.min(660f, sw * 0.6f)));
-		winH = Math.min(sh - 16f, Math.max(236f, Math.min(390f, sh * 0.64f)));
+		winW = Math.min(sw - 16f, Math.max(400f, Math.min(620f, sw * 0.6f)));
+		winH = Math.min(sh - 16f, Math.max(256f, Math.min(380f, sh * 0.7f)));
 		winX = Math.round((sw - winW) / 2f);
 		winY = Math.round((sh - winH) / 2f);
-		float side = Sidebar.width(winW);
-		contentX = winX + Ui.PAD + side + 10f;
-		contentY = winY + Ui.BAR + Ui.PAD;
+		sideW = Sidebar.width(winW);
+		contentX = winX + INSET + sideW + 10f;
+		contentY = winY + TOP;
 		contentW = winX + winW - 10f - contentX;
-		contentH = winH - Ui.BAR - Ui.PAD * 2f;
+		contentH = winH - TOP - 8f;
 	}
 
 	/** Window rectangle in screen GUI coordinates (x, y, w, h), for the transitions. */
@@ -303,34 +312,11 @@ public final class ClickGuiScreen extends Screen {
 			my = -1000;
 		}
 
-		// Two shadows, as a thing floating above a surface casts: a wide, faint one far below and a tighter, deeper one
-		// close under it.
-		Render2D.panelShadow(ctx, winX, winY + 12f, winW, winH, Ui.RADIUS, 46f, 0x5C000000, winX, winY, winW, winH);
-		Render2D.panelShadow(ctx, winX, winY + 3f, winW, winH, Ui.RADIUS, 16f, 0x8C000000, winX, winY, winW, winH);
-		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-		boolean glow = gui == null || gui.windowGlow.on();
-		boolean lively = gui == null || gui.animations.on();
-		double time = lively ? System.nanoTime() / 1.0e9 : 0.0;
-		if (glow) {
-			// A soft aura of the accents around the window, breathing slowly.
-			int a = Math.round(30f + 10f * (float) Math.sin(time * 0.9));
-			Render2D.glowAround(ctx, winX, winY, winW, winH, Ui.RADIUS, 34f, ColorUtil.withAlpha(Theme.accent(), a),
-				ColorUtil.withAlpha(Theme.accent2(), a));
-		}
-		Render2D.panel(ctx, winX, winY, winW, winH, Ui.RADIUS, 0, Ui.LIT);
-		if (glow) {
-			drawLightLeak(ctx, time);
-			drawRim(ctx, time);
-		}
-		// A hairline of the accents along the top edge, fading out towards the corners.
-		float lineW = winW * 0.4f;
-		Render2D.gradientH(ctx, winX + (winW - lineW) * 0.5f, winY, lineW * 0.5f, 1f, 0f, ColorUtil.withAlpha(Theme.accent(), 0),
-			ColorUtil.withAlpha(Theme.accent(), 120));
-		Render2D.gradientH(ctx, winX + winW * 0.5f, winY, lineW * 0.5f, 1f, 0f, ColorUtil.withAlpha(Theme.accent2(), 120),
-			ColorUtil.withAlpha(Theme.accent2(), 0));
+		// One soft shadow and the flat black window with a thin rim: no glow, no sheen.
+		Ui.panelShadow(ctx, winX, winY, winW, winH, Ui.RADIUS);
+		Ui.panel(ctx, winX, winY, winW, winH, Ui.RADIUS);
 		WinterGui.cap(ctx, winX, winY, winW, Ui.RADIUS);
-		topBar.render(ctx, winX, winY, winW, mx, my, search, searchFocused);
-		sidebar.render(ctx, winX + Ui.PAD, contentY, Sidebar.width(winW), contentH, tab, searching(), mx, my);
+		sidebar.render(ctx, winX + INSET, winY + INSET, sideW, winH - INSET * 2f, tab, searching(), search, searchFocused, mx, my);
 
 		boolean mouseFree = !drawer.over(mx, my);
 		renderHeader(ctx, mx, my, mouseFree);
@@ -352,8 +338,8 @@ public final class ClickGuiScreen extends Screen {
 		Render2D.setAlpha(windowAlpha);
 		ctx.getMatrices().popMatrix();
 		if (drawer.visible()) {
-			// Clipped to the window below the top bar, so the column and its shadow emerge from the window edge.
-			ctx.enableScissor((int) Math.floor(winX + 1f), (int) Math.floor(winY + Ui.BAR + 1f), (int) Math.ceil(winX + winW - 1f),
+			// Clipped to the window, so the column and its shadow emerge from the window edge.
+			ctx.enableScissor((int) Math.floor(winX + 1f), (int) Math.floor(winY + 1f), (int) Math.ceil(winX + winW - 1f),
 				(int) Math.ceil(winY + winH - 1f));
 			drawer.render(ctx, contentX, contentY, contentW + 2f, contentH, mx, my);
 			ctx.disableScissor();
@@ -364,39 +350,6 @@ public final class ClickGuiScreen extends Screen {
 		Render2D.setIconWeight(0f);
 		ctx.getMatrices().popMatrix();
 		Targets.scale(1f);
-	}
-
-	/**
-	 * A soft light of the accents coming in through the top of the window, as through the top of a pane of glass, under
-	 * the top bar's things; it drifts slowly from side to side. It stays inside the window, clear of its corners.
-	 */
-	private void drawLightLeak(DrawContext ctx, double time) {
-		float soft = 24f;
-		float w = winW * 0.34f;
-		float cx = winX + winW * 0.5f + (float) Math.sin(time * 0.21) * winW * 0.06f;
-		int a = Theme.style() == Theme.Style.GLASS ? 30 : 22;
-		Render2D.glow(ctx, cx - w / 2f, winY + soft + 1f, w, 1f, 0f, soft, ColorUtil.withAlpha(Theme.accent(), a),
-			ColorUtil.withAlpha(Theme.accent2(), a));
-	}
-
-	/**
-	 * The window's rim in the accents, with a light slowly travelling round it clockwise: every corner takes its turn at
-	 * the brightest, and the colours blend along the edges between them.
-	 */
-	private void drawRim(DrawContext ctx, double time) {
-		float phase = (float) (time * 0.11 % 1.0);
-		int accent = Theme.accent();
-		int accent2 = Theme.accent2();
-		Render2D.outline(ctx, winX, winY, winW, winH, Ui.RADIUS, 1f, rimColor(accent, accent2, phase), rimColor(accent, accent2, phase - 0.25f),
-			rimColor(accent, accent2, phase - 0.5f), rimColor(accent, accent2, phase - 0.75f));
-	}
-
-	/** A corner of the rim: brightest when phase comes round to a whole turn, in a mix of both accents that turns with it. */
-	private static int rimColor(int accent, int accent2, float phase) {
-		double angle = phase * Math.PI * 2.0;
-		float light = 0.5f + 0.5f * (float) Math.cos(angle);
-		int color = ColorUtil.lerp(accent, accent2, 0.5f + 0.5f * (float) Math.sin(angle));
-		return ColorUtil.withAlpha(color, Math.round(12f + 72f * light * light));
 	}
 
 	/** The grid of cards being shown (the search results or the tab's), null on the Settings tab. */
@@ -417,60 +370,64 @@ public final class ClickGuiScreen extends Screen {
 		};
 	}
 
-	/** Content title with its module count on the left; sub-category chips (and Edit layout on the Hud tab) on the right. */
+	/**
+	 * Content title with its module count on the left; sub-category chips (and Edit layout on the Hud tab) on the right.
+	 * The count gives way when the chips need its room.
+	 */
 	private void renderHeader(DrawContext ctx, double mx, double my, boolean mouseFree) {
 		float mid = contentY + HEADER / 2f;
-		SdfFont bold = Fonts.bold();
+		SdfFont font = Fonts.semibold();
 		String title = searching() ? "Search" : category().title();
-		Render2D.textMiddle(ctx, bold, title, contentX, mid, 10f, Theme.text());
+		Render2D.textMiddle(ctx, font, title, contentX, mid, TITLE, Theme.text());
+		float after = contentX + titleWidth.width(font, title, TITLE) + 7f;
 		float right = contentX + contentW;
+		double hx = mouseFree ? mx : -1000;
+		double hy = mouseFree ? my : -1000;
 		if (category() == Category.SETTINGS && !searching()) {
-			drawCount(ctx, contentX + titleWidth.width(bold, title, 10f) + 8f, mid, -1);
+			drawCount(ctx, after, mid, -1, right);
 			return;
 		}
 		if (category() == Category.KNIVES && !searching()) {
-			knivesPage.renderHeader(ctx, contentX + titleWidth.width(bold, title, 10f) + 8f, right, mid, mouseFree ? mx : -1000, mouseFree ? my : -1000);
+			knivesPage.renderHeader(ctx, after, right, mid, hx, hy);
 			return;
 		}
 		if (category() == Category.COSMETICS && !searching()) {
-			cosmeticsPage.renderHeader(ctx, contentX + titleWidth.width(bold, title, 10f) + 8f, right, mid, mouseFree ? mx : -1000, mouseFree ? my : -1000);
+			cosmeticsPage.renderHeader(ctx, after, right, mid, hx, hy);
 			return;
 		}
 		if (category() == Category.PACKS) {
-			packsPage.renderHeader(ctx, contentX + titleWidth.width(bold, title, 10f) + 8f, right, mid, mouseFree ? mx : -1000, mouseFree ? my : -1000);
+			packsPage.renderHeader(ctx, after, right, mid, hx, hy);
 			return;
 		}
 		if (library() != null && !searching()) {
-			library().renderHeader(ctx, contentX + titleWidth.width(bold, title, 10f) + 8f, right, mid, mouseFree ? mx : -1000, mouseFree ? my : -1000);
+			library().renderHeader(ctx, after, right, mid, hx, hy);
 			return;
 		}
 		ModuleGrid grid = searching() ? searchGrid : grids[tab];
-		drawCount(ctx, contentX + titleWidth.width(bold, title, 10f) + 8f, mid, grid.count());
-		if (searching()) return;
-		double hx = mouseFree ? mx : -1000;
-		double hy = mouseFree ? my : -1000;
-		if (category() == Category.HUD) {
-			// Edit layout: opens the HUD editor.
-			SdfFont font = Fonts.semibold();
-			editW = editWidth.width(font, "Edit layout", Ui.SMALL) + 28f;
-			editX = right - editW;
-			float hv = editButtonHover.target(Ui.inside(hx, hy, editX, mid - 10f, editW, 20f) ? 1f : 0f).get();
-			Render2D.matte(ctx, editX, mid - 10f, editW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 10 * hv)), Ui.LIT);
-			Render2D.rim(ctx, editX, mid - 10f, editW, 20f, Ui.CELL_RADIUS + 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(22 + 16 * hv)), Ui.LIT);
-			Render2D.icon(ctx, Icons.MOVE, editX + 11f, mid, 7f, Theme.text());
-			Render2D.textMiddle(ctx, font, "Edit layout", editX + 20f, mid, Ui.SMALL, Theme.text());
-			right = editX - 8f;
+		if (!searching()) {
+			if (category() == Category.HUD) {
+				// Edit layout: opens the HUD editor.
+				editW = editWidth.width(Fonts.medium(), "Edit layout", Ui.SMALL) + 26f;
+				editX = right - editW;
+				float hv = editButtonHover.target(Ui.inside(hx, hy, editX, mid - EDIT_H / 2f, editW, EDIT_H) ? 1f : 0f).get();
+				Render2D.round(ctx, editX, mid - EDIT_H / 2f, editW, EDIT_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)));
+				Render2D.icon(ctx, Icons.MOVE, editX + 10f, mid, 6.5f, ColorUtil.lerp(Theme.textDim(), Theme.text(), hv));
+				Render2D.textMiddle(ctx, Fonts.medium(), "Edit layout", editX + 18f, mid, Ui.SMALL, Theme.text());
+				right = editX - 6f;
+			}
+			right = grid.renderChips(ctx, right, mid, hx, hy) - 6f;
 		}
-		grid.renderChips(ctx, right, mid, hx, hy);
+		drawCount(ctx, after, mid, grid.count(), right);
 	}
 
-	/** "n modules" next to the title (n < 0 draws the Settings subtitle). */
-	private void drawCount(DrawContext ctx, float x, float mid, int n) {
+	/** "n modules" next to the title (n < 0 draws the Settings subtitle), only where it fits before limit. */
+	private void drawCount(DrawContext ctx, float x, float mid, int n, float limit) {
 		if (n != countFor) {
 			countFor = n;
 			countText = n < 0 ? "Theme, interface and animations" : n == 1 ? "1 module" : n + " modules";
 		}
-		Render2D.textMiddle(ctx, Fonts.medium(), countText, x, mid + 1f, Ui.TINY, Theme.textFaint());
+		if (x + countWidth.width(Fonts.medium(), countText, Ui.TINY) > limit) return;
+		Render2D.textMiddle(ctx, Fonts.medium(), countText, x, mid + 0.5f, Ui.TINY, Theme.textFaint());
 	}
 
 	// ------------------------------------------------------------------ HUD editor
@@ -511,8 +468,8 @@ public final class ClickGuiScreen extends Screen {
 		// Low in the screen, above the hotbar: the top centre usually holds the compass.
 		float y = height - 66f;
 		float mid = y + h / 2f;
-		Render2D.panelShadow(ctx, x, y + 2f, w, h, Ui.PANEL_RADIUS, 12f, Theme.shadow(), x, y, w, h);
-		Render2D.panel(ctx, x, y, w, h, Ui.PANEL_RADIUS);
+		Ui.panelShadow(ctx, x, y, w, h, Ui.PANEL_RADIUS);
+		Ui.panel(ctx, x, y, w, h, Ui.PANEL_RADIUS);
 		Render2D.icon(ctx, Icons.MOVE, x + 15f, mid, 7f, Theme.textDim());
 		float tx = Render2D.textMiddle(ctx, font, "HUD layout", x + 25f, mid, 7f, Theme.text()) + x + 25f + 10f;
 		Render2D.textMiddle(ctx, Fonts.regular(), hint, tx, mid, Ui.TINY, Theme.textDim());
@@ -521,9 +478,8 @@ public final class ClickGuiScreen extends Screen {
 		// The one primary action here, so it carries the accent.
 		float hv = doneHover.target(Ui.inside(mouseX, mouseY, doneX, doneY, doneW, h - 6f) ? 1f : 0f).get();
 		int accent = Theme.accent();
-		Render2D.round(ctx, doneX, doneY, doneW, h - 6f, Ui.CELL_RADIUS + 1f, ColorUtil.withAlpha(accent, Math.round(56 + 30 * hv)));
-		Render2D.outline(ctx, doneX, doneY, doneW, h - 6f, Ui.CELL_RADIUS + 1f, 1f, ColorUtil.withAlpha(accent, 170));
-		Render2D.textCentered(ctx, font, "Done", doneX + doneW / 2f, Render2D.middle(font, mid, 7f), 7f, 0xFFFFFFFF);
+		Render2D.round(ctx, doneX, doneY, doneW, h - 6f, Ui.CELL_RADIUS, ColorUtil.withAlpha(accent, Math.round(200 + 40 * hv)));
+		Render2D.textCentered(ctx, font, "Done", doneX + doneW / 2f, Render2D.middle(font, mid, 6.5f), 6.5f, 0xFFFFFFFF);
 	}
 
 	private void exitHudEditor() {
@@ -567,12 +523,8 @@ public final class ClickGuiScreen extends Screen {
 			drawer.close();
 			return false;
 		}
-		if (topBar.overSearch(mx, my)) {
+		if (sidebar.overSearch(mx, my)) {
 			searchFocused = true;
-			return true;
-		}
-		if (topBar.overHudButton(mx, my)) {
-			topBar.pressHud(true);
 			return true;
 		}
 		int tabAt = sidebar.tabAt(mx, my);
@@ -588,7 +540,7 @@ public final class ClickGuiScreen extends Screen {
 		}
 		float mid = contentY + HEADER / 2f;
 		if (!searching()) {
-			if (category() == Category.HUD && Ui.inside(mx, my, editX, mid - 10f, editW, 20f)) {
+			if (category() == Category.HUD && Ui.inside(mx, my, editX, mid - EDIT_H / 2f, editW, EDIT_H)) {
 				hudEditor = true;
 				return true;
 			}
@@ -679,11 +631,6 @@ public final class ClickGuiScreen extends Screen {
 		HudDrag.release();
 		double mx = toSpaceX(click.x());
 		double my = toSpaceY(click.y());
-		topBar.pressHud(false);
-		if (!hudEditor && topBar.overHudButton(mx, my) && click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-			drawer.close();
-			hudEditor = true;
-		}
 		if (pressedCard != null) {
 			ModuleCard card = pressedCard;
 			pressedCard = null;

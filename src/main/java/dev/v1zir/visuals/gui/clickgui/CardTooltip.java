@@ -84,9 +84,7 @@ final class CardTooltip {
 		float alpha = Render2D.alpha();
 		Render2D.setAlpha(alpha * s);
 		float r = Ui.CELL_RADIUS + 2f;
-		Render2D.shadow(ctx, x, y + 2f, width, height, r, 10f, 0x66000000);
-		Render2D.matte(ctx, x, y, width, height, r, ColorUtil.withAlpha(ColorUtil.brighten(Theme.preset().base(), 0.09f), 248), 0);
-		Render2D.rim(ctx, x, y, width, height, r, ColorUtil.withAlpha(0xFFFFFF, 26), 0);
+		Ui.popup(ctx, x, y, width, height, r);
 		float cy = y + PAD + 3.5f;
 		Render2D.textMiddle(ctx, Fonts.semibold(), module.name(), x + PAD, cy, TITLE, Theme.text());
 		SdfFont regular = Fonts.regular();

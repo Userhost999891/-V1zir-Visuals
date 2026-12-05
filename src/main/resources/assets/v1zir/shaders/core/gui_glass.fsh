@@ -82,11 +82,11 @@ void main() {
 			// Clear glass (Sampler0: the frame behind, sharp).
 			c = mix(c, vertexColor.rgb, vertexColor.a);
 		} else {
-			// Frosted glass (Sampler0: the world under a light blur, so it is still made out): its colours glow through
-			// the frost a little richer (vibrancy), its bright parts held down so what is on the pane stays readable,
-			// under a tint and a faint haze, with the frost's fine grain fixed to the pane.
+			// Frosted glass (Sampler0: the world under a light blur, so it is still made out): its bright parts held
+			// down so what is on the pane stays readable, under a tint and a faint haze, with the frost's fine grain
+			// fixed to the pane.
 			float l = dot(c, LUMA);
-			c = max(mix(vec3(l), c, 1.1), 0.0) * (1.0 - 0.4 * smoothstep(0.4, 1.0, l));
+			c = mix(vec3(l), c, 0.92) * (1.0 - 0.4 * smoothstep(0.4, 1.0, l));
 			c = mix(c, vertexColor.rgb, vertexColor.a);
 			c = mix(c, vec3(0.86, 0.89, 0.93), 0.03);
 			// Over a dark backdrop the tinted pane would go black, a hole in the screen: the light caught in the frost
@@ -97,23 +97,10 @@ void main() {
 			c += v1zirGrain(edge ? (localPos + hs + 4.0) * GuiTime.y : gl_FragCoord.xy) * 0.01;
 		}
 		if (edge) {
-			vec2 p = (localPos + hs) / max(2.0 * hs, vec2(1.0));
-			// How much of the finer play of light a pane gets for its size: small buttons keep only a trace of it.
-			float large = smoothstep(16.0, 64.0, side * 2.0);
-			// The light falls from above: the pane a touch brighter at the top and a touch darker at its foot.
-			c = c * (1.0 - 0.08 * p.y * large) + (1.0 - p.y) * 0.014 * large;
-			// Reflections: two soft streaks lean across the pane like a bright window mirrored in it, a broad one with a
-			// thin one beside it. They slide a little against the cursor, as a reflection moves with the angle a pane is
-			// seen from, and fade towards the pane's foot.
-			float view = GuiTime.z < 0.0 ? 0.5 : clamp(GuiTime.z * ScreenInfo.z, 0.0, 1.0);
-			float u = localPos.x + localPos.y * 0.6 + hs.x * 0.42 + (view - 0.5) * hs.x * 0.35;
-			float wide = clamp(hs.y * 0.32, 5.0, 46.0);
-			float thin = u - wide * 2.1;
-			float streaks = exp(-u * u / (wide * wide)) * 0.028 + exp(-thin * thin / (wide * wide * 0.07)) * 0.036;
-			c += streaks * (1.0 - smoothstep(0.05, 1.0, p.y)) * large;
 			// The edge: it reflects more than it lets through (a thin bright rim all round, Fresnel), catches the
 			// light where it faces it (the top left) and is in its own shadow across from it, as a thick pane is;
 			// and the light that falls on the pane from the top left glares softly off it there.
+			vec2 p = (localPos + hs) / max(2.0 * hs, vec2(1.0));
 			float facing = dot(n, vec2(-0.6, -0.8));
 			float rim = smoothstep(0.3, 1.0, t);
 			c = mix(c, vec3(1.0), pow(t, 5.0) * (clear ? 0.22 : 0.26));
