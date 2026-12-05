@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.v1zir.visuals.compat.vanilla.mixin",
+  "plugin": "dev.v1zir.visuals.compat.vanilla.VanillaRendererMixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ChunkAnimatorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
