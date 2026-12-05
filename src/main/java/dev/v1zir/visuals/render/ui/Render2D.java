@@ -80,10 +80,10 @@ public final class Render2D {
 		return last;
 	}
 
-	/** Hands an element to the game's GUI render state and counts it. */
+	/** Hands an element to the game's GUI render state (in batches, through GuiBatcher) and counts it. */
 	private static void submit(DrawContext ctx, SimpleGuiElementRenderState element) {
 		submitted++;
-		ctx.state.addSimpleElement(element);
+		GuiBatcher.add(ctx.state, element, element.bounds());
 	}
 
 	/** Elements handed to the game's GUI so far, all frames together (the game test measures a frame's with it). */
@@ -96,14 +96,58 @@ public final class Render2D {
 		return ctx.scissorStack.peekLast();
 	}
 
+	/**
+	 * The screen area of a box (GUI coordinates) through the pose, clipped to the scissor; null when none of it is inside.
+	 * What ScreenRect.transformEachVertex and intersection give (whole pixels, never smaller), without their temporaries:
+	 * every element of every frame asks this.
+	 */
 	@Nullable
 	static ScreenRect bounds(float x, float y, float w, float h, Matrix3x2f pose, @Nullable ScreenRect scissor) {
 		int left = (int) Math.floor(x);
 		int top = (int) Math.floor(y);
-		int right = (int) Math.ceil(x + w);
-		int bottom = (int) Math.ceil(y + h);
-		ScreenRect rect = new ScreenRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top)).transformEachVertex(pose);
-		return scissor != null ? scissor.intersection(rect) : rect;
+		int right = Math.max(left + 1, (int) Math.ceil(x + w));
+		int bottom = Math.max(top + 1, (int) Math.ceil(y + h));
+		float x0;
+		float y0;
+		float x1;
+		float y1;
+		if (pose.m01 == 0f && pose.m10 == 0f) {
+			// Moved and scaled only, as nearly everything is.
+			float ax = pose.m00 * left + pose.m20;
+			float bx = pose.m00 * right + pose.m20;
+			float ay = pose.m11 * top + pose.m21;
+			float by = pose.m11 * bottom + pose.m21;
+			x0 = Math.min(ax, bx);
+			x1 = Math.max(ax, bx);
+			y0 = Math.min(ay, by);
+			y1 = Math.max(ay, by);
+		} else {
+			// Turned: the box around its four corners.
+			float ax = pose.m00 * left + pose.m10 * top + pose.m20;
+			float ay = pose.m01 * left + pose.m11 * top + pose.m21;
+			float bx = pose.m00 * right + pose.m10 * top + pose.m20;
+			float by = pose.m01 * right + pose.m11 * top + pose.m21;
+			float cx = pose.m00 * left + pose.m10 * bottom + pose.m20;
+			float cy = pose.m01 * left + pose.m11 * bottom + pose.m21;
+			float dx = pose.m00 * right + pose.m10 * bottom + pose.m20;
+			float dy = pose.m01 * right + pose.m11 * bottom + pose.m21;
+			x0 = Math.min(Math.min(ax, bx), Math.min(cx, dx));
+			x1 = Math.max(Math.max(ax, bx), Math.max(cx, dx));
+			y0 = Math.min(Math.min(ay, by), Math.min(cy, dy));
+			y1 = Math.max(Math.max(ay, by), Math.max(cy, dy));
+		}
+		int l = (int) Math.floor(x0);
+		int t = (int) Math.floor(y0);
+		int r = Math.max(l + 1, (int) Math.ceil(x1));
+		int b = Math.max(t + 1, (int) Math.ceil(y1));
+		if (scissor != null) {
+			l = Math.max(l, scissor.getLeft());
+			t = Math.max(t, scissor.getTop());
+			r = Math.min(r, scissor.getRight());
+			b = Math.min(b, scissor.getBottom());
+			if (l >= r || t >= b) return null;
+		}
+		return new ScreenRect(l, t, r - l, b - t);
 	}
 
 	// ------------------------------------------------------------------ shapes

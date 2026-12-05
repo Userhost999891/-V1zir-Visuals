@@ -12,6 +12,7 @@ import dev.v1zir.visuals.gui.clickgui.WindowTransition;
 import dev.v1zir.visuals.render.FrameUniforms;
 import dev.v1zir.visuals.render.GuiCapture;
 import dev.v1zir.visuals.render.V1zirPipelines;
+import dev.v1zir.visuals.render.ui.GuiBatcher;
 import dev.v1zir.visuals.render.wallpaper.WallpaperRenderer;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gui.render.GuiRenderer;
@@ -31,8 +32,11 @@ public abstract class GuiRendererMixin {
 	/** Runs before any GUI pass is opened: uniform buffers can be mapped and the blur can render. */
 	@Inject(method = "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V", at = @At("HEAD"))
 	private void v1zir$beforeGui(GpuBufferSlice fogBuffer, CallbackInfo ci) {
+		long begun = HitchMonitor.begin();
+		// Render2D's waiting elements join the state this renderer is about to draw (the capture's one too).
+		GuiBatcher.flush();
 		if (GuiCapture.isCapturing(this)) return;
-		v1zir$begun = HitchMonitor.begin();
+		v1zir$begun = begun;
 		FrameUniforms.gui();
 		// The title screen wallpapers first: outside a world they are what glass panels blur.
 		WallpaperRenderer.renderPending();

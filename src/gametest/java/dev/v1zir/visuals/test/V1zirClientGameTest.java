@@ -120,6 +120,7 @@ import dev.v1zir.visuals.render.emote.Emote;
 import dev.v1zir.visuals.render.emote.EmotePlayer;
 import dev.v1zir.visuals.render.knife.KnifeViewModel;
 import dev.v1zir.visuals.render.sky.SkyPreset;
+import dev.v1zir.visuals.render.ui.GuiBatcher;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.render.world.Effects;
 import dev.v1zir.visuals.util.Theme;
@@ -3854,7 +3855,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		long[] start = context.computeOnClient(client -> {
 			frameLog(client).clear();
 			HitchMonitor.resetTotals();
-			return new long[]{Render2D.submitted()};
+			return new long[]{Render2D.submitted(), GuiBatcher.handed()};
 		});
 		List<Long> frames = new ArrayList<>();
 		for (int i = 0; i < BENCH_TICKS; i++) {
@@ -3867,10 +3868,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 		String parts = context.computeOnClient(client -> {
 			long counted = Math.max(1L, HitchMonitor.totalFrames());
-			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  card: GUI %6.1f ms  blur %5.1f ms",
+			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  %5d to the game  card: GUI %6.1f ms  blur %5.1f ms",
 				HitchMonitor.averageMs(HitchMonitor.MENU), HitchMonitor.averageMs(HitchMonitor.SCREEN), HitchMonitor.averageMs(HitchMonitor.DRAW),
-				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, GpuTimer.ms(GpuTimer.GUI),
-				GpuTimer.ms(GpuTimer.BLUR));
+				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, (GuiBatcher.handed() - start[1]) / counted,
+				GpuTimer.ms(GpuTimer.GUI), GpuTimer.ms(GpuTimer.BLUR));
 		});
 		frames.sort(null);
 		long total = 0L;
