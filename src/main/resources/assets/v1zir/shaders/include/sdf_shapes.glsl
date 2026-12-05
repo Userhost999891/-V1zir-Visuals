@@ -114,6 +114,7 @@ const int V1ZIR_LIT = 16;
 const int V1ZIR_CLEAR = 32;
 const int V1ZIR_FROSTED = 64;
 // Glass only: liquid glass, a thick clear lens (the frame behind, sharp, magnified a little and bent in over a wide edge).
+// With FROSTED the face of a pane of glass (the blurred world), with CLEAR that pane's polished edge (the frame, sharp).
 const int V1ZIR_LIQUID = 128;
 
 // Coverage for the given mode: 0 fill, 1 outline, 2 soft shadow / glow

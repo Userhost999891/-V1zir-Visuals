@@ -63,10 +63,12 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   ustawień), zmiana nazwy i usuwanie; zapisywane w `config/v1zir/configs`.
 - **Settings**: motywy (domyślny Aesthetic – bursztyn w koral; także Midnight, Sakura, Ocean, Aurora, Sunset i inne –
   każdy to dwa bliskie sobie kolory na ciemnym tle w ich odcieniu, więc panele, poświaty i akcenty tworzą jedną całość), styl paneli GUI i HUD – **Glass**
-  (w Click GUI okno to ta sama czerń jako przyciemniona, oszroniona tafla, przez którą lekko prześwituje rozmyty świat –
-  Panel opacity ustawia, jak bardzo; panele HUD i menu z oszronionego szkła: świat za nimi rozproszony szronem,
-  mleczna mgiełka i cienki odcień dla czytelności, a zaokrąglona krawędź tafli lekko załamuje światło i łapie blask;
-  przyciski menu z czystego szkła; domyślny) albo Normal (pełna, matowa czerń bez prześwitu), edytor motywu, animacje
+  (w Click GUI okno to prawdziwa tafla szkła: przez oszronioną powierzchnię widać rozmyty świat w jego własnych
+  kolorach pod lekkim, przydymionym odcieniem – Panel opacity ustawia, jak mocnym – a gładka, przezroczysta krawędź
+  jak soczewka załamuje świat za nią i odbija niebo u góry; panele HUD i menu z oszronionego szkła: świat za nimi
+  rozproszony szronem, mleczna mgiełka i cienki odcień dla czytelności, a zaokrąglona krawędź tafli lekko załamuje
+  światło i łapie blask; okrągłe przyciski menu i powiadomienia ekranu blokady z płynnego szkła (liquid glass) – gruba,
+  przezroczysta soczewka; domyślny) albo Normal (pełna, matowa czerń bez prześwitu), edytor motywu, animacje
   otwierania (Normal, 3D) i zamykania (Fade out, **3D Frost** – okno pęka jak szkło),
   skala interfejsu, karty Main Menu i Custom UI oraz sekcja **Performance**.
 

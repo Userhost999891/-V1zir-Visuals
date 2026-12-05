@@ -51,6 +51,16 @@ public record ShapeElement(
 	 * dark worlds behind it are lifted and bright ones held down, and its rim, lit corner and sheen are drawn on it.
 	 */
 	public static final int LIQUID = 128;
+	/**
+	 * Glass: the face of a pane of glass (the click GUI's window in the Glass style). The world shows through its frost
+	 * in its own colours under a smoky tint; its edge is drawn over it with PANE_EDGE (Render2D.pane).
+	 */
+	public static final int PANE = FROSTED | LIQUID;
+	/**
+	 * Glass: a pane's polished edge, drawn over its face: a clear bevel about as wide as the corner radius that bends
+	 * the sharp world behind it like a lens and reflects the sky along its top, fading into the frosted face inside.
+	 */
+	public static final int PANE_EDGE = CLEAR | LIQUID;
 
 	/**
 	 * Corner mask of a panel under a tab tabHeight tall centred on its top, the two melted into one outline (bkclient's
@@ -88,7 +98,9 @@ public record ShapeElement(
 		int soft = fixed(softness);
 		// Thickness up to 16 in sixteenths (as fine as before); thicker, up to 64, on the negative side in quarters.
 		float n1 = thickness <= 16f ? thickness / 16f : -Math.min(thickness / 64f, 1f);
-		float n2 = (mode + 0.5f) / 127f;
+		// A signed byte holds the mode: up to 127 as it is, past it (LIQUID and up) as mode - 255 on the negative side
+		// (gui_shape.vsh adds the 255 back). Mode 255 is never used.
+		float n2 = mode <= 127 ? (mode + 0.5f) / 127f : -(255 - mode + 0.5f) / 127f;
 		float n3 = (cornerMask + 0.5f) / 127f;
 		if (holeX1 > holeX0 && holeY1 > holeY0) {
 			// A frame of four quads around the hole: the distance field and the blend of the corner colours are the

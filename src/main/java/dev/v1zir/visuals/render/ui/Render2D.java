@@ -228,10 +228,21 @@ public final class Render2D {
 		glass(ctx, x, y, w, h, radius, 0, ShapeElement.MATTE | ShapeElement.LIQUID, tint, 0f);
 	}
 
+	/**
+	 * A pane of glass (the click GUI's window in the Glass style): its frosted face, the blurred world in its own
+	 * colours under faceTint (its alpha the tint's strength), and over it the polished edge, clear and bending the sharp
+	 * world behind it like a lens, under edgeTint. Without a backdrop blur, a fill of the face's tint.
+	 */
+	public static void pane(DrawContext ctx, float x, float y, float w, float h, float radius, int faceTint, int edgeTint) {
+		glass(ctx, x, y, w, h, radius, 0, ShapeElement.PANE, faceTint, 0f);
+		if (BackdropBlur.available()) glass(ctx, x, y, w, h, radius, 0, ShapeElement.PANE_EDGE, edgeTint, 0f);
+	}
+
 	/** glass() with the softness channel given: the tab's or the pill's width of a melted shape (ShapeElement.tabMask). */
 	private static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags, int tint, float softness) {
 		if (BackdropBlur.available()) {
-			if ((flags & (ShapeElement.MATTE | ShapeElement.FROSTED)) == ShapeElement.MATTE && Theme.style() == Theme.Style.GLASS) {
+			if ((flags & (ShapeElement.MATTE | ShapeElement.FROSTED | ShapeElement.LIQUID)) == ShapeElement.MATTE
+				&& Theme.style() == Theme.Style.GLASS) {
 				flags |= ShapeElement.CLEAR;
 			}
 			Matrix3x2f pose = pose(ctx);
@@ -239,7 +250,8 @@ public final class Render2D {
 			ScreenRect bounds = bounds(x - 2, y - 2, w + 4, h + 4, pose, scissor);
 			if (bounds == null || alpha <= 0.01f) return;
 			TextureSetup backdrop;
-			if ((flags & ShapeElement.LIQUID) != 0 || (flags & ShapeElement.CLEAR) != 0 && (flags & ShapeElement.FROSTED) == 0) {
+			// Frosted glass (a pane's face too) samples the blurred world; clear and liquid glass the frame, sharp.
+			if ((flags & ShapeElement.FROSTED) == 0 && (flags & (ShapeElement.LIQUID | ShapeElement.CLEAR)) != 0) {
 				BackdropBlur.requestSharp();
 				backdrop = BackdropBlur.sharpSetup();
 			} else {

@@ -225,14 +225,14 @@ public final class Theme {
 		return 0xFFEFEFF1;
 	}
 
-	/** Secondary text: descriptions, labels, idle icons. */
+	/** Secondary text: descriptions, labels, idle icons (a step lighter on glass, which is lighter than the black). */
 	public static int textDim() {
-		return 0xFFA3A5AB;
+		return glass() ? 0xFFB2B4BA : 0xFFA3A5AB;
 	}
 
-	/** Tertiary text: hints, placeholders, counts. */
+	/** Tertiary text: hints, placeholders, counts (a step lighter on glass, as textDim). */
 	public static int textFaint() {
-		return 0xFF76787E;
+		return glass() ? 0xFF8C8E94 : 0xFF76787E;
 	}
 
 	public static int shadow() {

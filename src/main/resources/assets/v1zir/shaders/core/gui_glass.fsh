@@ -23,8 +23,53 @@ void main() {
 	bool clear = (flags & V1ZIR_CLEAR) != 0;
 	bool frosted = (flags & V1ZIR_FROSTED) != 0;
 	bool liquid = (flags & V1ZIR_LIQUID) != 0;
+	// How much of the shape this draw covers: all of it but for a pane's edge, which fades out towards the face.
+	float reach = 1.0;
 	vec3 col;
-	if (liquid) {
+	if (liquid && frosted) {
+		// The face of a pane of glass (the click GUI's window; Sampler0: the world under the frost's blur). What is
+		// behind shows through in its own colours, its bright parts held down and a smoky tint over it, so white text
+		// reads on any world; a faint milky haze lies on the frost, and a dark world is lifted a little by the light
+		// the frost catches, so the pane never turns into a black hole. The frost's fine grain is fixed to the pane.
+		// Its polished edge is drawn over it next (below).
+		vec3 c = texture(Sampler0, gl_FragCoord.xy * ScreenInfo.zw).rgb;
+		float l = dot(c, LUMA);
+		c *= 1.0 - 0.42 * smoothstep(0.35, 1.0, l);
+		c = mix(c, vertexColor.rgb, vertexColor.a);
+		c = mix(c, vec3(0.86, 0.89, 0.93), 0.035);
+		c = mix(c, vec3(0.55, 0.58, 0.64), (1.0 - smoothstep(0.03, 0.3, l)) * 0.12);
+		c += v1zirGrain((localPos + shape.xy + 4.0) * GuiTime.y) * 0.012;
+		col = c;
+	} else if (liquid && clear) {
+		// The pane's polished edge (Sampler0: the frame behind, sharp), over its face: a rounded bevel about as wide as
+		// the corner radius, clear where the face is frosted, the frost showing again further in. Like a lens it bends
+		// the world in from further inside, the more the steeper it gets towards the rim, and splits its colours a
+		// little there. The steeper it is, the more it reflects of what is around it (Fresnel): the bright sky above
+		// along the top, the darker world below along the bottom, evenly round the corners (no light gathers at one).
+		vec2 hs = shape.xy;
+		float side = min(hs.x, hs.y);
+		float band = clamp(shape.z * 0.9, 3.0, min(14.0, side * 0.5));
+		float corner = min(max(min(shape.z, side), band), side);
+		float inside = max(0.0, -v1zirRoundBox(localPos, hs, corner));
+		if (inside >= band) discard;
+		float t = 1.0 - inside / band;
+		vec2 n = v1zirRoundBoxNormal(localPos, hs, corner);
+		vec2 shift = vec2(-n.x, n.y) * t * t * band * 0.6 * GuiTime.y;
+		vec2 px = ScreenInfo.zw;
+		vec3 c;
+		c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
+		c.g = texture(Sampler0, (gl_FragCoord.xy + shift * 1.04) * px).g;
+		c.b = texture(Sampler0, (gl_FragCoord.xy + shift * 1.08) * px).b;
+		float l = dot(c, LUMA);
+		c *= 1.0 - 0.42 * smoothstep(0.35, 1.0, l);
+		c = mix(c, vertexColor.rgb, vertexColor.a);
+		vec3 around = mix(vec3(0.1, 0.1, 0.11), vec3(0.93, 0.95, 0.98), 0.5 - 0.5 * n.y);
+		c = mix(c, around, 0.03 + 0.42 * pow(t, 7.0));
+		// The thin line of light along the very rim, the same all round.
+		c += (1.0 - smoothstep(0.0, 1.2, -d)) * 0.07;
+		col = c;
+		reach = smoothstep(0.0, 0.9, t);
+	} else if (liquid) {
 		// Liquid glass (Sampler0: the frame behind, sharp): a thick clear lens. Over a band along its edge it bends the
 		// world in from further inside, more the nearer the rim, splitting its colours there a little; its middle
 		// magnifies it slightly. Dark worlds behind it are lifted and bright ones held down, so what is on it reads on
@@ -131,5 +176,5 @@ void main() {
 	col += v1zirGrain(gl_FragCoord.xy) * (1.0 / 255.0);
 	// Vertex alpha is the tint strength; the fade of the whole panel arrives in the thickness channel.
 	float fade = clamp(style.x / 16.0, 0.0, 1.0);
-	fragColor = vec4(col, coverage * fade) * ColorModulator;
+	fragColor = vec4(col, coverage * fade * reach) * ColorModulator;
 }

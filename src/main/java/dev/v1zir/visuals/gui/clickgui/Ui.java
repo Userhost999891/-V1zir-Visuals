@@ -1,10 +1,10 @@
 package dev.v1zir.visuals.gui.clickgui;
 
 import dev.v1zir.visuals.controller.Targets;
+import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
-import dev.v1zir.visuals.render.ui.ShapeElement;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
@@ -43,30 +43,35 @@ public final class Ui {
 	public static final int HAIRLINE = 0x12FFFFFF;
 	/** No cursor light: the window's surfaces stay still under the pointer. */
 	public static final int LIT = 0;
+	/** The tint of the Glass style's pane: a smoky black, thin enough for the world to keep its colours. */
+	private static final int SMOKE = 0xFF0B0B0D;
 
 	private Ui() {
 	}
 
-	/** Whether the panels are glass (the Glass style): the window is then a dark frosted pane instead of solid black. */
+	/** Whether the panels are glass (the Glass style): the window is then a pane of glass instead of solid black. */
 	static boolean glass() {
 		return Theme.style() == Theme.Style.GLASS;
 	}
 
 	/**
-	 * The window's own surface (also the HUD editor's toolbar): bkclient's soft black with a thin rim, or in the Glass
-	 * style the same black as a frosted pane, the world faintly showing through it (Panel opacity sets how much). Flat:
-	 * no sheen, no bevel.
+	 * The window's own surface (also the HUD editor's toolbar): bkclient's soft black with a thin rim, flat; or in the
+	 * Glass style a real pane of glass. The world shows through its frosted face in its own colours under a light
+	 * smoky tint (Panel opacity sets how strong), and its clear, polished edge bends the world behind it like a lens
+	 * and catches the sky along its top.
 	 */
 	static void panel(DrawContext ctx, float x, float y, float w, float h, float radius) {
 		float opacity = Theme.panelOpacity();
 		if (glass()) {
-			// Nearly the Normal black: the world only faintly shows through (about 10% at the default opacity).
-			int tint = ColorUtil.withAlpha(0xFF0D0D0F, Math.round(255 * Math.max(0.62f, Math.min(0.95f, opacity + 0.05f))));
-			Render2D.glass(ctx, x, y, w, h, radius, 0, ShapeElement.FILL | ShapeElement.FROSTED, tint);
-		} else {
-			Render2D.round(ctx, x, y, w, h, radius, ColorUtil.withAlpha(0xFF1A1A1C, Math.round(255 * Math.max(0.96f, opacity))));
+			float tint = Math.max(0.15f, Math.min(0.75f, opacity * 0.53f));
+			Render2D.pane(ctx, x, y, w, h, radius, ColorUtil.withAlpha(SMOKE, Math.round(255 * tint)),
+				ColorUtil.withAlpha(SMOKE, Math.round(255 * tint * 0.6f)));
+			// Without the world behind it (no backdrop to see through) the pane is a plain fill: a rim keeps its edge.
+			if (!BackdropBlur.available()) Render2D.outline(ctx, x, y, w, h, radius, 1f, 0x1CFFFFFF);
+			return;
 		}
-		Render2D.outline(ctx, x, y, w, h, radius, 1f, glass() ? 0x1CFFFFFF : 0x17FFFFFF);
+		Render2D.round(ctx, x, y, w, h, radius, ColorUtil.withAlpha(0xFF1A1A1C, Math.round(255 * Math.max(0.96f, opacity))));
+		Render2D.outline(ctx, x, y, w, h, radius, 1f, 0x17FFFFFF);
 	}
 
 	/**
@@ -79,9 +84,10 @@ public final class Ui {
 		Render2D.outline(ctx, x, y, w, h, radius, 1f, 0x17FFFFFF);
 	}
 
-	/** The soft shadow under a panel(...) at (x, y, w, h). */
+	/** The soft shadow under a panel(...) at (x, y, w, h): lighter under glass, which lets the light through. */
 	static void panelShadow(DrawContext ctx, float x, float y, float w, float h, float radius) {
-		Render2D.panelShadow(ctx, x, y + 3f, w, h, radius, 14f, 0x55000000, x, y, w, h);
+		Render2D.panelShadow(ctx, x, y + (glass() ? 4f : 3f), w, h, radius, glass() ? 16f : 14f, glass() ? 0x38000000 : 0x55000000,
+			x, y, w, h);
 	}
 
 	/** A text field's plate (the search): a quiet plate with a rim that takes the accent while it has focus. */
