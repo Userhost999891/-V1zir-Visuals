@@ -66,6 +66,7 @@ import dev.v1zir.visuals.module.impl.effects.HitParticlesModule;
 import dev.v1zir.visuals.module.impl.hud.ArmorModule;
 import dev.v1zir.visuals.module.impl.hud.ArrayListModule;
 import dev.v1zir.visuals.module.impl.hud.ClockModule;
+import dev.v1zir.visuals.module.impl.hud.SpeedrunTimerModule;
 import dev.v1zir.visuals.module.impl.hud.CompassModule;
 import dev.v1zir.visuals.module.impl.hud.CoordinatesModule;
 import dev.v1zir.visuals.module.impl.hud.CustomIndicatorsModule;
@@ -124,6 +125,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.CreditsScreen;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.hud.DebugHud;
 import net.minecraft.client.gui.screen.AccessibilityOnboardingScreen;
@@ -222,6 +224,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			dynamicIsland(context);
 			islandKaraoke(context, singleplayer);
 			hudElements(context, singleplayer);
+			speedrunTimer(context, singleplayer);
 			hudBk(context, singleplayer);
 			spotify(context);
 			targetHud(context, singleplayer);
@@ -1618,6 +1621,56 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.setScreen(() -> null);
 		singleplayer.getServer().runCommand("clear @a");
+	}
+
+
+	/**
+	 * The Speedrun Timer: waiting at zero, started by the first step, a split as the Nether and then the End are entered,
+	 * stopped and started again with /av timer as typed in the chat, and over when the end credits roll (a new best).
+	 */
+	private static void speedrunTimer(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		double[] at = context.computeOnClient(client -> new double[]{client.player.getX(), client.player.getY(), client.player.getZ(),
+			client.player.getYaw(), client.player.getPitch()});
+		context.runOnClient(client -> {
+			SpeedrunTimerModule timer = ModuleManager.get(SpeedrunTimerModule.class);
+			timer.setEnabled(true, false);
+			timer.restart();
+		});
+		context.waitTicks(20);
+		zoom(context, context.takeScreenshot("hud-speedrun-waiting"), SpeedrunTimerModule.class, "timer");
+		context.getInput().holdKey(options -> options.forwardKey);
+		context.waitTicks(30);
+		context.getInput().releaseKey(options -> options.forwardKey);
+		zoom(context, context.takeScreenshot("hud-speedrun-running"), SpeedrunTimerModule.class, "timer");
+		// Creative, so the jumps between the dimensions hurt nothing.
+		singleplayer.getServer().runCommand("gamemode creative @a");
+		singleplayer.getServer().runCommand("execute in minecraft:the_nether run tp @a 0 100 0");
+		context.waitTicks(60);
+		singleplayer.getServer().runCommand("execute in minecraft:the_end run tp @a 0 90 40");
+		context.waitTicks(60);
+		context.runOnClient(client -> client.player.networkHandler.sendChatCommand("av timer stop"));
+		context.waitTicks(10);
+		zoom(context, context.takeScreenshot("hud-speedrun-stopped"), SpeedrunTimerModule.class, "timer");
+		context.runOnClient(client -> client.player.networkHandler.sendChatCommand("av timer start"));
+		context.waitTicks(10);
+		// Through the End's exit portal: the credits roll and the run is over.
+		context.setScreen(() -> new CreditsScreen(true, () -> {
+		}));
+		context.waitTicks(5);
+		context.setScreen(() -> null);
+		String state = context.computeOnClient(client -> {
+			SpeedrunTimerModule timer = ModuleManager.get(SpeedrunTimerModule.class);
+			return timer.state() + " " + SpeedrunTimerModule.format(timer.time(), 2);
+		});
+		System.out.println("V1ZIR-SPEEDRUN " + state);
+		singleplayer.getServer().runCommand(String.format(Locale.ROOT, "execute in minecraft:overworld run tp @a %.3f %.3f %.3f %.2f %.2f",
+			at[0], at[1], at[2], at[3], at[4]));
+		singleplayer.getServer().runCommand("gamemode survival @a");
+		context.waitTicks(20);
+		singleplayer.getClientWorld().waitForChunksRender();
+		context.waitTicks(10);
+		zoom(context, context.takeScreenshot("hud-speedrun-finished"), SpeedrunTimerModule.class, "timer");
+		context.runOnClient(client -> ModuleManager.get(SpeedrunTimerModule.class).setEnabled(false, false));
 	}
 
 	/**

@@ -41,8 +41,8 @@ public final class ClockModule extends HudModule {
 
 	private final TimeZone zone = TimeZone.getDefault();
 	private final StringBuilder sb = new StringBuilder(12);
-	private final Rolling time = new Rolling();
-	private final Rolling secs = new Rolling();
+	private final RollingText time = new RollingText(ROLL);
+	private final RollingText secs = new RollingText(ROLL);
 	private final Anim shownWidth = new Anim(96f, 12f);
 	private boolean sized;
 	/** The second the texts were made for, and what they were made with. */
@@ -279,73 +279,5 @@ public final class ClockModule extends HudModule {
 	private void two(int value) {
 		if (value < 10) sb.append('0');
 		sb.append(value);
-	}
-
-	/**
-	 * A short text whose characters roll over as they change: the old one drops and fades as the new one comes down
-	 * from above. A text of another length (12 to 1 o'clock) is shown at once. Digits sit in cells of one width.
-	 */
-	private static final class Rolling {
-		private static final String[] ONE = new String[128];
-		private final char[] chars = new char[8];
-		private final char[] old = new char[8];
-		private final long[] since = new long[8];
-		private int length;
-
-		void set(CharSequence text, long now) {
-			int n = Math.min(text.length(), chars.length);
-			boolean reshaped = n != length;
-			for (int i = 0; i < n; i++) {
-				char c = text.charAt(i);
-				if (reshaped) {
-					chars[i] = c;
-					since[i] = 0L;
-				} else if (c != chars[i]) {
-					old[i] = chars[i];
-					chars[i] = c;
-					since[i] = now;
-				}
-			}
-			length = n;
-		}
-
-		float width(SdfFont font, float size, float digit) {
-			float w = 0f;
-			for (int i = 0; i < length; i++) w += cell(font, chars[i], size, digit);
-			return w;
-		}
-
-		void render(DrawContext ctx, SdfFont font, float x, float top, float size, float digit, float travel, int color, int colon, long now) {
-			for (int i = 0; i < length; i++) {
-				char c = chars[i];
-				float cw = cell(font, c, size, digit);
-				int base = c == ':' ? colon : color;
-				float t = since[i] == 0L ? 1f : Math.min(1f, (now - since[i]) / (float) ROLL);
-				if (t >= 1f) {
-					draw(ctx, font, c, x, top, size, cw, base);
-				} else {
-					float e = Anim.easeOutCubic(t);
-					draw(ctx, font, old[i], x, top + travel * e, size, cw, ColorUtil.fade(base, 1f - e));
-					draw(ctx, font, c, x, top - travel * (1f - e), size, cw, ColorUtil.fade(base, e));
-				}
-				x += cw;
-			}
-		}
-
-		private static float cell(SdfFont font, char c, float size, float digit) {
-			return c >= '0' && c <= '9' ? digit : font.width(one(c), size);
-		}
-
-		private static void draw(DrawContext ctx, SdfFont font, char c, float x, float top, float size, float cell, int color) {
-			String s = one(c);
-			Render2D.text(ctx, font, s, x + (cell - font.width(s, size)) / 2f, top, size, color);
-		}
-
-		private static String one(char c) {
-			if (c >= ONE.length) return String.valueOf(c);
-			String s = ONE[c];
-			if (s == null) ONE[c] = s = String.valueOf(c);
-			return s;
-		}
 	}
 }

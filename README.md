@@ -183,7 +183,7 @@ chrzęst kroków w śniegu, świąteczne niebo, zimny odcień, lampki choinkowe 
 Watermark (z logo), Array List, Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta
 z jego tekstury; style Classic i Card – treść wjeżdża z lekkim odbiciem, pancerz wysuwa się spod panelu,
 a jedzone jedzenie pulsuje), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia
-z liczbami zamiast ikon), Coordinates, Compass, Clock, Speed, Server Info (ping, TPS),
+z liczbami zamiast ikon), Coordinates, Compass, Clock, Speedrun Timer, Speed, Server Info (ping, TPS),
 Performance (FPS i wykres czasu klatki), Keystrokes (z CPS), Inventory, Armor, Item Counter,
 powiadomienia (**Dynamic Island** u góry ekranu albo klasyczne dymki), **Staff List** (z bkclient: administracja serwera
 z listy graczy, rozpoznawana po randze w prefiksie drużyny albo w nicku z TAB-a – także po polsku i rosyjsku,
@@ -218,6 +218,17 @@ gry i czas sesji. Ustawienia: 24 hour, Seconds (małe sekundy obok godziny), Dat
 i sesji karta robi się niska i zwarta. **Inventory** jest prostsze: same przedmioty w równej siatce na gładkim
 panelu, bez tytułu i kafelków – pusty slot to tylko słaba kropka (Empty slots), liczby w rogu, pasek wytrzymałości
 pod zniszczonym przedmiotem, a slot, w którym coś się zmieni, na moment rozbłyska kolorem motywu.
+
+**Speedrun Timer** – timer do speedrunów. W nowym świecie stoi na zerze z podpowiedzią „Move to start" i rusza
+przy pierwszym kroku (albo skoku). Liczy czas gry: z Pause with game staje, gdy gra jest zapauzowana i między
+światami. Wejście do Netheru i do Endu zapisuje międzyczasy (Splits), a bieg kończy się, gdy lecą napisy końcowe
+po smoku. Najlepszy ukończony bieg jest zapamiętany (`config/v1zir/speedrun.json`): międzyczasy i czas końcowy
+pokazują, ile jesteś przed nim (na zielono) albo za nim (na czerwono), a nowy rekord zmienia czas na złoty.
+Po wyjściu i powrocie do tego samego świata bieg idzie dalej, a inny świat zaczyna nowy. Komendy:
+`/av timer start` (start albo wznowienie), `/av timer stop`, `/av timer restart` (od zera, rusza przy następnym
+kroku) i samo `/av timer` (co się dzieje). Wygląd: mały stoper w kolorach motywu, którego wskazówka obiega tarczę
+raz na minutę, czas dużymi cyframi, które przewijają się przy zmianie, i mniejsze setne obok. Ustawienia: Start on
+move, Pause with game, Decimals (0–3 miejsca po przecinku), Splits, Personal best i Restart key.
 
 **Chat** (domyślnie włączony) – czat jak w bkclient: każda wiadomość to zaokrąglony dymek, twoje po prawej
 w kolorze motywu, cudze po lewej w ciemnym szkle (z kolorami z wiadomości), wjeżdżają ze swojej strony

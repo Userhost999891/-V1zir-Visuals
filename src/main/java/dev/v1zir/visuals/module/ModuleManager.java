@@ -50,6 +50,7 @@ import dev.v1zir.visuals.module.impl.hud.PotionsModule;
 import dev.v1zir.visuals.module.impl.hud.ServerInfoModule;
 import dev.v1zir.visuals.module.impl.hud.SpeedModule;
 import dev.v1zir.visuals.module.impl.hud.BrowserModule;
+import dev.v1zir.visuals.module.impl.hud.SpeedrunTimerModule;
 import dev.v1zir.visuals.module.impl.hud.SpotifyLyricsModule;
 import dev.v1zir.visuals.module.impl.hud.SpotifyModule;
 import dev.v1zir.visuals.module.impl.hud.StaffListModule;
@@ -195,6 +196,7 @@ public final class ModuleManager {
 		register(new CoordinatesModule());
 		register(new CompassModule());
 		register(new ClockModule());
+		register(new SpeedrunTimerModule());
 		register(new SpeedModule());
 		register(new ServerInfoModule());
 		register(new PerformanceModule());

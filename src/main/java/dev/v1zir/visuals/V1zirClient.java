@@ -12,6 +12,7 @@ import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.look.Looks;
+import dev.v1zir.visuals.command.AvCommand;
 import dev.v1zir.visuals.gui.hud.HudRenderer;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
 import dev.v1zir.visuals.gui.menu.MainMenus;
@@ -61,6 +62,8 @@ public final class V1zirClient implements ClientModInitializer {
 		long packs = System.nanoTime();
 		Optimizations.logCompatibility();
 		HudRenderer.register();
+		// /av: the Speedrun Timer's start, stop and restart.
+		AvCommand.register();
 		// A chunk that arrives is written into the surface maps at once (Winter's snow lies on it from its first frame),
 		// and the ground under its leaves is worked out anew.
 		ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
