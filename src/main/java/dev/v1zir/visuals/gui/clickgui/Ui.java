@@ -60,7 +60,8 @@ public final class Ui {
 	static void panel(DrawContext ctx, float x, float y, float w, float h, float radius) {
 		float opacity = Theme.panelOpacity();
 		if (glass()) {
-			int tint = ColorUtil.withAlpha(0xFF101012, Math.round(255 * Math.max(0.55f, Math.min(0.92f, opacity))));
+			// Nearly the Normal black: the world only faintly shows through (about 10% at the default opacity).
+			int tint = ColorUtil.withAlpha(0xFF0D0D0F, Math.round(255 * Math.max(0.62f, Math.min(0.95f, opacity + 0.05f))));
 			Render2D.glass(ctx, x, y, w, h, radius, 0, ShapeElement.FILL | ShapeElement.FROSTED, tint);
 		} else {
 			Render2D.round(ctx, x, y, w, h, radius, ColorUtil.withAlpha(0xFF1A1A1C, Math.round(255 * Math.max(0.96f, opacity))));
