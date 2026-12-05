@@ -5,6 +5,7 @@ import dev.v1zir.visuals.gui.loading.Backdrop;
 import dev.v1zir.visuals.gui.menu.ScreenTransition;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
+import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.render.wallpaper.WallpaperRenderer;
 import dev.v1zir.visuals.render.wallpaper.WallpaperStyle;
@@ -40,15 +41,22 @@ public abstract class ScreenMixin {
 	@Unique
 	private float v1zir$veil;
 
+	/** When this frame of the screen began to build its elements (HitchMonitor). */
+	@Unique
+	private long v1zir$begun;
+
 	/** What a controller's D-pad can move to is collected while the screen draws (Targets). */
 	@Inject(method = "renderWithTooltip", at = @At("HEAD"))
 	private void v1zir$targetsBegin(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
+		v1zir$begun = HitchMonitor.begin();
 		Targets.begin((Screen) (Object) this, context);
 	}
 
 	@Inject(method = "renderWithTooltip", at = @At("TAIL"))
 	private void v1zir$targetsEnd(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
 		Targets.end();
+		// The client's own screens are its own work; the game's and other mods' are timed apart.
+		HitchMonitor.end(getClass().getName().startsWith("dev.v1zir.") ? HitchMonitor.MENU : HitchMonitor.SCREEN, v1zir$begun);
 	}
 
 	@Inject(method = "renderWithTooltip", at = @At("HEAD"))

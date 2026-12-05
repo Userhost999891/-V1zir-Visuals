@@ -55,6 +55,12 @@ for path in sys.argv[1:]:
 	top(self_time, total, 30, 'self time (render thread)')
 	top(inclusive, total, 60, 'inclusive time (render thread)')
 	top(mod, total, 40, 'inclusive time, V1zir code only')
+	# Time in native code (the graphics driver): the Java frame that called into it.
+	native = [e for e in events(path, 'jdk.NativeMethodSample') if e['thread'] == 'Render thread']
+	print(f'render thread native samples: {len(native)}')
+	callers = collections.Counter(next((f for f in e['frames'] if not f.startswith('org.lwjgl')), e['frames'][0])
+								  for e in native if e['frames'])
+	top(callers, len(native), 15, 'native time by the Java method that called it (render thread)')
 	allocations = collections.Counter()
 	sites = collections.Counter()
 	for e in events(path, 'jdk.ObjectAllocationSample'):

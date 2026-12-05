@@ -12,6 +12,7 @@ import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
 import net.minecraft.client.texture.TextureSetup;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2f;
@@ -47,6 +48,7 @@ public final class Render2D {
 	/** Scratch glyph runs of the text being laid out (one per atlas page), reused for every string. */
 	private static Run[] runs = {new Run()};
 	private static int runCount;
+	private static long submitted;
 
 	private Render2D() {
 	}
@@ -76,6 +78,17 @@ public final class Render2D {
 			lastPose = last = new Matrix3x2f(m);
 		}
 		return last;
+	}
+
+	/** Hands an element to the game's GUI render state and counts it. */
+	private static void submit(DrawContext ctx, SimpleGuiElementRenderState element) {
+		submitted++;
+		ctx.state.addSimpleElement(element);
+	}
+
+	/** Elements handed to the game's GUI so far, all frames together (the game test measures a frame's with it). */
+	public static long submitted() {
+		return submitted;
 	}
 
 	@Nullable
@@ -115,7 +128,7 @@ public final class Render2D {
 		float pad = ShapeElement.padding(mode, softness);
 		ScreenRect bounds = bounds(x - pad, y - pad, w + pad * 2, h + pad * 2, pose, scissor);
 		if (bounds == null) return;
-		ctx.state.addSimpleElement(new ShapeElement(pipeline, texture, pose, scissor, bounds,
+		submit(ctx, new ShapeElement(pipeline, texture, pose, scissor, bounds,
 			x, y, w, h, radius, softness, thickness, mode, cornerMask, tl, tr, br, bl, hx0, hy0, hx1, hy1));
 	}
 
@@ -260,7 +273,7 @@ public final class Render2D {
 			}
 			// Vertex alpha is the tint strength, so the global fade travels in the (unused for fills)
 			// thickness channel: the blur itself fades in instead of popping in at the end of a fade.
-			ctx.state.addSimpleElement(new ShapeElement(V1zirPipelines.GLASS, backdrop, pose, scissor, bounds,
+			submit(ctx, new ShapeElement(V1zirPipelines.GLASS, backdrop, pose, scissor, bounds,
 				x, y, w, h, radius, softness, GLASS_FADE * alpha, flags, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
 		} else {
 			int fill = ColorUtil.withAlpha(tint, Math.max(ColorUtil.alpha(tint), 225));
@@ -348,7 +361,7 @@ public final class Render2D {
 		float pad = ImageElement.PAD;
 		ScreenRect bounds = bounds(x - pad, y - pad, w + pad * 2, h + pad * 2, pose, scissor);
 		if (bounds == null) return;
-		ctx.state.addSimpleElement(new ImageElement(V1zirPipelines.IMAGE, texture, pose, scissor, bounds,
+		submit(ctx, new ImageElement(V1zirPipelines.IMAGE, texture, pose, scissor, bounds,
 			x, y, w, h, radius, color, u0, v0, u1, v1, flags));
 	}
 
@@ -363,7 +376,7 @@ public final class Render2D {
 		ScreenRect scissor = scissor(ctx);
 		ScreenRect bounds = bounds(x - 1, y - 1, w + 2, h + 2, pose, scissor);
 		if (bounds == null) return;
-		ctx.state.addSimpleElement(new MenuBackgroundElement(texture, pose, scissor, bounds, x, y, w, h, radius, corners, color));
+		submit(ctx, new MenuBackgroundElement(texture, pose, scissor, bounds, x, y, w, h, radius, corners, color));
 	}
 
 	/** Arc of a ring (progress indicators): thickness inside the radius, swept clockwise from twelve o'clock, round caps. */
@@ -571,13 +584,13 @@ public final class Render2D {
 			TextureSetup setup = AtlasTexture.prepare(run.page);
 			if (style.shine) {
 				float cap = font.capHeight(size);
-				ctx.state.addSimpleElement(new ShineTextElement(V1zirPipelines.TEXT_SHINE, setup, pose, scissor, bounds,
+				submit(ctx, new ShineTextElement(V1zirPipelines.TEXT_SHINE, setup, pose, scissor, bounds,
 					Arrays.copyOf(run.quads, run.count * 8), run.count, a(style.color), a(style.colorEnd != 0 ? style.colorEnd : style.color),
 					weight, softness, x, baseline, SHINE_LEAN, totalWidth + cap * SHINE_LEAN));
 				continue;
 			}
 			// The element keeps exact-size copies; the scratch run is reused by the next string.
-			ctx.state.addSimpleElement(new TextElement(V1zirPipelines.TEXT, setup, pose, scissor, bounds,
+			submit(ctx, new TextElement(V1zirPipelines.TEXT, setup, pose, scissor, bounds,
 				Arrays.copyOf(run.quads, run.count * 8), Arrays.copyOf(run.colors, run.count * 2), run.count, weight, softness));
 		}
 		return penX - x;

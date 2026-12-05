@@ -112,12 +112,15 @@ import dev.v1zir.visuals.module.impl.visuals.WorldParticlesModule;
 import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
 import dev.v1zir.visuals.module.setting.Setting;
 import dev.v1zir.visuals.optimize.GpuOption;
+import dev.v1zir.visuals.optimize.GpuTimer;
+import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.pack.PackMixer;
 import dev.v1zir.visuals.gui.emote.EmoteWheelScreen;
 import dev.v1zir.visuals.render.emote.Emote;
 import dev.v1zir.visuals.render.emote.EmotePlayer;
 import dev.v1zir.visuals.render.knife.KnifeViewModel;
 import dev.v1zir.visuals.render.sky.SkyPreset;
+import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.render.world.Effects;
 import dev.v1zir.visuals.util.Theme;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -125,6 +128,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.screen.CreditsScreen;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.hud.DebugHud;
@@ -1374,6 +1378,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	private static void profiled(String name, Runnable body) {
 		try (Recording recording = new Recording()) {
 			recording.enable("jdk.ExecutionSample").withPeriod(Duration.ofMillis(4));
+			recording.enable("jdk.NativeMethodSample").withPeriod(Duration.ofMillis(4));
 			recording.enable("jdk.ObjectAllocationSample");
 			recording.enable("jdk.GarbageCollection");
 			recording.start();
@@ -3804,6 +3809,75 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		closesWhileSearching(context);
 		bindingTypesNothing(context);
 		animations(context);
+		guiCost(context);
+	}
+
+	/**
+	 * What the click GUI costs a frame, per tab and panel style: the frame time, the processor time of the screen building
+	 * its elements and of the game drawing the GUI, and how many elements a frame has; first the game with no screen. The
+	 * Visuals tab in the Glass style runs under Java Flight Recorder (CI prints its hottest methods).
+	 */
+	private static void guiCost(ClientGameTestContext context) {
+		context.setScreen(() -> null);
+		context.waitTicks(10);
+		guiCostLine(context, "no-screen");
+		for (Theme.Style style : new Theme.Style[]{Theme.Style.GLASS, Theme.Style.NORMAL}) {
+			context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(style.title()));
+			for (Category category : new Category[]{Category.VISUALS, Category.COMBAT, Category.HUD, Category.COSMETICS, Category.PETS,
+				Category.SETTINGS}) {
+				context.setScreen(() -> null);
+				context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", category.ordinal()));
+				context.setScreen(ClickGuiScreen::new);
+				context.waitTicks(30);
+				String scene = style.name().toLowerCase(Locale.ROOT) + "-" + category.name().toLowerCase(Locale.ROOT);
+				if (style == Theme.Style.GLASS && category == Category.VISUALS) profiled("clickgui", () -> guiCostLine(context, scene));
+				else guiCostLine(context, scene);
+			}
+		}
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title());
+			setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal());
+			// The game's GUI render state as named here, for the click GUI's cost.
+			for (Class<?> type : List.of(GuiRenderState.class, GuiRenderState.class.getDeclaredClasses().length > 0
+				? GuiRenderState.class.getDeclaredClasses()[0] : GuiRenderState.class)) {
+				for (Field field : type.getDeclaredFields()) System.out.println("V1ZIR-GUISTATE " + type.getName() + " field " + field);
+				for (Method method : type.getDeclaredMethods()) System.out.println("V1ZIR-GUISTATE " + type.getName() + " method " + method);
+			}
+			for (Class<?> inner : GuiRenderState.class.getDeclaredClasses()) System.out.println("V1ZIR-GUISTATE inner " + inner.getName());
+		});
+		context.waitTicks(5);
+	}
+
+	/** One line of guiCost: frames, the processor's parts of a frame and the elements, over BENCH_TICKS ticks. */
+	private static void guiCostLine(ClientGameTestContext context, String scene) {
+		long[] start = context.computeOnClient(client -> {
+			frameLog(client).clear();
+			HitchMonitor.resetTotals();
+			return new long[]{Render2D.submitted()};
+		});
+		List<Long> frames = new ArrayList<>();
+		for (int i = 0; i < BENCH_TICKS; i++) {
+			context.waitTick();
+			context.runOnClient(client -> {
+				MultiValueDebugSampleLog log = frameLog(client);
+				for (int f = 0; f < log.getLength(); f++) frames.add(log.get(f));
+				log.clear();
+			});
+		}
+		String parts = context.computeOnClient(client -> {
+			long counted = Math.max(1L, HitchMonitor.totalFrames());
+			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  card: GUI %6.1f ms  blur %5.1f ms",
+				HitchMonitor.averageMs(HitchMonitor.MENU), HitchMonitor.averageMs(HitchMonitor.SCREEN), HitchMonitor.averageMs(HitchMonitor.DRAW),
+				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, GpuTimer.ms(GpuTimer.GUI),
+				GpuTimer.ms(GpuTimer.BLUR));
+		});
+		frames.sort(null);
+		long total = 0L;
+		for (long nanos : frames) total += nanos;
+		double ms = frames.isEmpty() ? 0.0 : total / 1.0e6 / frames.size();
+		double p99 = frames.isEmpty() ? 0.0 : frames.get(Math.min(frames.size() - 1, (int) (frames.size() * 0.99))) / 1.0e6;
+		System.out.printf(Locale.ROOT, "V1ZIR-GUICOST %-18s %8.2f ms/frame %8.2f ms p99  %s%n", scene, ms, p99, parts);
 	}
 
 	/** A letter typed by chance (W, trying to walk) goes into the search; the GUI's own key (Right Shift) still closes it. */

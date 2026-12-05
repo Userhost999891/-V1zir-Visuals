@@ -14,7 +14,8 @@ import java.util.Locale;
 /**
  * Finds what is behind sudden drops of the frame rate (hitches): a frame that takes far longer than those around it.
  * The client's own work is timed in a few parts each frame (its tick, the world's effects, the post effects, the
- * HUD), and Java's garbage collection reports its pauses. A hitch is written to the log (latest.log) with the time of
+ * HUD, its menus), and so are the other screens and the drawing of the GUI, to see where a frame goes; Java's garbage
+ * collection reports its pauses. A hitch is written to the log (latest.log) with the time of
  * each part in that frame and any pause of the collector that fell in it, at most once every few seconds, and once a
  * minute a summary. When hitches come again and again, a notification says once what is behind them: the collector
  * (give the game more memory), the client's own work (which part), or the game itself (chunks, the server).
@@ -25,7 +26,15 @@ public final class HitchMonitor {
 	public static final int WORLD = 1;
 	public static final int POST = 2;
 	public static final int HUD = 3;
-	private static final String[] PARTS = {"client tick", "world effects", "post effects", "HUD"};
+	/** The client's own screens (the click GUI, its menus) building their elements. */
+	public static final int MENU = 4;
+	/** Any other screen (the game's, other mods') building its elements. */
+	public static final int SCREEN = 5;
+	/** The game drawing the GUI's elements (GuiRenderer): sorting, vertices, the draws, on the processor. */
+	public static final int DRAW = 6;
+	private static final String[] PARTS = {"client tick", "world effects", "post effects", "HUD", "menus", "other screens", "drawing the GUI"};
+	/** Parts below this are the client's own work; the rest is timed to show where a frame goes. */
+	private static final int OURS = SCREEN;
 	/** A frame is a hitch from this long, and when it takes this many times the usual. */
 	private static final long MIN_HITCH_NANOS = 50_000_000L;
 	private static final float HITCH_FACTOR = 3f;
@@ -37,6 +46,9 @@ public final class HitchMonitor {
 	private static final long LONG_PAUSE_MS = 60L;
 
 	private static final long[] spent = new long[PARTS.length];
+	/** Each part's time over the frames since resetTotals, and how many frames that was (the game test reads them). */
+	private static final long[] totals = new long[PARTS.length];
+	private static long totalFrames;
 	private static long lastFrame;
 	private static float usual = 16_000_000f;
 	private static long lastLogged;
@@ -112,7 +124,11 @@ public final class HitchMonitor {
 			if (frame > MIN_HITCH_NANOS && frame > usual * HITCH_FACTOR) hitch(now, frame);
 			else usual += (Math.min(frame, MIN_HITCH_NANOS) - usual) * 0.05f;
 		}
-		for (int i = 0; i < spent.length; i++) spent[i] = 0L;
+		for (int i = 0; i < spent.length; i++) {
+			totals[i] += spent[i];
+			spent[i] = 0L;
+		}
+		totalFrames++;
 		pauseNanos = 0L;
 		if (now - windowStart >= SUMMARY_NANOS) {
 			if (hitches > 0) {
@@ -140,12 +156,28 @@ public final class HitchMonitor {
 		}
 	}
 
+	/** Starts the totals over (the game test measures a scene with them). */
+	public static void resetTotals() {
+		for (int i = 0; i < totals.length; i++) totals[i] = 0L;
+		totalFrames = 0L;
+	}
+
+	/** A part's average time per frame since resetTotals, in milliseconds. */
+	public static double averageMs(int part) {
+		return totalFrames == 0L ? 0.0 : totals[part] / 1.0e6 / totalFrames;
+	}
+
+	/** Frames finished since resetTotals. */
+	public static long totalFrames() {
+		return totalFrames;
+	}
+
 	/** What the hitches of this minute were mostly made of, in words for the player. */
 	private static String cause() {
 		if (longPauses >= 2) return "Java stops to free memory: give Minecraft more RAM (4-6 GB) in the launcher";
 		if (hitchTime > 0L && hitchOurs * 3L > hitchTime) {
 			int most = 0;
-			for (int i = 1; i < hitchParts.length; i++) if (hitchParts[i] > hitchParts[most]) most = i;
+			for (int i = 1; i < OURS; i++) if (hitchParts[i] > hitchParts[most]) most = i;
 			return "Aesthetic Visuals' " + PARTS[most] + " (turn off heavy modules there)";
 		}
 		return "Minecraft itself (chunks loading, the server, other mods), not Aesthetic Visuals";
@@ -156,7 +188,7 @@ public final class HitchMonitor {
 		worst = Math.max(worst, frame);
 		hitchTime += frame;
 		for (int i = 0; i < spent.length; i++) {
-			hitchOurs += spent[i];
+			if (i < OURS) hitchOurs += spent[i];
 			hitchParts[i] += spent[i];
 		}
 		if (now - lastLogged < LOG_EVERY_NANOS) return;
@@ -164,8 +196,8 @@ public final class HitchMonitor {
 		StringBuilder parts = new StringBuilder();
 		long ours = 0L;
 		for (int i = 0; i < spent.length; i++) {
-			ours += spent[i];
-			if (spent[i] >= 1_000_000L) parts.append(", ").append(PARTS[i]).append(' ').append(spent[i] / 1_000_000L).append(" ms");
+			if (i < OURS) ours += spent[i];
+			if (spent[i] >= 1_000_000L) parts.append(i == OURS ? "; " : ", ").append(PARTS[i]).append(' ').append(spent[i] / 1_000_000L).append(" ms");
 		}
 		long pause = pauseNanos;
 		String card = GpuTimer.measured() ? "; Aesthetic Visuals on the graphics card " + gpuParts(0.5f) : "";
