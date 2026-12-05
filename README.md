@@ -221,9 +221,10 @@ pod zniszczonym przedmiotem, a slot, w którym coś się zmieni, na moment rozb�
 
 **Speedrun Timer** – timer do speedrunów. W nowym świecie stoi na zerze z podpowiedzią „Move to start" i rusza
 przy pierwszym kroku (albo skoku). Liczy czas gry: z Pause with game staje, gdy gra jest zapauzowana i między
-światami. Wejście do Netheru i do Endu zapisuje międzyczasy (Splits), a bieg kończy się, gdy lecą napisy końcowe
-po smoku. Najlepszy ukończony bieg jest zapamiętany (`config/v1zir/speedrun.json`): międzyczasy i czas końcowy
-pokazują, ile jesteś przed nim (na zielono) albo za nim (na czerwono), a nowy rekord zmienia czas na złoty.
+światami. Wejście do Netheru i do Endu zapisuje międzyczasy (Splits), a bieg kończy się w chwili zabicia smoka
+(Finish on dragon kill), najpóźniej gdy lecą napisy końcowe. Najlepszy ukończony bieg jest zapamiętany
+(`config/v1zir/speedrun.json`): międzyczasy i czas końcowy pokazują, ile jesteś przed nim (na zielono) albo za nim
+(na czerwono), a nowy rekord zmienia czas na złoty.
 Po wyjściu i powrocie do tego samego świata bieg idzie dalej, a inny świat zaczyna nowy. Komendy:
 `/av timer start` (start albo wznowienie), `/av timer stop`, `/av timer restart` (od zera, rusza przy następnym
 kroku) i samo `/av timer` (co się dzieje). Wygląd: mały stoper w kolorach motywu, którego wskazówka obiega tarczę

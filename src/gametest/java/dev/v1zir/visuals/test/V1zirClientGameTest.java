@@ -149,6 +149,7 @@ import net.minecraft.client.session.ProfileKeys;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.particle.ParticlesMode;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Uuids;
@@ -1626,7 +1627,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 
 	/**
 	 * The Speedrun Timer: waiting at zero, started by the first step, a split as the Nether and then the End are entered,
-	 * stopped and started again with /av timer as typed in the chat, and over when the end credits roll (a new best).
+	 * stopped and started again with /av timer as typed in the chat, and over as the Ender Dragon gets its last hit (a new
+	 * best).
 	 */
 	private static void speedrunTimer(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		double[] at = context.computeOnClient(client -> new double[]{client.player.getX(), client.player.getY(), client.player.getZ(),
@@ -1653,11 +1655,34 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		zoom(context, context.takeScreenshot("hud-speedrun-stopped"), SpeedrunTimerModule.class, "timer");
 		context.runOnClient(client -> client.player.networkHandler.sendChatCommand("av timer start"));
 		context.waitTicks(10);
-		// Through the End's exit portal: the credits roll and the run is over.
-		context.setScreen(() -> new CreditsScreen(true, () -> {
-		}));
-		context.waitTicks(5);
-		context.setScreen(() -> null);
+		// The dragon's last hit (an explosion, as a bed's) ends the run. The End's dragon comes once the island round the
+		// portal has loaded; if it is never in sight (a slow start), the credits roll instead and end the run.
+		boolean dragon = false;
+		for (int i = 0; i < 60 && !dragon; i++) {
+			dragon = context.computeOnClient(client -> {
+				for (Entity entity : client.world.getEntities()) {
+					if (entity instanceof EnderDragonEntity) return true;
+				}
+				return false;
+			});
+			if (!dragon) context.waitTicks(10);
+		}
+		if (dragon) {
+			singleplayer.getServer().runCommand("damage @e[type=minecraft:ender_dragon,limit=1] 1000 minecraft:explosion");
+			for (int i = 0; i < 40 && context.computeOnClient(client -> ModuleManager.get(SpeedrunTimerModule.class).state())
+				!= SpeedrunTimerModule.State.FINISHED; i++) {
+				context.waitTicks(1);
+			}
+			SpeedrunTimerModule.State after = context.computeOnClient(client -> ModuleManager.get(SpeedrunTimerModule.class).state());
+			if (after != SpeedrunTimerModule.State.FINISHED) throw new AssertionError("The dragon's last hit did not end the run: " + after);
+			System.out.println("V1ZIR-SPEEDRUN the dragon's last hit ended the run");
+		} else {
+			System.out.println("V1ZIR-SPEEDRUN no dragon in sight, the credits end the run");
+			context.setScreen(() -> new CreditsScreen(true, () -> {
+			}));
+			context.waitTicks(5);
+			context.setScreen(() -> null);
+		}
 		String state = context.computeOnClient(client -> {
 			SpeedrunTimerModule timer = ModuleManager.get(SpeedrunTimerModule.class);
 			return timer.state() + " " + SpeedrunTimerModule.format(timer.time(), 2);

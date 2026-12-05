@@ -20,6 +20,9 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.CreditsScreen;
 import net.minecraft.client.network.ServerInfo;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
+import net.minecraft.entity.boss.dragon.phase.PhaseType;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.PlayerInput;
@@ -38,9 +41,10 @@ import java.nio.file.Path;
  * A timer for speedruns. In a new world it waits at zero and starts with the first step (or jump); /av timer start,
  * stop and restart run it by hand, and the Restart key begins a new attempt. It counts the time played: with Pause with
  * game it holds while the game is paused and between worlds. Entering the Nether and the End takes a split each, and the
- * run is over when the end credits roll. The best finished run is kept (config/v1zir/speedrun.json); the splits and the
- * final time show how far ahead (green) or behind (red) of it they are, and a new best turns the time gold. Leaving the
- * world and coming back to it goes on with the run; another world starts a new one.
+ * run is over as the Ender Dragon gets its last hit (with Finish on dragon kill) or when the end credits roll. The best
+ * finished run is kept (config/v1zir/speedrun.json); the splits and the final time show how far ahead (green) or behind
+ * (red) of it they are, and a new best turns the time gold. Leaving the world and coming back to it goes on with the
+ * run; another world starts a new one.
  * <p>
  * The card: a small stopwatch in the theme's colours whose hand sweeps once a minute and whose ring fills through one
  * minute and empties through the next, the time in big digits whose seconds roll over and its decimals smaller beside
@@ -49,6 +53,7 @@ import java.nio.file.Path;
 public final class SpeedrunTimerModule extends HudModule {
 	public final BoolSetting autoStart = add(new BoolSetting("Start on move", true));
 	public final BoolSetting pauseWithGame = add(new BoolSetting("Pause with game", true));
+	public final BoolSetting dragonFinish = add(new BoolSetting("Finish on dragon kill", true));
 	public final NumberSetting decimals = add(new NumberSetting("Decimals", 2, 0, 3, 1));
 	public final BoolSetting splits = add(new BoolSetting("Splits", true));
 	public final BoolSetting best = add(new BoolSetting("Personal best", true));
@@ -61,7 +66,7 @@ public final class SpeedrunTimerModule extends HudModule {
 		RUNNING,
 		/** Stopped by hand (/av timer stop): starting it again goes on from here. */
 		STOPPED,
-		/** The end credits rolled: the time is final. */
+		/** The dragon was killed (or the end credits rolled): the time is final. */
 		FINISHED
 	}
 
@@ -260,8 +265,22 @@ public final class SpeedrunTimerModule extends HudModule {
 			end = t;
 			endAt = System.currentTimeMillis();
 		}
-		// Through the End's exit portal: the credits roll and the run is over.
-		if (dimension == World.END && mc.currentScreen instanceof CreditsScreen) finish(t);
+		// The dragon killed, or through the End's exit portal (the credits roll): the run is over.
+		if (dimension == World.END && (dragonFinish.on() && dragonKilled() || mc.currentScreen instanceof CreditsScreen)) finish(t);
+	}
+
+	/**
+	 * Whether an Ender Dragon in the world has had its last hit: killed in the air it turns to its dying flight down to the
+	 * portal (its health held at one until it gets there), killed where it perches it dies at once.
+	 */
+	private boolean dragonKilled() {
+		for (Entity entity : mc.world.getEntities()) {
+			if (entity instanceof EnderDragonEntity dragon
+				&& (dragon.isDead() || dragon.getPhaseManager().getCurrent().getType() == PhaseType.DYING)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static boolean moving(PlayerInput input) {
