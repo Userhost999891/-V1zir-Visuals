@@ -3,6 +3,7 @@ package dev.v1zir.visuals.render.model;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
 import dev.v1zir.visuals.render.cosmetic.TextureCape;
+import dev.v1zir.visuals.render.knife.KnifeType;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
 
@@ -11,7 +12,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Reads every model the click GUI's library tabs and the cosmetics show (the characters, the model pets, bkclient's
- * cosmetics, and this mod's own cosmetics' meshes) on a quiet thread of its own soon after the game starts, so the
+ * cosmetics, this mod's own cosmetics' meshes and the knives) on a quiet thread of its own soon after the game starts, so the
  * tabs open and the cards come in without the game stopping to read them. Their textures (and the capes') are then
  * loaded a few at a time on the client's ticks (tick), once the game has finished loading, so they are all there
  * when the tabs open. Started once.
@@ -82,7 +83,10 @@ public final class ModelWarmup {
 				cosmetic.mesh();
 				loaded++;
 			}
-			V1zir.LOGGER.info("Read {} models in {} ms", loaded, (System.nanoTime() - start) / 1_000_000L);
+			long knivesStart = System.nanoTime();
+			for (KnifeType type : KnifeType.values()) type.mesh();
+			V1zir.LOGGER.info("Read {} models in {} ms, the knives' {} in {} ms", loaded, (knivesStart - start) / 1_000_000L,
+				KnifeType.values().length, (System.nanoTime() - knivesStart) / 1_000_000L);
 		} catch (RuntimeException e) {
 			// They load when first drawn instead.
 			V1zir.LOGGER.warn("Model warm-up stopped", e);

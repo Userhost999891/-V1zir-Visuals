@@ -35,7 +35,8 @@ public enum KnifeType {
 	/** Size in hand relative to the others: small knives are drawn up a little, as shooters do with theirs. */
 	final float viewScale;
 	private final Model model;
-	private KnifeMesh view;
+	/** Built by ModelWarmup's thread or the render thread, whichever asks first. */
+	private volatile KnifeMesh view;
 	private KnifeMesh world;
 
 	KnifeType(String title, Grip grip, Model model, float viewScale) {
@@ -53,10 +54,17 @@ public enum KnifeType {
 		return title;
 	}
 
-	/** The detailed model (first person, previews). */
+	/**
+	 * The detailed model (first person, previews), built the first time it is needed: soon after the game starts, on
+	 * ModelWarmup's thread, so the Knives tab does not stop the game to build its cards' knives.
+	 */
 	public KnifeMesh mesh() {
-		if (view == null) view = model.build(1f);
-		return view;
+		KnifeMesh built = view;
+		if (built != null) return built;
+		synchronized (this) {
+			if (view == null) view = model.build(1f);
+			return view;
+		}
 	}
 
 	/** The light model, for knives in third person. */
