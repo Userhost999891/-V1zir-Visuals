@@ -2660,8 +2660,12 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("knife-bayonet");
 
 		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.KNIVES.ordinal()));
-		context.setScreen(ClickGuiScreen::new);
-		context.waitTicks(30);
+		// The click GUI's first open in this game: what its first frames are spent on.
+		profiled("clickgui-first", () -> {
+			context.setScreen(ClickGuiScreen::new);
+			context.waitTicks(2);
+		});
+		context.waitTicks(28);
 		context.takeScreenshot("clickgui-tab-knives");
 		context.setScreen(() -> null);
 		context.runOnClient(client -> {
