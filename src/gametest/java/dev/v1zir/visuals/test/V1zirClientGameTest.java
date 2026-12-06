@@ -14,6 +14,7 @@ import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.chat.MqttTransport;
 import dev.v1zir.visuals.compat.voicechat.MusicFeed;
 import dev.v1zir.visuals.controller.Controller;
+import dev.v1zir.visuals.gui.EntityPicture;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.gui.menu.AddAccountScreen;
 import dev.v1zir.visuals.gui.menu.BootScreen;
@@ -3842,7 +3843,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	private static void guiCost(ClientGameTestContext context) {
 		context.setScreen(() -> null);
 		context.waitTicks(10);
-		guiCostLine(context, "no-screen", false);
+		guiCostLine(context, "no-screen", STILL);
 		for (Theme.Style style : new Theme.Style[]{Theme.Style.GLASS, Theme.Style.NORMAL}) {
 			context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(style.title()));
 			Category[] tabs = style == Theme.Style.GLASS
@@ -3855,16 +3856,18 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 				context.setScreen(ClickGuiScreen::new);
 				context.waitTicks(30);
 				String scene = style.name().toLowerCase(Locale.ROOT) + "-" + category.name().toLowerCase(Locale.ROOT);
-				if (style == Theme.Style.GLASS && category == Category.VISUALS) profiled("clickgui", () -> guiCostLine(context, scene, false));
-				else if (style == Theme.Style.GLASS && category == Category.PETS) profiled("clickgui-pets", () -> guiCostLine(context, scene, false));
-				else guiCostLine(context, scene, false);
+				if (style == Theme.Style.GLASS && category == Category.VISUALS) profiled("clickgui", () -> guiCostLine(context, scene, STILL));
+				else if (style == Theme.Style.GLASS && category == Category.PETS) profiled("clickgui-pets", () -> guiCostLine(context, scene, STILL));
+				else guiCostLine(context, scene, STILL);
 				// As it is used: the pointer going over the cards (hover, tooltips, pictures turning).
-				if (style == Theme.Style.GLASS && (category == Category.VISUALS || category == Category.PETS)) {
-					if (category == Category.VISUALS) profiled("clickgui-mouse", () -> guiCostLine(context, scene + "-mouse", true));
-					else guiCostLine(context, scene + "-mouse", true);
+				if (style == Theme.Style.GLASS && (category == Category.VISUALS || category == Category.PETS || category == Category.COSMETICS
+					|| category == Category.CHARACTERS || category == Category.EMOTES)) {
+					if (category == Category.VISUALS) profiled("clickgui-mouse", () -> guiCostLine(context, scene + "-mouse", POINTER));
+					else guiCostLine(context, scene + "-mouse", POINTER);
 				}
 			}
 		}
+		previewTextures(context);
 		context.setScreen(() -> null);
 		context.runOnClient(client -> {
 			ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title());
@@ -3955,22 +3958,70 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		System.out.printf(Locale.ROOT, "V1ZIR-GUIOPEN %-10s made %6.1f ms  shown %6.1f ms  frames after:%s%n", label, made[0], made[1], frames);
 	}
 
+	/** guiCostLine's scenes: the GUI left alone, the pointer sweeping over it, the wheel scrolling the cards up and down. */
+	private static final int STILL = 0;
+	private static final int POINTER = 1;
+	private static final int WHEEL = 2;
+
+	/**
+	 * The textures the GUI's 3D pictures make (the game makes one again whenever a picture's size changes): while a
+	 * tab opens and its cards grow in, while its cards scroll and while the pointer goes over them, with the pictures'
+	 * canvases of a steady size and, to compare, with their rectangles taken as they were.
+	 */
+	private static void previewTextures(ClientGameTestContext context) {
+		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title()));
+		for (boolean steady : new boolean[]{false, true}) {
+			for (Category category : new Category[]{Category.PETS, Category.COSMETICS}) {
+				String scene = (steady ? "steady-" : "exact-") + category.name().toLowerCase(Locale.ROOT);
+				context.setScreen(() -> null);
+				context.runOnClient(client -> {
+					EntityPicture.steady = steady;
+					setStatic(ClickGuiScreen.class, "tab", category.ordinal());
+				});
+				context.waitTicks(2);
+				context.runOnClient(client -> {
+					HitchMonitor.resetTotals();
+					HitchMonitor.traceTextures(true);
+				});
+				context.setScreen(ClickGuiScreen::new);
+				context.waitTicks(30);
+				context.runOnClient(client -> {
+					long made = Math.round(HitchMonitor.texturesPerFrame() * HitchMonitor.totalFrames());
+					List<String> makers = HitchMonitor.textureMakers();
+					System.out.printf(Locale.ROOT, "V1ZIR-GUIOPENTEX %-18s %4d textures made in %d frames as the tab opened%s%n", scene, made,
+						HitchMonitor.totalFrames(), makers.isEmpty() ? "" : ": " + String.join(" | ", makers.subList(0, Math.min(3, makers.size()))));
+					HitchMonitor.traceTextures(false);
+				});
+				guiCostLine(context, scene + "-scroll", WHEEL);
+				guiCostLine(context, scene + "-mouse", POINTER);
+			}
+		}
+		context.runOnClient(client -> EntityPicture.steady = true);
+		context.setScreen(() -> null);
+	}
+
 	/**
 	 * One line of guiCost: frames, the processor's parts of a frame, the elements, the memory the render thread made a
-	 * frame and the collector's pauses, over BENCH_TICKS ticks; with mouse, the pointer sweeps over the window meanwhile.
+	 * frame and the collector's pauses, over BENCH_TICKS ticks; with POINTER, the pointer sweeps over the window
+	 * meanwhile, with WHEEL it rests over the cards and scrolls them down and up. Where textures were made, another
+	 * line says from where.
 	 */
-	private static void guiCostLine(ClientGameTestContext context, String scene, boolean mouse) {
+	private static void guiCostLine(ClientGameTestContext context, String scene, int motion) {
 		int[] window = context.computeOnClient(client -> new int[]{client.getWindow().getWidth(), client.getWindow().getHeight()});
 		long[] start = context.computeOnClient(client -> {
 			frameLog(client).clear();
 			HitchMonitor.resetTotals();
+			HitchMonitor.traceTextures(true);
 			long[] gc = collections();
 			return new long[]{Render2D.submitted(), threadAllocated(), gc[0], gc[1]};
 		});
 		List<Long> frames = new ArrayList<>();
+		if (motion == WHEEL) context.getInput().setCursorPos(window[0] * 0.72, window[1] * 0.55);
 		for (int i = 0; i < BENCH_TICKS; i++) {
-			if (mouse) {
+			if (motion == POINTER) {
 				context.getInput().setCursorPos(window[0] * (0.5 + 0.32 * Math.sin(i * 0.37)), window[1] * (0.5 + 0.28 * Math.sin(i * 0.23 + 1.0)));
+			} else if (motion == WHEEL && i % 2 == 0) {
+				context.getInput().scroll((i / 10) % 2 == 0 ? -1.0 : 1.0);
 			}
 			context.waitTick();
 			context.runOnClient(client -> {
@@ -3988,14 +4039,20 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 				(Render2D.submitted() - start[0]) / counted, HitchMonitor.texturesPerFrame(),
 				(threadAllocated() - start[1]) / 1024.0 / counted, gc[0] - start[2], gc[1] - start[3], GpuTimer.ms(GpuTimer.GUI), GpuTimer.ms(GpuTimer.BLUR));
 		});
+		List<String> makers = context.computeOnClient(client -> {
+			List<String> list = HitchMonitor.textureMakers();
+			HitchMonitor.traceTextures(false);
+			return list;
+		});
 		// The pointer back off the window, so the scenes after this one are not hovered.
-		if (mouse) context.getInput().setCursorPos(1, 1);
+		if (motion != STILL) context.getInput().setCursorPos(1, 1);
 		frames.sort(null);
 		long total = 0L;
 		for (long nanos : frames) total += nanos;
 		double ms = frames.isEmpty() ? 0.0 : total / 1.0e6 / frames.size();
 		double p99 = frames.isEmpty() ? 0.0 : frames.get(Math.min(frames.size() - 1, (int) (frames.size() * 0.99))) / 1.0e6;
 		System.out.printf(Locale.ROOT, "V1ZIR-GUICOST %-18s %8.2f ms/frame %8.2f ms p99  %s%n", scene, ms, p99, parts);
+		if (!makers.isEmpty()) System.out.printf(Locale.ROOT, "V1ZIR-GUITEX %-18s %s%n", scene, String.join(" | ", makers.subList(0, Math.min(4, makers.size()))));
 	}
 
 	/** A letter typed by chance (W, trying to walk) goes into the search; the GUI's own key (Right Shift) still closes it. */

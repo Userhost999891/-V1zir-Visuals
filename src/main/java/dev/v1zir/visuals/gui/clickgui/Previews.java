@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.gui.clickgui;
 
+import dev.v1zir.visuals.gui.EntityPicture;
 import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.model.ModelAsset;
 import dev.v1zir.visuals.render.model.Wearable;
@@ -14,9 +15,7 @@ import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix3x2f;
 import org.joml.Quaternionf;
-import org.joml.Vector2f;
 import org.joml.Vector3f;
 
 /**
@@ -27,8 +26,6 @@ import org.joml.Vector3f;
  */
 final class Previews {
 	private static final float DEG = (float) (Math.PI / 180.0);
-	private static final Vector2f CORNER_A = new Vector2f();
-	private static final Vector2f CORNER_B = new Vector2f();
 
 	private Previews() {
 	}
@@ -114,7 +111,7 @@ final class Previews {
 		if (state instanceof ArmedEntityRenderState armed) armed.handSwingProgress = 0f;
 	}
 
-	/** Entity pictures are placed in screen space: the rectangle through the GUI's own transform. */
+	/** The picture of state in the rectangle (EntityPicture), its middle in the rectangle's. */
 	private static void place(DrawContext ctx, EntityRenderState state, float x, float y, float w, float h, float pitch, float perBlock) {
 		place(ctx, state, x, y, w, h, pitch, perBlock, state.height / 2f + 0.05f);
 	}
@@ -122,16 +119,9 @@ final class Previews {
 	/** The same, the point centreY blocks above the entity's feet in the middle of the rectangle. */
 	private static void place(DrawContext ctx, EntityRenderState state, float x, float y, float w, float h, float pitch, float perBlock,
 							  float centreY) {
-		Matrix3x2f m = ctx.getMatrices();
-		m.transformPosition(x, y, CORNER_A);
-		m.transformPosition(x + w, y + h, CORNER_B);
-		float scale = (float) Math.sqrt(m.m00 * m.m00 + m.m01 * m.m01);
-		float size = h * perBlock * scale;
 		Quaternionf rotation = new Quaternionf().rotationZ((float) Math.PI);
 		Quaternionf camera = new Quaternionf().rotationX(pitch * DEG);
 		rotation.mul(camera);
-		Vector3f translation = new Vector3f(0f, centreY, 0f);
-		ctx.addEntity(state, size, translation, rotation, camera, (int) CORNER_A.x, (int) CORNER_A.y, (int) Math.ceil(CORNER_B.x),
-			(int) Math.ceil(CORNER_B.y));
+		EntityPicture.add(ctx, state, x, y, w, h, h * perBlock, new Vector3f(0f, centreY, 0f), rotation, camera);
 	}
 }

@@ -9,8 +9,12 @@ import javax.management.NotificationEmitter;
 import javax.management.openmbean.CompositeData;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Finds what is behind sudden drops of the frame rate (hitches): a frame that takes far longer than those around it.
@@ -64,6 +68,8 @@ public final class HitchMonitor {
 	 */
 	private static int texturesThisFrame;
 	private static long texturesTotal;
+	/** The game test: how often textures were made from each place (traceTextures), or null. */
+	private static Map<String, Integer> textureMakers;
 	private static long lastFrame;
 	private static float usual = 16_000_000f;
 	private static long lastLogged;
@@ -147,9 +153,41 @@ public final class HitchMonitor {
 		spent[part] += System.nanoTime() - begun;
 	}
 
-	/** A texture was made on the graphics card (GlStateManagerMixin). */
+	/** A texture was made on the graphics card (TextureCountMixin). */
 	public static void textureMade() {
 		texturesThisFrame++;
+		Map<String, Integer> makers = textureMakers;
+		if (makers != null) makers.merge(maker(), 1, Integer::sum);
+	}
+
+	/** The game test: from now on, notes where each texture is made, until traceTextures(false). */
+	public static void traceTextures(boolean on) {
+		textureMakers = on ? new HashMap<>() : null;
+	}
+
+	/** The game test: where the textures made since traceTextures(true) were made, the most first, each with its count. */
+	public static List<String> textureMakers() {
+		Map<String, Integer> makers = textureMakers;
+		if (makers == null) return List.of();
+		List<Map.Entry<String, Integer>> sorted = new ArrayList<>(makers.entrySet());
+		sorted.sort(Map.Entry.<String, Integer>comparingByValue().reversed());
+		List<String> out = new ArrayList<>();
+		for (Map.Entry<String, Integer> entry : sorted) out.add(entry.getValue() + "x " + entry.getKey());
+		return out;
+	}
+
+	/** The first few calls outside the graphics code that led to the texture. */
+	private static String maker() {
+		StringBuilder out = new StringBuilder();
+		int shown = 0;
+		for (StackTraceElement frame : new Throwable().getStackTrace()) {
+			String type = frame.getClassName();
+			if (type.equals(HitchMonitor.class.getName()) || type.startsWith("com.mojang.blaze3d.")) continue;
+			if (shown > 0) out.append(" < ");
+			out.append(type.substring(type.lastIndexOf('.') + 1)).append('.').append(frame.getMethodName());
+			if (++shown == 6) break;
+		}
+		return out.toString();
 	}
 
 	/** Once per finished frame (Optimizations.endFrame). */

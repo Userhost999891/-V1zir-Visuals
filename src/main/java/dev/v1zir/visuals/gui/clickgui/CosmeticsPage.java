@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.gui.clickgui;
 
+import dev.v1zir.visuals.gui.EntityPicture;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
@@ -23,9 +24,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.texture.TextureSetup;
-import org.joml.Matrix3x2f;
 import org.joml.Quaternionf;
-import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
@@ -79,8 +78,6 @@ final class CosmeticsPage {
 	private static final Quaternionf ROTATION = new Quaternionf();
 	private static final Quaternionf CAMERA = new Quaternionf();
 	private static final Vector3f TRANSLATION = new Vector3f();
-	private static final Vector2f CORNER_A = new Vector2f();
-	private static final Vector2f CORNER_B = new Vector2f();
 
 	private final Consumer<Module> openSettings;
 	private final Scroller scroller = new Scroller();
@@ -271,18 +268,11 @@ final class CosmeticsPage {
 			living.height = living.height / living.baseScale;
 			living.baseScale = 1f;
 		}
-		// Entity previews are placed in screen space: take the rectangle through the GUI's own transform.
-		Matrix3x2f m = ctx.getMatrices();
-		m.transformPosition(x, y, CORNER_A);
-		m.transformPosition(x + w, y + h, CORNER_B);
-		float scale = (float) Math.sqrt(m.m00 * m.m00 + m.m01 * m.m01);
-		float size = h * 0.4f * scale;
 		ROTATION.rotationZ((float) Math.PI);
 		CAMERA.rotationX(pitch * DEG);
 		ROTATION.mul(CAMERA);
 		TRANSLATION.set(0f, state.height / 2f + 0.05f, 0f);
-		ctx.addEntity(state, size, TRANSLATION, ROTATION, CAMERA, (int) CORNER_A.x, (int) CORNER_A.y, (int) Math.ceil(CORNER_B.x),
-			(int) Math.ceil(CORNER_B.y));
+		EntityPicture.add(ctx, state, x, y, w, h, h * 0.4f, TRANSLATION, ROTATION, CAMERA);
 	}
 
 	/**

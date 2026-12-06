@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.gui.emote;
 
+import dev.v1zir.visuals.gui.EntityPicture;
 import dev.v1zir.visuals.render.emote.Emote;
 import dev.v1zir.visuals.render.emote.EmotePlayer;
 import dev.v1zir.visuals.render.emote.EmotePose;
@@ -21,7 +22,6 @@ import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fStack;
 import org.joml.Quaternionf;
-import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
@@ -64,8 +64,6 @@ public final class EmoteWheelScreen extends Screen {
 	private final Quaternionf[] rotations = new Quaternionf[SLOTS + 1];
 	private final Quaternionf[] cameras = new Quaternionf[SLOTS + 1];
 	private final Vector3f[] translations = new Vector3f[SLOTS + 1];
-	private final Vector2f cornerA = new Vector2f();
-	private final Vector2f cornerB = new Vector2f();
 
 	public EmoteWheelScreen(int openKey) {
 		super(Text.literal("Emotes"));
@@ -249,20 +247,13 @@ public final class EmoteWheelScreen extends Screen {
 		EmotePose pose = poses[index];
 		pose.show(emote, emote.loop ? emote.wrap(time) : time);
 		((MarkedRenderState) state).v1zir$setEmote(pose);
-		// Entity previews are placed in screen space: take the rectangle through the GUI's own transform.
-		Matrix3x2fStack m = ctx.getMatrices();
-		m.transformPosition(x, y, cornerA);
-		m.transformPosition(x + w, y + h, cornerB);
-		float scale = (float) Math.sqrt(m.m00 * m.m00 + m.m01 * m.m01);
-		float size = h * 0.42f * scale;
 		Quaternionf rotation = rotations[index];
 		Quaternionf camera = cameras[index];
 		rotation.rotationZ((float) Math.PI);
 		camera.rotationX(8f * DEG);
 		rotation.mul(camera);
 		translations[index].set(0f, state.height / 2f + 0.06f, 0f);
-		ctx.addEntity(state, size, translations[index], rotation, camera, (int) cornerA.x, (int) cornerA.y,
-			(int) Math.ceil(cornerB.x), (int) Math.ceil(cornerB.y));
+		EntityPicture.add(ctx, state, x, y, w, h, h * 0.42f, translations[index], rotation, camera);
 	}
 
 	private boolean keyDown(int key) {
