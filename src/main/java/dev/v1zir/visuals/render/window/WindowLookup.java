@@ -8,7 +8,6 @@ import com.sun.jna.platform.win32.WinUser;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
-import dev.v1zir.visuals.V1zir;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -73,7 +72,7 @@ public final class WindowLookup {
 					try {
 						found = apps();
 					} catch (RuntimeException | LinkageError e) {
-						V1zir.LOGGER.debug("Could not list the open apps", e);
+						// No list this time (JNA missing or a call refused): the last one stays.
 					} finally {
 						foundAt = System.currentTimeMillis();
 						looking.set(false);

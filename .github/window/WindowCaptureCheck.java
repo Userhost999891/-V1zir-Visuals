@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Base64;
+import java.util.List;
 
 /**
  * Window Screen's window search and capture on a real Windows desktop: Notepad opened, found by its file name, a line
@@ -26,6 +27,7 @@ public final class WindowCaptureCheck {
 	private static final String TEXT = "Aesthetic Visuals: Window Screen sees this line";
 
 	public static void main(String[] args) throws Exception {
+		openApps();
 		Process notepad = new ProcessBuilder("notepad.exe").start();
 		try {
 			WinDef.HWND window = null;
@@ -79,6 +81,32 @@ public final class WindowCaptureCheck {
 			notepad.destroyForcibly();
 			Runtime.getRuntime().exec(new String[]{"taskkill", "/IM", "notepad.exe", "/F"}).waitFor();
 		}
+	}
+
+	/**
+	 * The open apps as the click GUI asks for them every few seconds: at once, with the look through the desktop's windows
+	 * on a thread of its own (the first one with JNA's libraries loaded), and how long such a look takes when done here.
+	 */
+	private static void openApps() throws InterruptedException {
+		long start = System.nanoTime();
+		List<String> apps = WindowLookup.appsLater(0L);
+		double call = (System.nanoTime() - start) / 1e6;
+		int size = apps.size();
+		for (int i = 0; i < 100 && apps.isEmpty(); i++) {
+			Thread.sleep(50);
+			apps = WindowLookup.appsLater(Long.MAX_VALUE);
+		}
+		double listed = (System.nanoTime() - start) / 1e6;
+		double least = Double.MAX_VALUE, most = 0;
+		for (int i = 0; i < 5; i++) {
+			long look = System.nanoTime();
+			WindowLookup.apps();
+			double ms = (System.nanoTime() - look) / 1e6;
+			least = Math.min(least, ms);
+			most = Math.max(most, ms);
+		}
+		System.out.printf("WINDOW open apps: the call returned in %.2f ms (%d apps), the list from the background came after %.0f ms (%s); a look on the caller's thread takes %.2f to %.2f ms%n",
+			call, size, listed, apps, least, most);
 	}
 
 	/** user32's ClientToScreen, which JNA's User32 does not have. */
