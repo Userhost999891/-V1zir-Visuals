@@ -75,6 +75,7 @@
     "optimize.MinimizedMixin",
     "optimize.ParticleLimitMixin",
     "optimize.SignTextMixin",
+    "optimize.TextureCountMixin",
     "KeyboardInputMixin",
     "MouseInvoker",
     "ToastManagerMixin",

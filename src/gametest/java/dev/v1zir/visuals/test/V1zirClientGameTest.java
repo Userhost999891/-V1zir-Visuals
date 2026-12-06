@@ -128,6 +128,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.screen.CreditsScreen;
 import net.minecraft.client.gui.screen.ChatScreen;
@@ -173,6 +174,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -180,6 +182,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -3832,6 +3835,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 				context.waitTicks(30);
 				String scene = style.name().toLowerCase(Locale.ROOT) + "-" + category.name().toLowerCase(Locale.ROOT);
 				if (style == Theme.Style.GLASS && category == Category.VISUALS) profiled("clickgui", () -> guiCostLine(context, scene));
+				else if (style == Theme.Style.GLASS && category == Category.PETS) profiled("clickgui-pets", () -> guiCostLine(context, scene));
 				else guiCostLine(context, scene);
 			}
 		}
@@ -3847,6 +3851,36 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			}
 			for (Class<?> inner : GuiRenderState.class.getDeclaredClasses()) System.out.println("V1ZIR-GUISTATE inner " + inner.getName());
 		});
+		// How the game keeps the renderers of the GUI's 3D pictures (one per kind, or more), with the Pets tab open.
+		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.PETS.ordinal()));
+		context.setScreen(ClickGuiScreen::new);
+		context.waitTicks(20);
+		context.runOnClient(client -> {
+			try {
+				Object renderer = null;
+				for (Field field : client.gameRenderer.getClass().getDeclaredFields()) {
+					if (field.getType() != GuiRenderer.class) continue;
+					field.setAccessible(true);
+					renderer = field.get(client.gameRenderer);
+				}
+				if (renderer == null) {
+					System.out.println("V1ZIR-GUIRENDERER none found");
+					return;
+				}
+				for (Field field : GuiRenderer.class.getDeclaredFields()) {
+					if (Modifier.isStatic(field.getModifiers())) continue;
+					field.setAccessible(true);
+					Object v = field.get(renderer);
+					String value = v instanceof Map<?, ?> map ? "map of " + map.size() + " " + map : v instanceof Collection<?> list ? "collection of " + list.size()
+						: String.valueOf(v);
+					System.out.println("V1ZIR-GUIRENDERER " + field.getType().getSimpleName() + " " + field.getName() + " = "
+						+ (value.length() > 400 ? value.substring(0, 400) : value));
+				}
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				System.out.println("V1ZIR-GUIRENDERER failed: " + e);
+			}
+		});
+		context.setScreen(() -> null);
 		context.waitTicks(5);
 	}
 
@@ -3913,10 +3947,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 		String parts = context.computeOnClient(client -> {
 			long counted = Math.max(1L, HitchMonitor.totalFrames());
-			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  card: GUI %6.1f ms  blur %5.1f ms",
+			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  %5.2f textures made  card: GUI %6.1f ms  blur %5.1f ms",
 				HitchMonitor.averageMs(HitchMonitor.MENU), HitchMonitor.averageMs(HitchMonitor.SCREEN), HitchMonitor.averageMs(HitchMonitor.DRAW),
-				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, GpuTimer.ms(GpuTimer.GUI),
-				GpuTimer.ms(GpuTimer.BLUR));
+				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, HitchMonitor.texturesPerFrame(),
+				GpuTimer.ms(GpuTimer.GUI), GpuTimer.ms(GpuTimer.BLUR));
 		});
 		frames.sort(null);
 		long total = 0L;

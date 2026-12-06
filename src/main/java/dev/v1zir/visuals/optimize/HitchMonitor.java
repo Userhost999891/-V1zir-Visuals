@@ -49,6 +49,12 @@ public final class HitchMonitor {
 	/** Each part's time over the frames since resetTotals, and how many frames that was (the game test reads them). */
 	private static final long[] totals = new long[PARTS.length];
 	private static long totalFrames;
+	/**
+	 * Textures made on the graphics card this frame and since resetTotals (GlStateManagerMixin). Settled frames make
+	 * none; one that makes some each frame (a picture drawn again at a new size) keeps the driver allocating.
+	 */
+	private static int texturesThisFrame;
+	private static long texturesTotal;
 	private static long lastFrame;
 	private static float usual = 16_000_000f;
 	private static long lastLogged;
@@ -111,6 +117,11 @@ public final class HitchMonitor {
 		spent[part] += System.nanoTime() - begun;
 	}
 
+	/** A texture was made on the graphics card (GlStateManagerMixin). */
+	public static void textureMade() {
+		texturesThisFrame++;
+	}
+
 	/** Once per finished frame (Optimizations.endFrame). */
 	public static void endFrame() {
 		long now = System.nanoTime();
@@ -128,6 +139,8 @@ public final class HitchMonitor {
 			totals[i] += spent[i];
 			spent[i] = 0L;
 		}
+		texturesTotal += texturesThisFrame;
+		texturesThisFrame = 0;
 		totalFrames++;
 		pauseNanos = 0L;
 		if (now - windowStart >= SUMMARY_NANOS) {
@@ -160,6 +173,12 @@ public final class HitchMonitor {
 	public static void resetTotals() {
 		for (int i = 0; i < totals.length; i++) totals[i] = 0L;
 		totalFrames = 0L;
+		texturesTotal = 0L;
+	}
+
+	/** Textures made on the graphics card per frame since resetTotals. */
+	public static double texturesPerFrame() {
+		return totalFrames == 0L ? 0.0 : (double) texturesTotal / totalFrames;
 	}
 
 	/** A part's average time per frame since resetTotals, in milliseconds. */
@@ -200,6 +219,7 @@ public final class HitchMonitor {
 			if (spent[i] >= 1_000_000L) parts.append(i == OURS ? "; " : ", ").append(PARTS[i]).append(' ').append(spent[i] / 1_000_000L).append(" ms");
 		}
 		long pause = pauseNanos;
+		if (texturesThisFrame > 0) parts.append("; ").append(texturesThisFrame).append(texturesThisFrame == 1 ? " texture" : " textures").append(" made");
 		String card = GpuTimer.measured() ? "; Aesthetic Visuals on the graphics card " + gpuParts(0.5f) : "";
 		V1zir.LOGGER.info("Hitch: a frame took {} ms (usually {} ms); V1zir's own work {} ms{}{}{}", frame / 1_000_000L,
 			String.format(Locale.ROOT, "%.1f", usual / 1.0e6f), ours / 1_000_000L, parts, pause > 0L ? "; garbage collection " + pause / 1_000_000L + " ms" : "", card);
