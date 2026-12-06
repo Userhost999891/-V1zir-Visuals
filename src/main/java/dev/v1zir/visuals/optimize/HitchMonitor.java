@@ -33,7 +33,15 @@ public final class HitchMonitor {
 	public static final int SCREEN = 5;
 	/** The game drawing the GUI's elements (GuiRenderer): sorting, vertices, the draws, on the processor. */
 	public static final int DRAW = 6;
-	private static final String[] PARTS = {"client tick", "world effects", "post effects", "HUD", "menus", "other screens", "drawing the GUI"};
+	/**
+	 * The game showing the finished frame (RenderSystem.flipFrame): the swap, where the processor waits while the graphics
+	 * card is frames behind or for V-Sync, and the window's events (keys and clicks handled there).
+	 */
+	public static final int SHOW = 7;
+	/** The wait for the next frame at a capped frame rate (Max Framerate, FramePacer). */
+	public static final int CAP = 8;
+	private static final String[] PARTS = {"client tick", "world effects", "post effects", "HUD", "menus", "other screens", "drawing the GUI",
+		"showing the frame", "the frame rate cap"};
 	/** Parts below this are the client's own work; the rest is timed to show where a frame goes. */
 	private static final int OURS = SCREEN;
 	/** A frame is a hitch from this long, and when it takes this many times the usual. */
@@ -88,6 +96,8 @@ public final class HitchMonitor {
 	private static long sessionNanos;
 	private static long sessionWorst;
 	private static String sessionWorstParts = "";
+	/** Each part's time over the session's frames. */
+	private static final long[] sessionSpent = new long[PARTS.length];
 	private static long sessionAllocated;
 	private static volatile int sessionPauses;
 	private static volatile long sessionPauseMs;
@@ -200,6 +210,7 @@ public final class HitchMonitor {
 		sessionWorst = 0L;
 		sessionWorstParts = "";
 		Arrays.fill(sessionFrameTimes, 0);
+		Arrays.fill(sessionSpent, 0L);
 		sessionPauses = 0;
 		sessionPauseMs = 0L;
 		sessionAllocated = allocatedBytes();
@@ -210,6 +221,7 @@ public final class HitchMonitor {
 		sessionFrames++;
 		sessionNanos += frame;
 		sessionFrameTimes[(int) Math.min(sessionFrameTimes.length - 1, frame / 250_000L)]++;
+		for (int i = 0; i < spent.length; i++) sessionSpent[i] += spent[i];
 		if (frame <= sessionWorst) return;
 		sessionWorst = frame;
 		StringBuilder parts = new StringBuilder();
@@ -223,9 +235,10 @@ public final class HitchMonitor {
 	}
 
 	/**
-	 * Ends the session: one line in the log (latest.log) with its frame rate, how even the frames came (the slowest
-	 * one in a hundred), the worst frame and its parts, the collector's pauses, the memory made a frame and the
-	 * client's passes on the graphics card. A session of a moment is not written. Render thread.
+	 * Ends the session: one line in the log (latest.log) with its frame rate, where a frame's time went on average
+	 * (the parts timed), how even the frames came (the slowest one in a hundred), the worst frame and its parts, the
+	 * collector's pauses, the memory made a frame and the client's passes on the graphics card. A session of a moment
+	 * is not written. Render thread.
 	 */
 	public static void sessionEnd() {
 		String name = session;
@@ -240,10 +253,16 @@ public final class HitchMonitor {
 		long allocated = allocatedBytes();
 		String memory = allocated >= 0L && sessionAllocated >= 0L
 			? String.format(Locale.ROOT, "; %.0f kB of memory made a frame", (allocated - sessionAllocated) / 1024.0 / sessionFrames) : "";
-		V1zir.LOGGER.info("{}: {} s, {} frames, {} ms a frame ({} FPS), the slowest 1 % {} ms or more, the worst {} ms ({}); garbage collection {} pauses, {} ms in all{}{}",
+		StringBuilder parts = new StringBuilder();
+		for (int i = 0; i < sessionSpent.length; i++) {
+			double ms = sessionSpent[i] / 1.0e6 / sessionFrames;
+			if (ms >= 0.05) parts.append(parts.length() == 0 ? "" : ", ").append(PARTS[i]).append(' ').append(String.format(Locale.ROOT, "%.2f", ms)).append(" ms");
+		}
+		V1zir.LOGGER.info("{}: {} s, {} frames, {} ms a frame ({} FPS{}), the slowest 1 % {} ms or more, the worst {} ms ({}); garbage collection {} pauses, {} ms in all{}{}",
 			name, String.format(Locale.ROOT, "%.1f", sessionNanos / 1.0e9), sessionFrames, String.format(Locale.ROOT, "%.1f", average),
-			Math.round(1000.0 / average), String.format(Locale.ROOT, "%.1f", bucket * 0.25), String.format(Locale.ROOT, "%.1f", sessionWorst / 1.0e6),
-			sessionWorstParts, sessionPauses, sessionPauseMs, memory, GpuTimer.measured() ? "; graphics card a frame: " + gpuParts(0.05f) : "");
+			Math.round(1000.0 / average), parts.length() == 0 ? "" : "; of that " + parts, String.format(Locale.ROOT, "%.1f", bucket * 0.25),
+			String.format(Locale.ROOT, "%.1f", sessionWorst / 1.0e6), sessionWorstParts, sessionPauses, sessionPauseMs, memory,
+			GpuTimer.measured() ? "; graphics card a frame: " + gpuParts(0.05f) : "");
 	}
 
 	/** Bytes this thread has made since it started, or -1 where Java does not say. */
@@ -285,6 +304,7 @@ public final class HitchMonitor {
 			for (int i = 1; i < OURS; i++) if (hitchParts[i] > hitchParts[most]) most = i;
 			return "Aesthetic Visuals' " + PARTS[most] + " (turn off heavy modules there)";
 		}
+		if (hitchTime > 0L && hitchParts[SHOW] * 2L > hitchTime) return "the graphics card or its driver: frames wait to be shown (lower the render distance or the shaders)";
 		return "Minecraft itself (chunks loading, the server, other mods), not Aesthetic Visuals";
 	}
 
@@ -300,9 +320,13 @@ public final class HitchMonitor {
 		lastLogged = now;
 		StringBuilder parts = new StringBuilder();
 		long ours = 0L;
+		boolean others = false;
 		for (int i = 0; i < spent.length; i++) {
 			if (i < OURS) ours += spent[i];
-			if (spent[i] >= 1_000_000L) parts.append(i == OURS ? "; " : ", ").append(PARTS[i]).append(' ').append(spent[i] / 1_000_000L).append(" ms");
+			if (spent[i] < 1_000_000L) continue;
+			// The client's own parts after its total, then the game's after a semicolon.
+			parts.append(i >= OURS && !others ? "; " : ", ").append(PARTS[i]).append(' ').append(spent[i] / 1_000_000L).append(" ms");
+			if (i >= OURS) others = true;
 		}
 		long pause = pauseNanos;
 		if (texturesThisFrame > 0) parts.append("; ").append(texturesThisFrame).append(texturesThisFrame == 1 ? " texture" : " textures").append(" made");

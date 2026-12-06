@@ -3982,9 +3982,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		String parts = context.computeOnClient(client -> {
 			long counted = Math.max(1L, HitchMonitor.totalFrames());
 			long[] gc = collections();
-			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  %5.2f textures made  %7.0f kB made  GC %d (%d ms)  card: GUI %6.1f ms  blur %5.1f ms",
+			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  showing %6.2f ms  cap %5.2f ms  %6d elements  %5.2f textures made  %7.0f kB made  GC %d (%d ms)  card: GUI %6.1f ms  blur %5.1f ms",
 				HitchMonitor.averageMs(HitchMonitor.MENU), HitchMonitor.averageMs(HitchMonitor.SCREEN), HitchMonitor.averageMs(HitchMonitor.DRAW),
-				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, HitchMonitor.texturesPerFrame(),
+				HitchMonitor.averageMs(HitchMonitor.HUD), HitchMonitor.averageMs(HitchMonitor.SHOW), HitchMonitor.averageMs(HitchMonitor.CAP),
+				(Render2D.submitted() - start[0]) / counted, HitchMonitor.texturesPerFrame(),
 				(threadAllocated() - start[1]) / 1024.0 / counted, gc[0] - start[2], gc[1] - start[3], GpuTimer.ms(GpuTimer.GUI), GpuTimer.ms(GpuTimer.BLUR));
 		});
 		// The pointer back off the window, so the scenes after this one are not hovered.
