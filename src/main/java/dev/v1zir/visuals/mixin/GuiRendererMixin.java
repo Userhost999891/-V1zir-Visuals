@@ -5,6 +5,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.v1zir.visuals.gui.PicturePool;
 import dev.v1zir.visuals.optimize.GpuTimer;
 import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.render.BackdropBlur;
@@ -15,7 +16,13 @@ import dev.v1zir.visuals.render.V1zirPipelines;
 import dev.v1zir.visuals.render.wallpaper.WallpaperRenderer;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.render.state.special.EntityGuiElementRenderState;
+import net.minecraft.client.gui.render.state.special.SpecialGuiElementRenderState;
+import net.minecraft.client.render.VertexConsumerProvider;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,9 +31,44 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GuiRenderer.class)
 public abstract class GuiRendererMixin {
+	@Shadow
+	@Final
+	private GuiRenderState state;
+	@Shadow
+	@Final
+	private VertexConsumerProvider.Immediate vertexConsumers;
+
 	/** When this frame's GUI began to be drawn (HitchMonitor). */
 	@Unique
 	private long v1zir$begun;
+	/** This renderer's entity pictures, each with a renderer that keeps a texture of its size (PicturePool). */
+	@Unique
+	private PicturePool v1zir$pictures;
+
+	@Inject(method = "prepareSpecialElements", at = @At("HEAD"))
+	private void v1zir$picturesBegin(CallbackInfo ci) {
+		if (v1zir$pictures == null) v1zir$pictures = new PicturePool(vertexConsumers);
+		v1zir$pictures.beginFrame();
+	}
+
+	@Inject(method = "prepareSpecialElements", at = @At("RETURN"))
+	private void v1zir$picturesEnd(CallbackInfo ci) {
+		if (v1zir$pictures != null) v1zir$pictures.endFrame();
+	}
+
+	/** Entity pictures are drawn by the pool's renderers instead of those the game gives out in turn. */
+	@Inject(method = "prepareSpecialElement", at = @At("HEAD"), cancellable = true)
+	private void v1zir$picture(SpecialGuiElementRenderState element, int scale, CallbackInfo ci) {
+		if (!(element instanceof EntityGuiElementRenderState picture) || v1zir$pictures == null) return;
+		v1zir$pictures.render(picture, state, scale);
+		ci.cancel();
+	}
+
+	@Inject(method = "close", at = @At("RETURN"))
+	private void v1zir$picturesClose(CallbackInfo ci) {
+		if (v1zir$pictures != null) v1zir$pictures.close();
+		v1zir$pictures = null;
+	}
 
 	/** Runs before any GUI pass is opened: uniform buffers can be mapped and the blur can render. */
 	@Inject(method = "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V", at = @At("HEAD"))
