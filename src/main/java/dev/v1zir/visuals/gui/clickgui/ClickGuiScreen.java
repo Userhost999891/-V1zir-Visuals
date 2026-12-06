@@ -9,6 +9,7 @@ import dev.v1zir.visuals.gui.hud.HudDrag;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.pack.PackMixer;
 import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
@@ -236,9 +237,17 @@ public final class ClickGuiScreen extends Screen {
 		if (initialized) return;
 		// First showing: the 3D open draws the window through WindowTransition; anything else stops a close still playing.
 		initialized = true;
+		// How smoothly its frames come while it is open goes to the log as it closes (HitchMonitor).
+		HitchMonitor.sessionStart(hudEditor ? "HUD editor" : "Click GUI");
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		if (!hudEditor && gui != null && gui.animations.on() && gui.openAnimation.is(ClickGuiModule.OPEN_3D)) WindowTransition.open(gui.speed());
 		else WindowTransition.finish();
+	}
+
+	@Override
+	public void removed() {
+		HitchMonitor.sessionEnd();
+		super.removed();
 	}
 
 	@Override

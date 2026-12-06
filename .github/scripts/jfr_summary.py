@@ -63,7 +63,13 @@ for path in sys.argv[1:]:
 	top(callers, len(native), 15, 'native time by the Java method that called it (render thread)')
 	allocations = collections.Counter()
 	sites = collections.Counter()
+	# A thread's first sample in a recording weighs all it made since its last sample before the recording began
+	# (gigabytes for the render thread): only the samples after it measure the recorded time.
+	sampled = set()
 	for e in events(path, 'jdk.ObjectAllocationSample'):
+		if e['thread'] not in sampled:
+			sampled.add(e['thread'])
+			continue
 		allocations[e['class']] += e['weight']
 		site = next((f for f in e['frames'] if 'v1zir' in f), None)
 		if site:

@@ -9,6 +9,7 @@ import javax.management.NotificationEmitter;
 import javax.management.openmbean.CompositeData;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -74,6 +75,23 @@ public final class HitchMonitor {
 	private static final long[] hitchParts = new long[PARTS.length];
 	private static boolean started;
 
+	/**
+	 * A session of one screen (the click GUI from opening to closing): its frames, how even they came, the worst of
+	 * them and what it was made of, the collector's pauses and the memory made a frame, written to the log as it ends.
+	 */
+	private static final long SESSION_MIN_NANOS = 2_000_000_000L;
+	/** Frame times in quarter milliseconds, up to 100 ms (the last bucket holds the longer ones). */
+	private static final int[] sessionFrameTimes = new int[400];
+	private static String session;
+	private static long sessionBegun;
+	private static long sessionFrames;
+	private static long sessionNanos;
+	private static long sessionWorst;
+	private static String sessionWorstParts = "";
+	private static long sessionAllocated;
+	private static volatile int sessionPauses;
+	private static volatile long sessionPauseMs;
+
 	private HitchMonitor() {
 	}
 
@@ -93,6 +111,8 @@ public final class HitchMonitor {
 					long ms = duration;
 					pauseNanos += ms * 1_000_000L;
 					if (ms > pauseWorstMs) pauseWorstMs = ms;
+					sessionPauses++;
+					sessionPauseMs += ms;
 					if (ms >= LONG_PAUSE_MS) {
 						longPauses++;
 						Runtime runtime = Runtime.getRuntime();
@@ -135,6 +155,7 @@ public final class HitchMonitor {
 			if (frame > MIN_HITCH_NANOS && frame > usual * HITCH_FACTOR) hitch(now, frame);
 			else usual += (Math.min(frame, MIN_HITCH_NANOS) - usual) * 0.05f;
 		}
+		if (session != null && frame > 0L && client.getOverlay() == null && client.isWindowFocused()) sessionFrame(frame);
 		for (int i = 0; i < spent.length; i++) {
 			totals[i] += spent[i];
 			spent[i] = 0L;
@@ -166,6 +187,71 @@ public final class HitchMonitor {
 			worst = 0L;
 			longPauses = 0;
 			pauseWorstMs = 0L;
+		}
+	}
+
+	/** Starts timing a screen's session (the click GUI as it opens); it ends with sessionEnd. Render thread. */
+	public static void sessionStart(String name) {
+		if (session != null) sessionEnd();
+		session = name;
+		sessionBegun = System.nanoTime();
+		sessionFrames = 0L;
+		sessionNanos = 0L;
+		sessionWorst = 0L;
+		sessionWorstParts = "";
+		Arrays.fill(sessionFrameTimes, 0);
+		sessionPauses = 0;
+		sessionPauseMs = 0L;
+		sessionAllocated = allocatedBytes();
+	}
+
+	/** A frame of the session; spent still holds its parts. */
+	private static void sessionFrame(long frame) {
+		sessionFrames++;
+		sessionNanos += frame;
+		sessionFrameTimes[(int) Math.min(sessionFrameTimes.length - 1, frame / 250_000L)]++;
+		if (frame <= sessionWorst) return;
+		sessionWorst = frame;
+		StringBuilder parts = new StringBuilder();
+		for (int i = 0; i < spent.length; i++) {
+			if (spent[i] < 500_000L) continue;
+			parts.append(parts.length() == 0 ? "" : ", ").append(PARTS[i]).append(' ').append(String.format(Locale.ROOT, "%.1f", spent[i] / 1.0e6)).append(" ms");
+		}
+		if (pauseNanos > 0L) parts.append(parts.length() == 0 ? "" : ", ").append("garbage collection ").append(pauseNanos / 1_000_000L).append(" ms");
+		if (texturesThisFrame > 0) parts.append(parts.length() == 0 ? "" : ", ").append(texturesThisFrame).append(" textures made");
+		sessionWorstParts = parts.length() == 0 ? "the game itself" : parts.toString();
+	}
+
+	/**
+	 * Ends the session: one line in the log (latest.log) with its frame rate, how even the frames came (the slowest
+	 * one in a hundred), the worst frame and its parts, the collector's pauses, the memory made a frame and the
+	 * client's passes on the graphics card. A session of a moment is not written. Render thread.
+	 */
+	public static void sessionEnd() {
+		String name = session;
+		if (name == null) return;
+		session = null;
+		if (System.nanoTime() - sessionBegun < SESSION_MIN_NANOS || sessionFrames < 10L) return;
+		// The time the slowest 1 % of frames take or more: what is felt as stutter.
+		long slowest = Math.max(1L, sessionFrames / 100L);
+		int bucket = sessionFrameTimes.length - 1;
+		for (long seen = sessionFrameTimes[bucket]; bucket > 0 && seen < slowest; ) seen += sessionFrameTimes[--bucket];
+		double average = sessionNanos / 1.0e6 / sessionFrames;
+		long allocated = allocatedBytes();
+		String memory = allocated >= 0L && sessionAllocated >= 0L
+			? String.format(Locale.ROOT, "; %.0f kB of memory made a frame", (allocated - sessionAllocated) / 1024.0 / sessionFrames) : "";
+		V1zir.LOGGER.info("{}: {} s, {} frames, {} ms a frame ({} FPS), the slowest 1 % {} ms or more, the worst {} ms ({}); garbage collection {} pauses, {} ms in all{}{}",
+			name, String.format(Locale.ROOT, "%.1f", sessionNanos / 1.0e9), sessionFrames, String.format(Locale.ROOT, "%.1f", average),
+			Math.round(1000.0 / average), String.format(Locale.ROOT, "%.1f", bucket * 0.25), String.format(Locale.ROOT, "%.1f", sessionWorst / 1.0e6),
+			sessionWorstParts, sessionPauses, sessionPauseMs, memory, GpuTimer.measured() ? "; graphics card a frame: " + gpuParts(0.05f) : "");
+	}
+
+	/** Bytes this thread has made since it started, or -1 where Java does not say. */
+	private static long allocatedBytes() {
+		try {
+			return ManagementFactory.getThreadMXBean() instanceof com.sun.management.ThreadMXBean bean ? bean.getCurrentThreadAllocatedBytes() : -1L;
+		} catch (Throwable e) {
+			return -1L;
 		}
 	}
 

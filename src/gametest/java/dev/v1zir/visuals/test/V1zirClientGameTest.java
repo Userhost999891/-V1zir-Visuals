@@ -172,6 +172,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -1370,6 +1372,22 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		double p99 = frames.isEmpty() ? 0.0 : frames.get(Math.min(frames.size() - 1, (int) (frames.size() * 0.99))) / 1.0e6;
 		int fps = ms > 0.0 ? (int) Math.round(1000.0 / ms) : 0;
 		System.out.printf(Locale.ROOT, "V1ZIR-BENCH %-26s %8.2f ms/frame  %4d fps  %8.2f ms p99  %5d frames%n", scene, ms, fps, p99, frames.size());
+	}
+
+	/** Bytes the calling thread has made since it started (-1 where Java does not say). */
+	private static long threadAllocated() {
+		return ManagementFactory.getThreadMXBean() instanceof com.sun.management.ThreadMXBean bean ? bean.getCurrentThreadAllocatedBytes() : -1L;
+	}
+
+	/** The collector's runs so far and their time in milliseconds, over all of its collectors. */
+	private static long[] collections() {
+		long count = 0L;
+		long millis = 0L;
+		for (GarbageCollectorMXBean bean : ManagementFactory.getGarbageCollectorMXBeans()) {
+			count += Math.max(0L, bean.getCollectionCount());
+			millis += Math.max(0L, bean.getCollectionTime());
+		}
+		return new long[]{count, millis};
 	}
 
 	/** Durations of the frames since the last clear, oldest first, in nanoseconds. */
@@ -3824,19 +3842,27 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	private static void guiCost(ClientGameTestContext context) {
 		context.setScreen(() -> null);
 		context.waitTicks(10);
-		guiCostLine(context, "no-screen");
+		guiCostLine(context, "no-screen", false);
 		for (Theme.Style style : new Theme.Style[]{Theme.Style.GLASS, Theme.Style.NORMAL}) {
 			context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(style.title()));
-			for (Category category : new Category[]{Category.VISUALS, Category.COMBAT, Category.HUD, Category.COSMETICS, Category.PETS,
-				Category.SETTINGS}) {
+			Category[] tabs = style == Theme.Style.GLASS
+				? new Category[]{Category.VISUALS, Category.COMBAT, Category.HUD, Category.KNIVES, Category.COSMETICS, Category.CHARACTERS,
+				Category.PETS, Category.EMOTES, Category.PACKS, Category.SETTINGS}
+				: new Category[]{Category.VISUALS, Category.COSMETICS, Category.PETS, Category.SETTINGS};
+			for (Category category : tabs) {
 				context.setScreen(() -> null);
 				context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", category.ordinal()));
 				context.setScreen(ClickGuiScreen::new);
 				context.waitTicks(30);
 				String scene = style.name().toLowerCase(Locale.ROOT) + "-" + category.name().toLowerCase(Locale.ROOT);
-				if (style == Theme.Style.GLASS && category == Category.VISUALS) profiled("clickgui", () -> guiCostLine(context, scene));
-				else if (style == Theme.Style.GLASS && category == Category.PETS) profiled("clickgui-pets", () -> guiCostLine(context, scene));
-				else guiCostLine(context, scene);
+				if (style == Theme.Style.GLASS && category == Category.VISUALS) profiled("clickgui", () -> guiCostLine(context, scene, false));
+				else if (style == Theme.Style.GLASS && category == Category.PETS) profiled("clickgui-pets", () -> guiCostLine(context, scene, false));
+				else guiCostLine(context, scene, false);
+				// As it is used: the pointer going over the cards (hover, tooltips, pictures turning).
+				if (style == Theme.Style.GLASS && (category == Category.VISUALS || category == Category.PETS)) {
+					if (category == Category.VISUALS) profiled("clickgui-mouse", () -> guiCostLine(context, scene + "-mouse", true));
+					else guiCostLine(context, scene + "-mouse", true);
+				}
 			}
 		}
 		context.setScreen(() -> null);
@@ -3929,15 +3955,23 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		System.out.printf(Locale.ROOT, "V1ZIR-GUIOPEN %-10s made %6.1f ms  shown %6.1f ms  frames after:%s%n", label, made[0], made[1], frames);
 	}
 
-	/** One line of guiCost: frames, the processor's parts of a frame and the elements, over BENCH_TICKS ticks. */
-	private static void guiCostLine(ClientGameTestContext context, String scene) {
+	/**
+	 * One line of guiCost: frames, the processor's parts of a frame, the elements, the memory the render thread made a
+	 * frame and the collector's pauses, over BENCH_TICKS ticks; with mouse, the pointer sweeps over the window meanwhile.
+	 */
+	private static void guiCostLine(ClientGameTestContext context, String scene, boolean mouse) {
+		int[] window = context.computeOnClient(client -> new int[]{client.getWindow().getWidth(), client.getWindow().getHeight()});
 		long[] start = context.computeOnClient(client -> {
 			frameLog(client).clear();
 			HitchMonitor.resetTotals();
-			return new long[]{Render2D.submitted()};
+			long[] gc = collections();
+			return new long[]{Render2D.submitted(), threadAllocated(), gc[0], gc[1]};
 		});
 		List<Long> frames = new ArrayList<>();
 		for (int i = 0; i < BENCH_TICKS; i++) {
+			if (mouse) {
+				context.getInput().setCursorPos(window[0] * (0.5 + 0.32 * Math.sin(i * 0.37)), window[1] * (0.5 + 0.28 * Math.sin(i * 0.23 + 1.0)));
+			}
 			context.waitTick();
 			context.runOnClient(client -> {
 				MultiValueDebugSampleLog log = frameLog(client);
@@ -3947,11 +3981,14 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 		String parts = context.computeOnClient(client -> {
 			long counted = Math.max(1L, HitchMonitor.totalFrames());
-			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  %5.2f textures made  card: GUI %6.1f ms  blur %5.1f ms",
+			long[] gc = collections();
+			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  %5.2f textures made  %7.0f kB made  GC %d (%d ms)  card: GUI %6.1f ms  blur %5.1f ms",
 				HitchMonitor.averageMs(HitchMonitor.MENU), HitchMonitor.averageMs(HitchMonitor.SCREEN), HitchMonitor.averageMs(HitchMonitor.DRAW),
 				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, HitchMonitor.texturesPerFrame(),
-				GpuTimer.ms(GpuTimer.GUI), GpuTimer.ms(GpuTimer.BLUR));
+				(threadAllocated() - start[1]) / 1024.0 / counted, gc[0] - start[2], gc[1] - start[3], GpuTimer.ms(GpuTimer.GUI), GpuTimer.ms(GpuTimer.BLUR));
 		});
+		// The pointer back off the window, so the scenes after this one are not hovered.
+		if (mouse) context.getInput().setCursorPos(1, 1);
 		frames.sort(null);
 		long total = 0L;
 		for (long nanos : frames) total += nanos;
