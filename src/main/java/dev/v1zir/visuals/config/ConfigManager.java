@@ -18,11 +18,18 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Saves modules, settings, keybinds, favourites, HUD positions, GUI layout, wallpapers and the last world played to
@@ -35,6 +42,12 @@ import java.util.List;
 public final class ConfigManager {
 	public static final String DEFAULT_PROFILE = "Default";
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	/** Writes config.json off the game's thread, one save at a time and in order (save, flush). */
+	private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(task -> {
+		Thread thread = new Thread(task, "V1zir config writer");
+		thread.setDaemon(true);
+		return thread;
+	});
 	private static String profile = DEFAULT_PROFILE;
 
 	private ConfigManager() {
@@ -130,6 +143,10 @@ public final class ConfigManager {
 		return modules;
 	}
 
+	/**
+	 * Saves the live state: gathered here, written to config.json on a thread of its own (the click GUI saves as it
+	 * closes, and a file written on the game's thread holds up the frame), one save after another in order.
+	 */
 	public static void save() {
 		JsonObject root = new JsonObject();
 		root.addProperty("version", V1zir.version());
@@ -139,13 +156,33 @@ public final class ConfigManager {
 		root.add("optimizations", Optimizations.toJson());
 		root.add("wallpapers", Wallpapers.toJson());
 		root.add("lastPlayed", LastPlayed.toJson());
-		write(file(), root);
+		Path path = file();
+		WRITER.execute(() -> write(path, root));
 	}
 
+	/** Waits (a few seconds at most) until the saves so far are written: as the game closes. */
+	public static void flush() {
+		try {
+			WRITER.submit(() -> {
+			}).get(5, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} catch (ExecutionException | TimeoutException e) {
+			V1zir.LOGGER.warn("The settings may not have been written: {}", e.toString());
+		}
+	}
+
+	/** Writes the file whole or not at all: into a file beside it first, then put in its place. */
 	private static boolean write(Path path, JsonObject json) {
 		try {
 			Files.createDirectories(path.getParent());
-			Files.writeString(path, GSON.toJson(json), StandardCharsets.UTF_8);
+			Path temp = path.resolveSibling(path.getFileName() + ".tmp");
+			Files.writeString(temp, GSON.toJson(json), StandardCharsets.UTF_8);
+			try {
+				Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+			}
 			return true;
 		} catch (IOException e) {
 			V1zir.LOGGER.error("Could not save {}", path, e);

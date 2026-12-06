@@ -118,6 +118,7 @@ public final class V1zirClient implements ClientModInitializer {
 		GpuOption.register();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
 			ConfigManager.save();
+			ConfigManager.flush();
 			// Contacts see this account go offline now, not when the relay notices the dropped connection.
 			Messages.stop();
 			// Your look leaves the relay with you.
