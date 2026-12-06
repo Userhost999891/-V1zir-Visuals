@@ -3,6 +3,7 @@ package dev.v1zir.visuals.render.model;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.render.cosmetic.Cosmetic;
 import dev.v1zir.visuals.render.cosmetic.TextureCape;
+import dev.v1zir.visuals.render.knife.KnifePreview;
 import dev.v1zir.visuals.render.knife.KnifeType;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
@@ -12,10 +13,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Reads every model the click GUI's library tabs and the cosmetics show (the characters, the model pets, bkclient's
- * cosmetics, this mod's own cosmetics' meshes and the knives) on a quiet thread of its own soon after the game starts, so the
- * tabs open and the cards come in without the game stopping to read them. Their textures (and the capes') are then
- * loaded a few at a time on the client's ticks (tick), once the game has finished loading, so they are all there
- * when the tabs open. Started once.
+ * cosmetics, this mod's own cosmetics' meshes and the knives, with the knives' vertices as their previews upload them)
+ * on a quiet thread of its own soon after the game starts, so the tabs open and the cards come in without the game
+ * stopping to read them. Their textures (and the capes') are then loaded a few at a time on the client's ticks (tick),
+ * once the game has finished loading, so they are all there when the tabs open. Started once.
  */
 public final class ModelWarmup {
 	private static boolean started;
@@ -84,7 +85,8 @@ public final class ModelWarmup {
 				loaded++;
 			}
 			long knivesStart = System.nanoTime();
-			for (KnifeType type : KnifeType.values()) type.mesh();
+			// Each knife's mesh, and its vertices as the Knives tab's previews upload them.
+			for (KnifeType type : KnifeType.values()) KnifePreview.prepare(type);
 			V1zir.LOGGER.info("Read {} models in {} ms, the knives' {} in {} ms", loaded, (knivesStart - start) / 1_000_000L,
 				KnifeType.values().length, (System.nanoTime() - knivesStart) / 1_000_000L);
 		} catch (RuntimeException e) {

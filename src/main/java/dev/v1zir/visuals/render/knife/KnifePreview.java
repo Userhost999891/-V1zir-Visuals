@@ -19,8 +19,10 @@ import org.joml.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
  * Knife previews of the Knives tab: a knife lit like a studio shot, rendered into a colour and depth target of its own
@@ -48,6 +50,9 @@ public final class KnifePreview {
 	private static final GpuBuffer[] BUFFERS = new GpuBuffer[TYPES.length];
 	/** Per type: the centre of the model (x, y, z), its length along x and its height along y, cm. */
 	private static final float[][] FRAMES = new float[TYPES.length][];
+	/** Per type: its vertices written out ahead on ModelWarmup's thread (prepare), or UPLOADED once on the GPU. */
+	private static final AtomicReferenceArray<Object> WRITTEN = new AtomicReferenceArray<>(TYPES.length);
+	private static final Object UPLOADED = new Object();
 	private static final Params PARAMS = new Params();
 	private static final Matrix4f BASE = new Matrix4f();
 	private static final GpuBufferSlice[] SLICES = new GpuBufferSlice[8];
@@ -176,48 +181,70 @@ public final class KnifePreview {
 	}
 
 	/**
-	 * The knife's triangles as a vertex buffer, built the first time: the indexed mesh written out triangle by
-	 * triangle, so every part is the same range of vertices as of indices. UV1 carries the material; the finish
-	 * comes with the uniform block, so one buffer serves every finish.
+	 * Writes a knife's vertices out as the GPU takes them, ahead and on any thread (ModelWarmup's): its first preview
+	 * then only uploads them, instead of the render thread writing out thousands of vertices for every knife in view as
+	 * the Knives tab first opens.
 	 */
+	public static void prepare(KnifeType type) {
+		int t = type.ordinal();
+		if (WRITTEN.get(t) == null) WRITTEN.compareAndSet(t, null, write(type.mesh()));
+	}
+
+	/** The knife's triangles as a vertex buffer, uploaded the first time (written out now unless prepare did it). */
 	private static GpuBuffer buffer(KnifeType type, KnifeMesh mesh) {
 		int t = type.ordinal();
 		if (BUFFERS[t] != null) return BUFFERS[t];
-		float[] data = mesh.data;
-		int[] indices = mesh.indices;
-		float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
-		float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
-		ByteBuffer bytes = MemoryUtil.memAlloc(Math.max(1, indices.length) * STRIDE);
+		Written written = WRITTEN.getAndSet(t, UPLOADED) instanceof Written ahead ? ahead : write(mesh);
+		ByteBuffer bytes = MemoryUtil.memAlloc(Math.max(1, written.bytes().remaining()));
 		try {
-			for (int v : indices) {
-				int o = v * KnifeMesh.FLOATS;
-				float x = data[o];
-				float y = data[o + 1];
-				float z = data[o + 2];
-				minX = Math.min(minX, x);
-				minY = Math.min(minY, y);
-				minZ = Math.min(minZ, z);
-				maxX = Math.max(maxX, x);
-				maxY = Math.max(maxY, y);
-				maxZ = Math.max(maxZ, z);
-				int c = mesh.color[v];
-				bytes.putFloat(x).putFloat(y).putFloat(z);
-				bytes.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
-				bytes.putFloat(data[o + 6]).putFloat(data[o + 7]);
-				bytes.putShort((short) mesh.material[v]).putShort((short) 0);
-				bytes.putShort((short) 240).putShort((short) 240);
-				bytes.put(normalByte(data[o + 3])).put(normalByte(data[o + 4])).put(normalByte(data[o + 5])).put((byte) 0);
-			}
-			bytes.flip();
+			bytes.put(written.bytes()).flip();
 			BUFFERS[t] = RenderSystem.getDevice().createBuffer(() -> "V1zir knife " + type.title(), USAGE_VERTEX, bytes);
 		} finally {
 			MemoryUtil.memFree(bytes);
 		}
+		FRAMES[t] = written.frame();
+		return BUFFERS[t];
+	}
+
+	/** A knife's vertices as the GPU takes them, and its frame (FRAMES). */
+	private record Written(ByteBuffer bytes, float[] frame) {
+	}
+
+	/**
+	 * The indexed mesh written out triangle by triangle, so every part is the same range of vertices as of indices. UV1
+	 * carries the material; the finish comes with the uniform block, so one buffer serves every finish.
+	 */
+	private static Written write(KnifeMesh mesh) {
+		float[] data = mesh.data;
+		int[] indices = mesh.indices;
+		float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
+		float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+		// The byte order the GPU buffer is uploaded in (a heap buffer is big-endian unless told).
+		ByteBuffer bytes = ByteBuffer.allocate(Math.max(1, indices.length) * STRIDE).order(ByteOrder.nativeOrder());
+		for (int v : indices) {
+			int o = v * KnifeMesh.FLOATS;
+			float x = data[o];
+			float y = data[o + 1];
+			float z = data[o + 2];
+			minX = Math.min(minX, x);
+			minY = Math.min(minY, y);
+			minZ = Math.min(minZ, z);
+			maxX = Math.max(maxX, x);
+			maxY = Math.max(maxY, y);
+			maxZ = Math.max(maxZ, z);
+			int c = mesh.color[v];
+			bytes.putFloat(x).putFloat(y).putFloat(z);
+			bytes.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+			bytes.putFloat(data[o + 6]).putFloat(data[o + 7]);
+			bytes.putShort((short) mesh.material[v]).putShort((short) 0);
+			bytes.putShort((short) 240).putShort((short) 240);
+			bytes.put(normalByte(data[o + 3])).put(normalByte(data[o + 4])).put(normalByte(data[o + 5])).put((byte) 0);
+		}
+		bytes.flip();
 		if (indices.length == 0) {
 			minX = minY = minZ = maxX = maxY = maxZ = 0f;
 		}
-		FRAMES[t] = new float[] {(minX + maxX) / 2f, (minY + maxY) / 2f, (minZ + maxZ) / 2f, maxX - minX, maxY - minY};
-		return BUFFERS[t];
+		return new Written(bytes, new float[] {(minX + maxX) / 2f, (minY + maxY) / 2f, (minZ + maxZ) / 2f, maxX - minX, maxY - minY});
 	}
 
 	private static byte normalByte(float n) {
