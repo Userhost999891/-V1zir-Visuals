@@ -8,6 +8,7 @@ import com.sun.jna.platform.win32.WinUser;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
+import dev.v1zir.visuals.V1zir;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -15,6 +16,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The windows of the apps open on Windows (Window Screen): the largest visible, titled window of an app by its file
@@ -38,15 +42,60 @@ public final class WindowLookup {
 	private static final int DWMWA_CLOAKED = 14;
 	/** Windows smaller than this (pixels across or down) are not an app's window. */
 	private static final int MIN_SIZE = 80;
+	private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 	/** The game's window while an app clicked from it is held behind it, and until when (0 when not held). */
 	private static volatile WinDef.HWND game;
 	private static volatile long frontUntil;
+	/** The apps last found with a window open (appsLater), when that look ended, and whether one is under way. */
+	private static volatile List<String> found = List.of();
+	private static volatile long foundAt;
+	private static final AtomicBoolean looking = new AtomicBoolean();
+	@Nullable
+	private static ExecutorService looker;
 
 	private WindowLookup() {
 	}
 
 	public static boolean supported() {
-		return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+		return WINDOWS;
+	}
+
+	/**
+	 * The apps with a window open as last found, and a new look in the background when that one is older than maxAge
+	 * milliseconds. Going through every window on the desktop (often hundreds, each asked several things) takes many
+	 * milliseconds, the first time far more: on the game's thread it made the click GUI stutter every few seconds.
+	 * Empty until the first look is done. Any thread.
+	 */
+	public static List<String> appsLater(long maxAge) {
+		if (supported() && System.currentTimeMillis() - foundAt >= maxAge && looking.compareAndSet(false, true)) {
+			try {
+				looker().execute(() -> {
+					try {
+						found = apps();
+					} catch (RuntimeException | LinkageError e) {
+						V1zir.LOGGER.debug("Could not list the open apps", e);
+					} finally {
+						foundAt = System.currentTimeMillis();
+						looking.set(false);
+					}
+				});
+			} catch (RuntimeException e) {
+				looking.set(false);
+			}
+		}
+		return found;
+	}
+
+	private static synchronized ExecutorService looker() {
+		if (looker == null) {
+			looker = Executors.newSingleThreadExecutor(task -> {
+				Thread thread = new Thread(task, "V1zir open apps");
+				thread.setDaemon(true);
+				thread.setPriority(Thread.NORM_PRIORITY - 1);
+				return thread;
+			});
+		}
+		return looker;
 	}
 
 	/** The largest visible, titled window of the app whose file name is executable (e.g. Spotify.exe), or null. */

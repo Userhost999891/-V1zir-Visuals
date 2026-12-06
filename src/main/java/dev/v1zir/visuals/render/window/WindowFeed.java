@@ -177,11 +177,11 @@ public final class WindowFeed {
 	}
 
 	/**
-	 * The apps with a window open now, as choices, and the one chosen, spelled as it was chosen (kept as a choice while
-	 * it is closed).
+	 * The apps with a window open (as WindowLookup found them), as choices, and the one chosen, spelled as it was chosen
+	 * (kept as a choice while it is closed).
 	 */
-	public static List<String> choices(String current) {
-		List<String> choices = new ArrayList<>(WindowLookup.apps());
+	public static List<String> choices(String current, List<String> apps) {
+		List<String> choices = new ArrayList<>(apps);
 		if (current == null || current.isBlank()) return choices;
 		choices.removeIf(current::equalsIgnoreCase);
 		choices.add(current);
