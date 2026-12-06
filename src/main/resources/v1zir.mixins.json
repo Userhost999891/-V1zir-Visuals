@@ -26,7 +26,6 @@
     "FogRendererMixin",
     "GameRendererMixin",
     "GuiRendererMixin",
-    "GuiRenderStateMixin",
     "HandledScreenMixin",
     "HeldItemFeatureRendererMixin",
     "HeldItemRendererMixin",

@@ -120,7 +120,6 @@ import dev.v1zir.visuals.render.emote.Emote;
 import dev.v1zir.visuals.render.emote.EmotePlayer;
 import dev.v1zir.visuals.render.knife.KnifeViewModel;
 import dev.v1zir.visuals.render.sky.SkyPreset;
-import dev.v1zir.visuals.render.ui.GuiBatcher;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.render.world.Effects;
 import dev.v1zir.visuals.util.Theme;
@@ -3811,6 +3810,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		bindingTypesNothing(context);
 		animations(context);
 		guiCost(context);
+		guiOpen(context);
 	}
 
 	/**
@@ -3850,12 +3850,57 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(5);
 	}
 
+	/**
+	 * What opening the click GUI costs, the hitch felt each time it opens: making the screen, showing it (init) and the
+	 * first frames after, once after a short break and once after a long one (the window's capture for the open
+	 * animation is freed after a few idle seconds). Then several openings and closings under Java Flight Recorder (CI
+	 * prints its hottest methods).
+	 */
+	private static void guiOpen(ClientGameTestContext context) {
+		context.setScreen(() -> null);
+		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
+		for (int ticks : new int[]{20, 140, 20, 140}) {
+			context.waitTicks(ticks);
+			guiOpenLine(context, "after " + ticks / 20 + " s");
+			context.setScreen(() -> null);
+		}
+		profiled("clickgui-open", () -> {
+			for (int i = 0; i < 8; i++) {
+				context.setScreen(ClickGuiScreen::new);
+				context.waitTicks(6);
+				context.setScreen(() -> null);
+				context.waitTicks(6);
+			}
+		});
+	}
+
+	/** One opening of guiOpen: the times of making and showing the screen, and the frames right after (ms). */
+	private static void guiOpenLine(ClientGameTestContext context, String label) {
+		double[] made = context.computeOnClient(client -> {
+			frameLog(client).clear();
+			long begun = System.nanoTime();
+			ClickGuiScreen screen = new ClickGuiScreen();
+			long built = System.nanoTime();
+			client.setScreen(screen);
+			long shown = System.nanoTime();
+			return new double[]{(built - begun) / 1.0e6, (shown - built) / 1.0e6};
+		});
+		context.waitTicks(10);
+		String frames = context.computeOnClient(client -> {
+			MultiValueDebugSampleLog log = frameLog(client);
+			StringBuilder out = new StringBuilder();
+			for (int f = 0; f < Math.min(10, log.getLength()); f++) out.append(String.format(Locale.ROOT, " %.0f", log.get(f) / 1.0e6));
+			return out.toString();
+		});
+		System.out.printf(Locale.ROOT, "V1ZIR-GUIOPEN %-10s made %6.1f ms  shown %6.1f ms  frames after:%s%n", label, made[0], made[1], frames);
+	}
+
 	/** One line of guiCost: frames, the processor's parts of a frame and the elements, over BENCH_TICKS ticks. */
 	private static void guiCostLine(ClientGameTestContext context, String scene) {
 		long[] start = context.computeOnClient(client -> {
 			frameLog(client).clear();
 			HitchMonitor.resetTotals();
-			return new long[]{Render2D.submitted(), GuiBatcher.handed()};
+			return new long[]{Render2D.submitted()};
 		});
 		List<Long> frames = new ArrayList<>();
 		for (int i = 0; i < BENCH_TICKS; i++) {
@@ -3868,10 +3913,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 		String parts = context.computeOnClient(client -> {
 			long counted = Math.max(1L, HitchMonitor.totalFrames());
-			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  %5d to the game  card: GUI %6.1f ms  blur %5.1f ms",
+			return String.format(Locale.ROOT, "menu %6.2f ms  other screens %6.2f ms  drawing %6.2f ms  HUD %5.2f ms  %6d elements  card: GUI %6.1f ms  blur %5.1f ms",
 				HitchMonitor.averageMs(HitchMonitor.MENU), HitchMonitor.averageMs(HitchMonitor.SCREEN), HitchMonitor.averageMs(HitchMonitor.DRAW),
-				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, (GuiBatcher.handed() - start[1]) / counted,
-				GpuTimer.ms(GpuTimer.GUI), GpuTimer.ms(GpuTimer.BLUR));
+				HitchMonitor.averageMs(HitchMonitor.HUD), (Render2D.submitted() - start[0]) / counted, GpuTimer.ms(GpuTimer.GUI),
+				GpuTimer.ms(GpuTimer.BLUR));
 		});
 		frames.sort(null);
 		long total = 0L;

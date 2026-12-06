@@ -80,10 +80,10 @@ public final class Render2D {
 		return last;
 	}
 
-	/** Hands an element to the game's GUI render state (in batches, through GuiBatcher) and counts it. */
+	/** Hands an element to the game's GUI render state and counts it. */
 	private static void submit(DrawContext ctx, SimpleGuiElementRenderState element) {
 		submitted++;
-		GuiBatcher.add(ctx.state, element, element.bounds());
+		ctx.state.addSimpleElement(element);
 	}
 
 	/** Elements handed to the game's GUI so far, all frames together (the game test measures a frame's with it). */
