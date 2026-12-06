@@ -29,6 +29,7 @@ import dev.v1zir.visuals.optimize.Optimizations;
 import dev.v1zir.visuals.optimize.ThreadTuning;
 import dev.v1zir.visuals.render.Reflections;
 import dev.v1zir.visuals.render.SurfaceMap;
+import dev.v1zir.visuals.render.font.GlyphWarmup;
 import dev.v1zir.visuals.render.winter.Canopy;
 import dev.v1zir.visuals.render.V1zirPipelines;
 import dev.v1zir.visuals.render.world.CobwebModel;
@@ -91,6 +92,8 @@ public final class V1zirClient implements ClientModInitializer {
 		// Only in CI's run of the built jar (-Dv1zir.prodcheck): the browser checked in a real game.
 		BrowserCheck.register();
 		ClientTickEvents.END_CLIENT_TICK.register(ModelWarmup::tick);
+		// The interface's letters and icons, made on a thread of their own once the game has loaded.
+		ClientTickEvents.END_CLIENT_TICK.register(GlyphWarmup::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			long begun = HitchMonitor.begin();
 			// Safety net for any code path that shows the vanilla title screen without setScreen.

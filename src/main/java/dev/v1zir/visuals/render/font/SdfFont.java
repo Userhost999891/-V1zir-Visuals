@@ -11,7 +11,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * TrueType font rendered as signed distance fields.
@@ -19,7 +23,9 @@ import java.util.List;
  * Glyphs are rasterised lazily with stb_truetype at {@link #BASE_SIZE} pixels and packed
  * into 1024x1024 single channel atlas pages. Because the atlas stores distances instead of
  * coverage, text stays razor sharp at every GUI scale and supports glow, soft shadows and
- * weight changes in the shader.
+ * weight changes in the shader. A distance field takes stb_truetype about a millisecond for
+ * a letter and several for an icon, so {@link GlyphWarmup} makes the interface's glyphs ahead
+ * on a thread of its own ({@link #prepare}); the render thread only places them in the atlas.
  */
 public final class SdfFont {
 	/** Pixel height (ascent - descent) glyphs are rasterised at. */
@@ -41,6 +47,10 @@ public final class SdfFont {
 	private final Long2FloatOpenHashMap kerning = new Long2FloatOpenHashMap();
 	private final Object2FloatOpenHashMap<String> widths = new Object2FloatOpenHashMap<>();
 	private final List<GlyphAtlas> pages = new ArrayList<>();
+	/** Glyphs made ahead (prepare, any thread), waiting for the render thread to place them in the atlas. */
+	private final Map<Integer, Prepared> prepared = new ConcurrentHashMap<>();
+	/** Codepoints the render thread has glyphs for, readable from other threads: prepare skips them. */
+	private final Set<Integer> placed = ConcurrentHashMap.newKeySet();
 	private SdfFont fallback;
 	private float capHeight = -1;
 
@@ -55,6 +65,10 @@ public final class SdfFont {
 		public boolean visible() {
 			return page != null;
 		}
+	}
+
+	/** A glyph's metrics and distance field (pixels null when it has no outline), before it has a place in the atlas. */
+	private record Prepared(int index, float advance, int width, int height, int xoff, int yoff, byte[] pixels) {
 	}
 
 	private SdfFont(String name, ByteBuffer data, int baseSize) {
@@ -118,11 +132,55 @@ public final class SdfFont {
 	}
 
 	private Glyph rasterize(int codepoint) {
-		int index = STBTruetype.stbtt_FindGlyphIndex(info, codepoint);
-		if (index == 0 && codepoint != ' ') {
-			if (fallback != null && fallback.has(codepoint)) return fallback.glyph(codepoint);
-			if (codepoint != '?') return glyph('?');
+		Prepared ready = prepared.isEmpty() ? null : prepared.remove(codepoint);
+		if (ready == null) {
+			int index = STBTruetype.stbtt_FindGlyphIndex(info, codepoint);
+			if (index == 0 && codepoint != ' ') {
+				if (fallback != null && fallback.has(codepoint)) return fallback.glyph(codepoint);
+				if (codepoint != '?') return glyph('?');
+			}
+			ready = make(index);
 		}
+		return place(codepoint, ready);
+	}
+
+	/**
+	 * Makes a glyph of this font ahead, on any thread: the render thread then only places it in the atlas when it is
+	 * first drawn, or when GlyphWarmup hands the made glyphs over (adopt). Codepoints this font lacks are left to be
+	 * made when asked for (the fallback's glyph or '?'), as are glyphs the render thread has already.
+	 */
+	public void prepare(int codepoint) {
+		if (placed.contains(codepoint) || prepared.containsKey(codepoint)) return;
+		int index = STBTruetype.stbtt_FindGlyphIndex(info, codepoint);
+		if (index == 0) return;
+		prepared.put(codepoint, make(index));
+	}
+
+	/**
+	 * Places up to max of the glyphs made ahead in the atlas (render thread), so they are ready before they are first
+	 * drawn. Returns how many it placed.
+	 */
+	public int adopt(int max) {
+		int count = 0;
+		Iterator<Map.Entry<Integer, Prepared>> entries = prepared.entrySet().iterator();
+		while (count < max && entries.hasNext()) {
+			Map.Entry<Integer, Prepared> entry = entries.next();
+			entries.remove();
+			int codepoint = entry.getKey();
+			if (glyphs.containsKey(codepoint)) continue;
+			glyphs.put(codepoint, place(codepoint, entry.getValue()));
+			count++;
+		}
+		return count;
+	}
+
+	/** True while glyphs made ahead wait to be placed. */
+	public boolean hasPrepared() {
+		return !prepared.isEmpty();
+	}
+
+	/** The glyph's metrics and distance field. stb_truetype only reads the font here, so any thread may call it. */
+	private Prepared make(int index) {
 		int[] advance = new int[1];
 		int[] bearing = new int[1];
 		STBTruetype.stbtt_GetGlyphHMetrics(info, index, advance, bearing);
@@ -133,27 +191,36 @@ public final class SdfFont {
 		int[] xoff = new int[1];
 		int[] yoff = new int[1];
 		ByteBuffer sdf = STBTruetype.stbtt_GetGlyphSDF(info, scale, index, PADDING, (byte) 128, PIXEL_DIST_SCALE, w, h, xoff, yoff);
-		if (sdf == null || w[0] <= 0 || h[0] <= 0) {
-			if (sdf != null) STBTruetype.stbtt_FreeSDF(sdf);
-			return new Glyph(codepoint, index, this, adv, 0, 0, 0, 0, 0, 0, 0, 0, null);
-		}
+		if (sdf == null) return new Prepared(index, adv, 0, 0, 0, 0, null);
 		try {
-			GlyphAtlas page = pages.isEmpty() ? null : pages.get(pages.size() - 1);
-			int[] pos = page == null ? null : page.allocate(w[0], h[0]);
-			if (pos == null) {
-				page = new GlyphAtlas();
-				pages.add(page);
-				pos = page.allocate(w[0], h[0]);
-				if (pos == null) throw new IllegalStateException("Glyph too large for atlas: " + codepoint);
-			}
-			page.blit(sdf, pos[0], pos[1], w[0], h[0]);
-			float inv = 1f / GlyphAtlas.SIZE;
-			return new Glyph(codepoint, index, this, adv,
-				xoff[0], yoff[0], xoff[0] + w[0], yoff[0] + h[0],
-				pos[0] * inv, pos[1] * inv, (pos[0] + w[0]) * inv, (pos[1] + h[0]) * inv, page);
+			if (w[0] <= 0 || h[0] <= 0) return new Prepared(index, adv, 0, 0, 0, 0, null);
+			byte[] pixels = new byte[w[0] * h[0]];
+			sdf.get(0, pixels);
+			return new Prepared(index, adv, w[0], h[0], xoff[0], yoff[0], pixels);
 		} finally {
 			STBTruetype.stbtt_FreeSDF(sdf);
 		}
+	}
+
+	/** Gives a made glyph its place in the atlas (render thread). */
+	private Glyph place(int codepoint, Prepared made) {
+		placed.add(codepoint);
+		if (made.pixels() == null) return new Glyph(codepoint, made.index(), this, made.advance(), 0, 0, 0, 0, 0, 0, 0, 0, null);
+		int w = made.width();
+		int h = made.height();
+		GlyphAtlas page = pages.isEmpty() ? null : pages.get(pages.size() - 1);
+		int[] pos = page == null ? null : page.allocate(w, h);
+		if (pos == null) {
+			page = new GlyphAtlas();
+			pages.add(page);
+			pos = page.allocate(w, h);
+			if (pos == null) throw new IllegalStateException("Glyph too large for atlas: " + codepoint);
+		}
+		page.blit(made.pixels(), pos[0], pos[1], w, h);
+		float inv = 1f / GlyphAtlas.SIZE;
+		return new Glyph(codepoint, made.index(), this, made.advance(),
+			made.xoff(), made.yoff(), made.xoff() + w, made.yoff() + h,
+			pos[0] * inv, pos[1] * inv, (pos[0] + w) * inv, (pos[1] + h) * inv, page);
 	}
 
 	/** Kerning between two glyphs of this font, in base pixels. */

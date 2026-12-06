@@ -34,10 +34,10 @@ public final class GlyphAtlas {
 		return pos;
 	}
 
-	public void blit(ByteBuffer source, int x, int y, int width, int height) {
+	/** Copies a glyph's distance field (width x height, row by row) to the reserved area. */
+	public void blit(byte[] source, int x, int y, int width, int height) {
 		for (int row = 0; row < height; row++) {
-			MemoryUtil.memCopy(MemoryUtil.memAddress(source) + (long) row * width,
-				MemoryUtil.memAddress(pixels) + (long) (y + row) * SIZE + x, width);
+			pixels.put((y + row) * SIZE + x, source, row * width, width);
 		}
 		dirty = true;
 	}
