@@ -49,15 +49,8 @@ jobs:
           sig() { javap -p -cp "$jar" "$@" 2>&1 || true; }
           code() { javap -c -p -cp "$jar" "$1" 2>&1 | awk -v m="$2" 'index($0, " " m "(") && /\(/ {p=1} p {print} p && /^$/ {p=0}'; }
           classes() { unzip -Z1 "$jar" | grep -E "$1" | grep '\.class$' | sed 's/\.class$//; s#/#.#g'; }
-          # The game's toasts and the effect list beside the inventory, to restyle them in the HUD's look.
-          for c in $(classes '^net/minecraft/client/toast/'); do echo "=== SIG $c"; sig "$c"; done
-          for c in $(classes 'StatusEffectsDisplay|ingame/InventoryScreen|ingame/AbstractInventoryScreen|ingame/CreativeInventoryScreen\.class|ingame/RecipeBookScreen'); do echo "=== SIG $c"; sig "$c"; done
-          for m in draw; do
-            for c in AdvancementToast SystemToast RecipeToast TutorialToast NowPlayingToast; do echo "=== CODE $c.$m"; code "net.minecraft.client.toast.$c" "$m" | head -260; done
-          done
-          echo "=== CODE ToastManager.draw"; code net.minecraft.client.toast.ToastManager draw | head -120
-          for c in $(classes '^net/minecraft/client/toast/ToastManager\$'); do echo "=== CODE $c"; javap -c -p -cp "$jar" "$c" 2>&1 | head -400; done
-          for c in $(classes 'StatusEffectsDisplay'); do echo "=== CODE $c"; javap -c -p -cp "$jar" "$c" 2>&1 | head -700; done
+          # Add sig/code/classes lines here when a change needs the game's own signatures; none is needed now.
+          sig net.minecraft.client.MinecraftClient | head -5
 
   production:
     name: Production client

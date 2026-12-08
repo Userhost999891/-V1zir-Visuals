@@ -142,6 +142,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.client.toast.NowPlayingToast;
 import net.minecraft.client.toast.SystemToast;
 import net.minecraft.client.toast.ToastManager;
 import net.minecraft.client.toast.TutorialToast;
@@ -2001,6 +2002,9 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	 */
 	private static void toasts(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		context.runOnClient(client -> {
+			// No music plays here (no sound device), so the now playing toast never shows: loading its class at least
+			// checks that its mixin applies, where a bad one would crash the game when the music starts.
+			NowPlayingToast.tick();
 			ToastManager toasts = client.getToastManager();
 			toasts.clear();
 			SystemToast.add(toasts, SystemToast.Type.PERIODIC_NOTIFICATION, Text.literal("World backed up"),
