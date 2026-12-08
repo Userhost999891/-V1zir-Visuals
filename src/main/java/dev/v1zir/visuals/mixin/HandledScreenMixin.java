@@ -3,6 +3,7 @@ package dev.v1zir.visuals.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.v1zir.visuals.gui.custom.CustomInventory;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -16,7 +17,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Custom UI inventory: Theme-style panel, recessed slots, a spring hover glow on slots and light labels. */
@@ -70,10 +70,12 @@ public abstract class HandledScreenMixin extends Screen {
 		if (CustomInventory.handles(this)) ci.cancel();
 	}
 
-	/** The dark grey vanilla labels are unreadable on the dark panel. */
-	@ModifyArg(method = "drawForeground", at = @At(value = "INVOKE",
-		target = "Lnet/minecraft/client/gui/DrawContext;drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;IIIZ)V"), index = 4)
-	private int v1zir$labelColor(int color) {
-		return color == CustomInventory.VANILLA_LABEL && CustomInventory.handles(this) ? CustomInventory.labelColor() : color;
+	/** The dark grey vanilla labels, unreadable on the dark panel: light, and in the client's font where it can. */
+	@WrapOperation(method = "drawForeground", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/gui/DrawContext;drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;IIIZ)V"))
+	private void v1zir$label(DrawContext context, TextRenderer renderer, Text text, int x, int y, int color, boolean shadow,
+							 Operation<Void> original) {
+		if (color != CustomInventory.VANILLA_LABEL || !CustomInventory.handles(this)) original.call(context, renderer, text, x, y, color, shadow);
+		else if (!CustomInventory.label(context, text, x, y)) original.call(context, renderer, text, x, y, CustomInventory.labelColor(), shadow);
 	}
 }

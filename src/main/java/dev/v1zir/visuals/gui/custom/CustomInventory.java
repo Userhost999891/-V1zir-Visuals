@@ -1,6 +1,8 @@
 package dev.v1zir.visuals.gui.custom;
 
+import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
+import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
@@ -15,6 +17,7 @@ import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -36,6 +39,20 @@ public final class CustomInventory {
 
 	public static int labelColor() {
 		return ColorUtil.withAlpha(Theme.text(), 230);
+	}
+
+	/**
+	 * Draws a container's label (its title, "Inventory") at x, y in the client's font, its capitals where the game's
+	 * would be. False for a label with a style of its own (a server's colours or font: some servers draw whole menus
+	 * through the title, in a font of theirs) or with letters the font lacks; the game then draws it as ever.
+	 */
+	public static boolean label(DrawContext ctx, Text text, int x, int y) {
+		if (!text.getStyle().isEmpty() || !text.getSiblings().isEmpty()) return false;
+		String s = text.getString();
+		SdfFont font = Fonts.semibold();
+		if (!GameToasts.covers(font, s)) return false;
+		Render2D.textMiddle(ctx, font, s, x, y + 3.5f, 8f, labelColor());
+		return true;
 	}
 
 	/** Replaces drawBackground: panel, slot frames and, in the survival inventory, the player model. */

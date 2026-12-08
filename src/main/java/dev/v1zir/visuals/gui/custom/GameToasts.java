@@ -186,7 +186,7 @@ public final class GameToasts {
 	}
 
 	/** Whether the font has every letter of s (plain ASCII it always has). */
-	private static boolean covers(SdfFont font, String s) {
+	static boolean covers(SdfFont font, String s) {
 		for (int i = 0; i < s.length(); ) {
 			int cp = s.codePointAt(i);
 			if (cp > 0x7E && !font.has(cp)) return false;
