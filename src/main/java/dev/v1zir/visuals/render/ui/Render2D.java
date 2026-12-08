@@ -285,8 +285,8 @@ public final class Render2D {
 
 	/**
 	 * A pane of glass (the click GUI's window in the Glass style): its frosted face, the blurred world in its own
-	 * colours under faceTint (its alpha the tint's strength), and over it the polished edge, clear and bending the sharp
-	 * world behind it like a lens, under edgeTint. Without a backdrop blur, a fill of the face's tint.
+	 * colours (faceTint's alpha sets how dark), and over it the polished edge, bending the world behind it (only
+	 * softened) like a lens, its rim catching the light. Without a backdrop blur, a fill of the face's tint.
 	 */
 	public static void pane(DrawContext ctx, float x, float y, float w, float h, float radius, int faceTint, int edgeTint) {
 		glass(ctx, x, y, w, h, radius, 0, ShapeElement.PANE, faceTint, 0f);
@@ -305,8 +305,12 @@ public final class Render2D {
 			ScreenRect bounds = bounds(x - 2, y - 2, w + 4, h + 4, pose, scissor);
 			if (bounds == null || alpha <= 0.01f) return;
 			TextureSetup backdrop;
-			// Frosted glass (a pane's face too) samples the blurred world; clear and liquid glass the frame, sharp.
-			if ((flags & ShapeElement.FROSTED) == 0 && (flags & (ShapeElement.LIQUID | ShapeElement.CLEAR)) != 0) {
+			// Frosted glass (a pane's face too) samples the blurred world; a pane's edge the world softened; clear and
+			// liquid glass the frame, sharp.
+			if ((flags & ShapeElement.PANE_EDGE) == ShapeElement.PANE_EDGE) {
+				BackdropBlur.request(bounds);
+				backdrop = BackdropBlur.softSetup();
+			} else if ((flags & ShapeElement.FROSTED) == 0 && (flags & (ShapeElement.LIQUID | ShapeElement.CLEAR)) != 0) {
 				BackdropBlur.requestSharp();
 				backdrop = BackdropBlur.sharpSetup();
 			} else {
@@ -358,7 +362,9 @@ public final class Render2D {
 		int surface = ShapeElement.FILL | ShapeElement.MATTE | flags;
 		if (Theme.style() == Theme.Style.GLASS) {
 			glass(ctx, x, y, w, h, radius, corners, surface | ShapeElement.FROSTED, Theme.frostTint());
-			// The pane's fine outline, lit from the top left and fading towards the bottom right.
+			// The glass draws its own rim, lit where it faces the light; without the world behind it (a plain fill
+			// then) a fine outline keeps its edge, lit from the top left and fading towards the bottom right.
+			if (BackdropBlur.available()) return;
 			int lit = ColorUtil.withAlpha(0xFFFFFF, 84);
 			int side = ColorUtil.withAlpha(0xFFFFFF, 44);
 			int shade = ColorUtil.withAlpha(0xFFFFFF, 16);

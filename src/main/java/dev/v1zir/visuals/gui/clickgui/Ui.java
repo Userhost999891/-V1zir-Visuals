@@ -43,8 +43,6 @@ public final class Ui {
 	public static final int HAIRLINE = 0x12FFFFFF;
 	/** No cursor light: the window's surfaces stay still under the pointer. */
 	public static final int LIT = 0;
-	/** The tint of the Glass style's pane: a smoky black, thin enough for the world to keep its colours. */
-	private static final int SMOKE = 0xFF0B0B0D;
 
 	private Ui() {
 	}
@@ -56,16 +54,15 @@ public final class Ui {
 
 	/**
 	 * The window's own surface (also the HUD editor's toolbar): bkclient's soft black with a thin rim, flat; or in the
-	 * Glass style a real pane of glass. The world shows through its frosted face in its own colours under a light
-	 * smoky tint (Panel opacity sets how strong), and its clear, polished edge bends the world behind it like a lens
-	 * and catches the sky along its top.
+	 * Glass style a real pane of glass. The world shows through its frosted face in its own colours, richer than they
+	 * are and darkened enough for the text on it (Panel opacity sets how dark), and its polished edge bends the world
+	 * behind it like a lens, its rim catching the light (and the pointer's, as it nears).
 	 */
 	static void panel(DrawContext ctx, float x, float y, float w, float h, float radius) {
 		float opacity = Theme.panelOpacity();
 		if (glass()) {
-			float tint = Math.max(0.15f, Math.min(0.75f, opacity * 0.53f));
-			Render2D.pane(ctx, x, y, w, h, radius, ColorUtil.withAlpha(SMOKE, Math.round(255 * tint)),
-				ColorUtil.withAlpha(SMOKE, Math.round(255 * tint * 0.6f)));
+			int tint = Theme.frostTint();
+			Render2D.pane(ctx, x, y, w, h, radius, tint, tint);
 			// Without the world behind it (no backdrop to see through) the pane is a plain fill: a rim keeps its edge.
 			if (!BackdropBlur.available()) Render2D.outline(ctx, x, y, w, h, radius, 1f, 0x1CFFFFFF);
 			return;

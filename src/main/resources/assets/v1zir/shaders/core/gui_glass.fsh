@@ -14,6 +14,53 @@ in vec3 style;
 out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+// Where the light falls from: above, a little from the left (GUI space, y down). The whole top edge catches it, so no
+// corner lights up on its own as a bright arc.
+const vec2 LIGHT = vec2(-0.3, -0.95);
+
+// The frost (the Glass style's panes and panels): the world behind in its own colours, made richer than they are, as
+// vibrant glass does, and its brightness held within a band, so white and dim text read over any world, a snowfield
+// at noon or a cave at night (and the glass never turns into a black hole). The tint's alpha (Panel opacity) sets how
+// far up the band reaches: the stronger, the darker the glass. A coloured tint (a chat bubble in the accent) colours
+// it too; a smoky one only darkens it. lift raises the band (the brighter edge).
+vec3 frost(vec3 c, float lift) {
+	float l = dot(c, LUMA);
+	c = max(vec3(l) + (c - vec3(l)) * 1.6, 0.0);
+	float band = mix(0.06, 0.62 - 0.6 * vertexColor.a + lift, l * 1.35 / (l + 0.35));
+	vec3 f = vec3(band) + (c - vec3(l)) * clamp(band / max(l, 0.0001), 0.0, 1.25);
+	float colourful = smoothstep(0.05, 0.4, max(vertexColor.r, max(vertexColor.g, vertexColor.b)));
+	return mix(f, vertexColor.rgb, vertexColor.a * colourful);
+}
+
+// The light lying on the glass: a soft light from above over its top half, and a faint broad reflection across its
+// top left, as a window's light lies on a pane.
+vec3 surfaceLight(vec3 c, vec2 p, vec2 hs) {
+	float top = (p.y + hs.y) / max(2.0 * hs.y, 1.0);
+	c += (1.0 - smoothstep(0.0, 0.5, top)) * 0.025;
+	float u = p.x / max(hs.x, 1.0) * 0.6 + p.y / max(hs.y, 1.0) * 0.4;
+	float sheen = (u + 0.45) / 0.3;
+	return c + exp(-sheen * sheen) * 0.02;
+}
+
+// The edge of the glass: n its outward normal, t how near the rim (0 where the edge begins, 1 at it), d the distance to
+// the rim (GUI pixels, negative inside), k how much of it shows. The steeper it gets the more it reflects of the light
+// around it (Fresnel), and its very rim is a thin line of light: bright where it faces the light (along the top), and
+// again, fainter, across from it, where the light that came in leaves the glass (along the bottom). Under the click
+// GUI's pointer the rim facing it lights up as well, as if the pointer were a small lamp held near the glass.
+vec3 rim(vec3 c, vec2 n, float t, float d, float k) {
+	c += (1.0 - c) * pow(t, 4.0) * 0.18 * k;
+	float facing = dot(n, LIGHT);
+	float spec = pow(max(facing, 0.0), 2.5) + 0.55 * pow(max(-facing, 0.0), 2.5);
+	if (GuiTime.z >= 0.0) {
+		vec2 v = vec2(GuiTime.z - gl_FragCoord.x, gl_FragCoord.y - GuiTime.w) / GuiTime.y;
+		float dist = length(v);
+		float near = 1.0 - smoothstep(0.0, 160.0, dist);
+		spec += pow(max(dot(n, v / max(dist, 0.001)), 0.0), 2.0) * near * near * 1.2;
+	}
+	float line = 1.0 - smoothstep(0.0, 2.4, -d * GuiTime.y);
+	c += (1.0 - c) * clamp(line * (0.12 + 0.6 * spec), 0.0, 1.0) * k;
+	return c + smoothstep(0.55, 1.0, t) * spec * 0.12 * k;
+}
 
 void main() {
 	float d = v1zirShapeDistance(localPos, shape, style.z);
@@ -27,48 +74,37 @@ void main() {
 	float reach = 1.0;
 	vec3 col;
 	if (liquid && frosted) {
-		// The face of a pane of glass (the click GUI's window; Sampler0: the world under the frost's blur). What is
-		// behind shows through in its own colours, its bright parts held down and a smoky tint over it, so white text
-		// reads on any world; a faint milky haze lies on the frost, and a dark world is lifted a little by the light
-		// the frost catches, so the pane never turns into a black hole. The frost's fine grain is fixed to the pane.
-		// Its polished edge is drawn over it next (below).
-		vec3 c = texture(Sampler0, gl_FragCoord.xy * ScreenInfo.zw).rgb;
-		float l = dot(c, LUMA);
-		c *= 1.0 - 0.42 * smoothstep(0.35, 1.0, l);
-		c = mix(c, vertexColor.rgb, vertexColor.a);
-		c = mix(c, vec3(0.86, 0.89, 0.93), 0.035);
-		c = mix(c, vec3(0.55, 0.58, 0.64), (1.0 - smoothstep(0.03, 0.3, l)) * 0.12);
+		// The face of a pane of glass (the click GUI's window; Sampler0: the world under the frost's blur), frosted;
+		// its fine grain is fixed to the pane. Its polished edge is drawn over it next (below).
+		vec3 c = frost(texture(Sampler0, gl_FragCoord.xy * ScreenInfo.zw).rgb, 0.0);
+		c = surfaceLight(c, localPos, shape.xy);
 		c += v1zirGrain((localPos + shape.xy + 4.0) * GuiTime.y) * 0.012;
 		col = c;
 	} else if (liquid && clear) {
-		// The pane's polished edge (Sampler0: the frame behind, sharp), over its face: a rounded bevel about as wide as
-		// the corner radius, clear where the face is frosted, the frost showing again further in. Like a lens it bends
-		// the world in from further inside, the more the steeper it gets towards the rim, and splits its colours a
-		// little there. The steeper it is, the more it reflects of what is around it (Fresnel): the bright sky above
-		// along the top, the darker world below along the bottom, evenly round the corners (no light gathers at one).
+		// The pane's polished edge (Sampler0: the world behind, only softened), over its face: a rounded bevel about as
+		// wide as the corner radius, the face showing again further in. Like a lens it bends the world in from further
+		// inside, the more the steeper it gets towards the rim, and splits its colours a little there; it is frosted
+		// as the face is, a little brighter (it catches more light), and its rim catches the light.
 		vec2 hs = shape.xy;
 		float side = min(hs.x, hs.y);
-		float band = clamp(shape.z * 0.9, 3.0, min(14.0, side * 0.5));
+		float band = clamp(shape.z * 1.1, 3.0, min(16.0, side * 0.5));
 		float corner = min(max(min(shape.z, side), band), side);
 		float inside = max(0.0, -v1zirRoundBox(localPos, hs, corner));
 		if (inside >= band) discard;
 		float t = 1.0 - inside / band;
 		vec2 n = v1zirRoundBoxNormal(localPos, hs, corner);
-		vec2 shift = vec2(-n.x, n.y) * t * t * band * 0.6 * GuiTime.y;
+		vec2 shift = vec2(-n.x, n.y) * pow(t, 2.2) * band * 2.6 * GuiTime.y;
 		vec2 px = ScreenInfo.zw;
 		vec3 c;
-		c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
-		c.g = texture(Sampler0, (gl_FragCoord.xy + shift * 1.04) * px).g;
-		c.b = texture(Sampler0, (gl_FragCoord.xy + shift * 1.08) * px).b;
-		float l = dot(c, LUMA);
-		c *= 1.0 - 0.42 * smoothstep(0.35, 1.0, l);
-		c = mix(c, vertexColor.rgb, vertexColor.a);
-		vec3 around = mix(vec3(0.1, 0.1, 0.11), vec3(0.93, 0.95, 0.98), 0.5 - 0.5 * n.y);
-		c = mix(c, around, 0.03 + 0.42 * pow(t, 7.0));
-		// The thin line of light along the very rim, the same all round.
-		c += (1.0 - smoothstep(0.0, 1.2, -d)) * 0.07;
+		c.r = texture(Sampler0, (gl_FragCoord.xy + shift * 0.95) * px).r;
+		c.g = texture(Sampler0, (gl_FragCoord.xy + shift) * px).g;
+		c.b = texture(Sampler0, (gl_FragCoord.xy + shift * 1.05) * px).b;
+		c = frost(c, 0.12);
+		c = surfaceLight(c, localPos, hs);
+		c = rim(c, n, t, d, 1.0);
+		c += v1zirGrain((localPos + hs + 4.0) * GuiTime.y) * 0.012;
 		col = c;
-		reach = smoothstep(0.0, 0.9, t);
+		reach = pow(smoothstep(0.0, 1.0, t), 0.7);
 	} else if (liquid) {
 		// Liquid glass (Sampler0: the frame behind, sharp): a thick clear lens. Over a band along its edge it bends the
 		// world in from further inside, more the nearer the rim, splitting its colours there a little; its middle
@@ -110,14 +146,13 @@ void main() {
 		bool joined = int(style.z) >= 16;
 		vec2 hs = shape.xy;
 		float side = min(hs.x, hs.y);
-		float bevel = joined ? clamp(min(side, shape.z) * 0.8, 2.0, 6.0) : clamp(side * 0.8, 2.0, 9.0);
+		float bevel = joined ? clamp(min(side, shape.z) * 0.8, 2.0, 6.0) : clamp(min(side * 0.75, max(shape.z, 3.0) * 1.2), 2.5, 16.0);
 		float corner = min(max(min(shape.z, side), bevel), side);
 		float t = edge ? clamp(1.0 + (joined ? d : v1zirRoundBox(localPos, hs, corner)) / bevel, 0.0, 1.0) : 0.0;
-		float bend = t * t * t;
 		vec2 n = joined ? v1zirShapeNormal(localPos, shape, style.z) : v1zirRoundBoxNormal(localPos, hs, corner);
 		// The rounded edge bends the light like a lens: the world is drawn in from further inside, more towards the rim,
 		// its colours split a little there as thick glass splits them.
-		vec2 shift = vec2(-n.x, n.y) * bend * bevel * (clear ? 0.6 : 0.85) * GuiTime.y;
+		vec2 shift = vec2(-n.x, n.y) * pow(t, 2.2) * bevel * (clear ? 0.6 : 1.6) * GuiTime.y;
 		vec2 px = ScreenInfo.zw;
 		vec3 c;
 		c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
@@ -127,34 +162,15 @@ void main() {
 			// Clear glass (Sampler0: the frame behind, sharp).
 			c = mix(c, vertexColor.rgb, vertexColor.a);
 		} else {
-			// Frosted glass (Sampler0: the world under a light blur, so it is still made out): its bright parts held
-			// down so what is on the pane stays readable, under a tint and a faint haze, with the frost's fine grain
-			// fixed to the pane.
-			float l = dot(c, LUMA);
-			c = mix(vec3(l), c, 0.92) * (1.0 - 0.4 * smoothstep(0.4, 1.0, l));
-			c = mix(c, vertexColor.rgb, vertexColor.a);
-			c = mix(c, vec3(0.86, 0.89, 0.93), 0.03);
-			// Over a dark backdrop the tinted pane would go black, a hole in the screen: the light caught in the frost
-			// keeps it a pane of glass, the darker behind it the more (the Dynamic Island at night, in caves).
-			float dim = 1.0 - smoothstep(0.03, 0.3, l);
-			c = mix(c, vec3(0.58, 0.61, 0.67), dim * 0.13);
-			// The grain follows the screen on strips (rows of different widths must not show where they meet).
-			c += v1zirGrain(edge ? (localPos + hs + 4.0) * GuiTime.y : gl_FragCoord.xy) * 0.01;
+			// Frosted glass (Sampler0: the world under the frost's blur), its edge a little brighter (it catches more
+			// light), with the frost's fine grain: fixed to the pane, or to the screen on strips (rows of different
+			// widths must not show where they meet).
+			c = frost(c, 0.12 * pow(smoothstep(0.0, 1.0, t), 0.7));
+			c += v1zirGrain(edge ? (localPos + hs + 4.0) * GuiTime.y : gl_FragCoord.xy) * 0.012;
 		}
 		if (edge) {
-			// The edge: it reflects more than it lets through (a thin bright rim all round, Fresnel), catches the
-			// light where it faces it (the top left) and is in its own shadow across from it, as a thick pane is;
-			// and the light that falls on the pane from the top left glares softly off it there.
-			vec2 p = (localPos + hs) / max(2.0 * hs, vec2(1.0));
-			float facing = dot(n, vec2(-0.6, -0.8));
-			float rim = smoothstep(0.3, 1.0, t);
-			c = mix(c, vec3(1.0), pow(t, 5.0) * (clear ? 0.22 : 0.26));
-			c += rim * pow(max(facing, 0.0), 3.0) * (clear ? 0.4 : 0.34);
-			c *= 1.0 - rim * pow(max(-facing, 0.0), 3.0) * 0.14;
-			float glare = 1.0 - smoothstep(0.0, 0.75, length((p - vec2(0.1, 0.0)) * vec2(1.0, 1.7)));
-			c += glare * glare * (clear ? 0.04 : 0.06);
-			// The thin bright line of the very edge.
-			c += (1.0 - smoothstep(0.0, 1.0, -d)) * 0.1;
+			c = surfaceLight(c, localPos, hs);
+			c = rim(c, n, t, d, clear ? 0.8 : 1.0);
 		}
 		col = c;
 	} else {

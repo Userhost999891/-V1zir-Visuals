@@ -41,8 +41,9 @@ public record ShapeElement(
 	 */
 	public static final int CLEAR = 32;
 	/**
-	 * Flag for glass: frosted glass (the Glass style's panels). The frost diffuses the world behind and a thin tint and
-	 * a milky haze lie over it, so what is on the pane stays readable; the edge is the same rounded glass edge.
+	 * Flag for glass: frosted glass (the Glass style's panels). The frost turns the world behind into smooth fields of
+	 * its own colours, richer than they are, its brightness held where what is on the pane stays readable (the tint's
+	 * alpha sets how dark); the edge bends it like a lens and its rim catches the light.
 	 */
 	public static final int FROSTED = 64;
 	/**
@@ -52,13 +53,14 @@ public record ShapeElement(
 	 */
 	public static final int LIQUID = 128;
 	/**
-	 * Glass: the face of a pane of glass (the click GUI's window in the Glass style). The world shows through its frost
-	 * in its own colours under a smoky tint; its edge is drawn over it with PANE_EDGE (Render2D.pane).
+	 * Glass: the face of a pane of glass (the click GUI's window in the Glass style), frosted as FROSTED glass is; its
+	 * edge is drawn over it with PANE_EDGE (Render2D.pane).
 	 */
 	public static final int PANE = FROSTED | LIQUID;
 	/**
-	 * Glass: a pane's polished edge, drawn over its face: a clear bevel about as wide as the corner radius that bends
-	 * the sharp world behind it like a lens and reflects the sky along its top, fading into the frosted face inside.
+	 * Glass: a pane's polished edge, drawn over its face: a bevel about as wide as the corner radius that bends the
+	 * world behind it (only softened, BackdropBlur.softSetup) like a lens, its colours split a little at the rim, which
+	 * catches the light; it fades into the frosted face inside.
 	 */
 	public static final int PANE_EDGE = CLEAR | LIQUID;
 

@@ -28,11 +28,13 @@ import java.util.OptionalInt;
 /**
  * Gaussian blur of the world behind the GUI: the frame is taken down to a quarter of its size in two smooth steps,
  * blurred there by a separable Gaussian (across, then down) whose width follows the theme's blur strength, and
- * brought back up to half size with a tent filter for the glass to sample. No level smaller than a quarter is used,
- * so nothing goes blocky or crawls as the view moves. GUI code only requests it; the passes run right before
- * vanilla's GuiRenderer draws (see GuiRendererMixin), so glass panels sample the freshly rendered frame. Glass
- * panels request the area they cover: every pass is then scissored to those areas plus the reach of the passes, so
- * small HUD panels do not blur the whole frame (texels outside the areas keep stale values no panel ever samples).
+ * brought back up to half size with a tent filter for the glass to sample. The quarter size step before the Gaussian
+ * is kept as well (softSetup): the world only softened, what a pane's polished edge bends like a lens. No level
+ * smaller than a quarter is used, so nothing goes blocky or crawls as the view moves. GUI code only requests it; the
+ * passes run right before vanilla's GuiRenderer draws (see GuiRendererMixin), so glass panels sample the freshly
+ * rendered frame. Glass panels request the area they cover: every pass is then scissored to those areas plus the
+ * reach of the passes, so small HUD panels do not blur the whole frame (texels outside the areas keep stale values no
+ * panel ever samples).
  */
 public final class BackdropBlur {
 	/** Half and quarter size; the Gaussian runs at the quarter, through the spare texture. */
@@ -45,7 +47,11 @@ public final class BackdropBlur {
 	private static final int[] heights = new int[MAX_LEVELS];
 	private static GpuTexture spare;
 	private static GpuTextureView spareView;
+	/** The quarter size step before the Gaussian: the world softened, not blurred. */
+	private static GpuTexture soft;
+	private static GpuTextureView softView;
 	private static TextureSetup setup;
+	private static TextureSetup softSetup;
 	private static int sourceWidth = -1;
 	private static int sourceHeight = -1;
 	private static boolean requested;
@@ -151,6 +157,13 @@ public final class BackdropBlur {
 		return setup;
 	}
 
+	/** What a pane's edge samples: the world behind the GUI only softened (no fine detail to crawl in the lens). */
+	public static TextureSetup softSetup() {
+		Framebuffer fb = V1zir.mc().getFramebuffer();
+		ensureTextures(fb.textureWidth, fb.textureHeight);
+		return softSetup;
+	}
+
 	private static void ensureTextures(int width, int height) {
 		if (width == sourceWidth && height == sourceHeight && setup != null) return;
 		for (int i = 0; i < MAX_LEVELS; i++) {
@@ -165,9 +178,14 @@ public final class BackdropBlur {
 		if (spare != null) spare.close();
 		spare = RenderSystem.getDevice().createTexture("V1zir blur spare", 15, TextureFormat.RGBA8, widths[1], heights[1], 1, 1);
 		spareView = RenderSystem.getDevice().createTextureView(spare);
+		if (softView != null) softView.close();
+		if (soft != null) soft.close();
+		soft = RenderSystem.getDevice().createTexture("V1zir blur soft", 15, TextureFormat.RGBA8, widths[1], heights[1], 1, 1);
+		softView = RenderSystem.getDevice().createTextureView(soft);
 		sourceWidth = width;
 		sourceHeight = height;
 		setup = TextureSetup.of(views[0], RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+		softSetup = TextureSetup.of(softView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
 	}
 
 	/** Asks for this frame's copy of what lies behind the GUI: a clear glass panel is being drawn. */
@@ -232,9 +250,10 @@ public final class BackdropBlur {
 		ThemeModule theme = ModuleManager.get(ThemeModule.class);
 		float strength = theme != null ? theme.blurStrength.f() : 0.6f;
 		// The Gaussian's width in quarter size texels: about 6 to 34 pixels of the frame. Under glass (the Glass style)
-		// half as wide, about 5 to 18: the world behind is still made out through it, as through real frosted glass.
+		// about 14 to 42: the frost turns the world into smooth fields of its colours (no smudged shapes in it), and
+		// the panes' edges show it sharper, bent like a lens (the soft step).
 		boolean glass = Theme.style() == Theme.Style.GLASS;
-		float sigma = glass ? 1.2f + strength * 3.2f : 1.5f + strength * 7f;
+		float sigma = glass ? Math.min(10.5f, 3.5f + strength * 8.5f) : 1.5f + strength * 7f;
 
 		GpuTextureView source = fb.getColorAttachmentView();
 		int sw = fb.textureWidth;
@@ -250,9 +269,9 @@ public final class BackdropBlur {
 		if (scissored) prepareRegions(sigma);
 		// Down to half, then to a quarter, each a smooth five tap step.
 		pass(V1zirPipelines.BLUR_DOWN, source, 1f / sw, 1f / sh, 1f, views[0], widths[0], heights[0], 2, scissored);
-		pass(V1zirPipelines.BLUR_DOWN, views[0], 1f / widths[0], 1f / heights[0], 1f, views[1], widths[1], heights[1], 4, scissored);
-		// The Gaussian at a quarter: across into the spare texture, then down back into the quarter.
-		pass(V1zirPipelines.BLUR_GAUSS, views[1], 1f / widths[1], 0f, sigma, spareView, widths[1], heights[1], 4, scissored);
+		pass(V1zirPipelines.BLUR_DOWN, views[0], 1f / widths[0], 1f / heights[0], 1f, softView, widths[1], heights[1], 4, scissored);
+		// The Gaussian at a quarter: from the soft step across into the spare texture, then down into the quarter.
+		pass(V1zirPipelines.BLUR_GAUSS, softView, 1f / widths[1], 0f, sigma, spareView, widths[1], heights[1], 4, scissored);
 		pass(V1zirPipelines.BLUR_GAUSS, spareView, 0f, 1f / heights[1], sigma, views[1], widths[1], heights[1], 4, scissored);
 		// Up to half size for the glass, with a tent filter.
 		pass(V1zirPipelines.BLUR_UP, views[1], 1f / widths[1], 1f / heights[1], 1f, views[0], widths[0], heights[0], 2, scissored);
