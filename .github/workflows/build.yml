@@ -294,6 +294,49 @@ jobs:
           java -cp "window-out;$cp" .github/window/WindowCaptureCheck.java
           exit $LASTEXITCODE
 
+  discord-link:
+    name: Windows Discord link
+    runs-on: windows-latest
+    # The Discord link's pieces that only Windows has: its connection (DiscordIpc) against a fake Discord's named pipe
+    # ("DISCORD": a message sent while the reader waits goes at once, every message comes whole, the close is noticed),
+    # and keys typed into a Chromium app's window behind another one, as the Discord window and Window HUD send them
+    # ("KEYS", .github/window/WindowKeysCheck.java: what reached the page).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the pieces
+        shell: pwsh
+        run: |
+          $libs = 'discord-libs'
+          New-Item -ItemType Directory -Force $libs | Out-Null
+          $jars = @(
+            'net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar',
+            'net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar',
+            'org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar')
+          foreach ($jar in $jars) { Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$jar" -OutFile (Join-Path $libs (Split-Path $jar -Leaf)) }
+          $cp = (Get-ChildItem $libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          javac -cp $cp -d discord-out src/main/java/dev/v1zir/visuals/discord/DiscordIpc.java src/main/java/dev/v1zir/visuals/render/window/WindowLookup.java src/main/java/dev/v1zir/visuals/render/window/WindowCapture.java src/main/java/dev/v1zir/visuals/render/window/WindowKeys.java
+          exit $LASTEXITCODE
+      - name: Discord's pipe against a fake Discord
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $cp = (Get-ChildItem discord-libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          java -cp "discord-out;$cp" .github/discord/DiscordPipeCheck.java
+          exit $LASTEXITCODE
+      - name: Keys into a Chromium window behind another app
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $cp = (Get-ChildItem discord-libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          java -cp "discord-out;$cp" .github/window/WindowKeysCheck.java
+          exit $LASTEXITCODE
+
   chromium:
     name: Windows bundled Chromium
     runs-on: windows-latest
