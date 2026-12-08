@@ -29,6 +29,7 @@
     "HandledScreenMixin",
     "HeldItemFeatureRendererMixin",
     "HeldItemRendererMixin",
+    "InGameHudAccessor",
     "InGameHudMixin",
     "InGameOverlayRendererMixin",
     "InventoryScreenMixin",

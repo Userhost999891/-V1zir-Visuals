@@ -36,6 +36,7 @@ import java.util.WeakHashMap;
  * durability as a thin bar and a percentage under it. Items slide in and out as they come and go, and with Simplify
  * at distance only the name and health are left far away. Drawn over everything, like bkclient's, smaller further off.
  * A tag fades and grows in as its player comes into range, and fades out where they were when they go (or die).
+ * With the Pills style the same placing, fading and sizing carries PillNametags' pills instead of the plate.
  * <p>
  * Ported from bkclient's SimpleNametags, NameTagCache, NameTagEntry and NameTagAnimations (Copyright (c) 2026
  * bkclient, used under its licence, see THIRD_PARTY_NOTICES.md). Changes: drawn on the screen over the world instead of
@@ -64,6 +65,7 @@ final class BkNametags {
 	}
 
 	private final NametagsModule settings;
+	private final PillNametags pills;
 	private final Int2ObjectOpenHashMap<Slots> slots = new Int2ObjectOpenHashMap<>();
 	private final List<Slots> order = new ArrayList<>();
 	/** The world the tags belong to: another one starts them over. */
@@ -75,6 +77,7 @@ final class BkNametags {
 
 	BkNametags(NametagsModule settings) {
 		this.settings = settings;
+		this.pills = new PillNametags(settings);
 	}
 
 	void clear() {
@@ -82,15 +85,16 @@ final class BkNametags {
 	}
 
 	/**
-	 * How far above a player's top their pill reaches, in blocks at a distance: it hangs from half a block over the
-	 * head and reaches 16 of bkclient's units above that point on the screen.
+	 * How far above a player's top their tag reaches, in blocks at a distance: it hangs from half a block over the
+	 * head and reaches 16 of bkclient's units above that point on the screen (the plate), or half the pills' height.
 	 */
 	float top(float distance) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		float scale = settings.scale.f() * UNIT * MathHelper.clamp(1.25f - distance / 48f, 0.55f, 1f);
 		double fov = Math.toRadians(mc.options.getFov().getValue());
 		float perPixel = (float) (distance * 2.0 * Math.tan(fov / 2.0) / Math.max(1, mc.getWindow().getScaledHeight()));
-		return 0.5f + 16f * scale * perPixel;
+		float above = settings.pills() ? PillNametags.HEIGHT / 2f : 16f;
+		return 0.5f + above * scale * perPixel;
 	}
 
 	/** A tag: its player, how far it has come in, and the items it shows, eased in and out. */
@@ -152,7 +156,8 @@ final class BkNametags {
 			float alpha = Render2D.alpha();
 			Render2D.setAlpha(alpha * s.shown);
 			fade = s.shown;
-			draw(ctx, font, player, s, distance, sx, sy, scale);
+			if (settings.pills()) pills.draw(ctx, player, distance, sx, sy, scale);
+			else draw(ctx, font, player, s, distance, sx, sy, scale);
 			Render2D.setAlpha(alpha);
 		}
 		fade = 1f;

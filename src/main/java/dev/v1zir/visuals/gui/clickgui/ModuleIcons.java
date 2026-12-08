@@ -74,6 +74,7 @@ final class ModuleIcons {
 		put("Array List", Icons.LIST);
 		put("Browser", Icons.GLOBE);
 		put("Chat", Icons.MESSAGE_SQUARE);
+		put("Scoreboard", Icons.CHART_BAR);
 		put("Clock", Icons.CLOCK);
 		put("Compass", Icons.COMPASS);
 		put("Cooldowns", Icons.HOURGLASS);

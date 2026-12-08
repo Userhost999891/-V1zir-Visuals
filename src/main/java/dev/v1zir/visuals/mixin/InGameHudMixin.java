@@ -1,8 +1,10 @@
 package dev.v1zir.visuals.mixin;
 
+import dev.v1zir.visuals.gui.hud.ScoreboardHud;
 import dev.v1zir.visuals.module.impl.visuals.NoRenderModule;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
+import net.minecraft.scoreboard.ScoreboardObjective;
 import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** No Render: screen overlays, boss bars and the scoreboard of the vanilla HUD. */
+/** No Render: screen overlays, boss bars and the scoreboard of the vanilla HUD; the Scoreboard module's look of the scoreboard. */
 @Mixin(InGameHud.class)
 public abstract class InGameHudMixin {
 	@Shadow
@@ -63,5 +65,11 @@ public abstract class InGameHudMixin {
 	private void v1zir$scoreboard(CallbackInfo ci) {
 		NoRenderModule noRender = NoRenderModule.active();
 		if (noRender != null && noRender.scoreboard.on()) ci.cancel();
+	}
+
+	/** The objective the game chose (the team's own sidebar, else the sidebar's) drawn in the HUD's style instead. */
+	@Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V", at = @At("HEAD"), cancellable = true)
+	private void v1zir$styledScoreboard(DrawContext context, ScoreboardObjective objective, CallbackInfo ci) {
+		if (ScoreboardHud.render(context, objective)) ci.cancel();
 	}
 }

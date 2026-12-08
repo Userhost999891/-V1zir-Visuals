@@ -14,6 +14,7 @@ import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.chat.MqttTransport;
 import dev.v1zir.visuals.compat.voicechat.MusicFeed;
 import dev.v1zir.visuals.controller.Controller;
+import dev.v1zir.visuals.gui.hud.ScoreboardHud;
 import dev.v1zir.visuals.gui.EntityPicture;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.gui.menu.AddAccountScreen;
@@ -68,6 +69,7 @@ import dev.v1zir.visuals.module.impl.hud.ArmorModule;
 import dev.v1zir.visuals.module.impl.hud.ArrayListModule;
 import dev.v1zir.visuals.module.impl.hud.ClockModule;
 import dev.v1zir.visuals.module.impl.hud.SpeedrunTimerModule;
+import dev.v1zir.visuals.module.impl.hud.ScoreboardModule;
 import dev.v1zir.visuals.module.impl.hud.CompassModule;
 import dev.v1zir.visuals.module.impl.hud.CoordinatesModule;
 import dev.v1zir.visuals.module.impl.hud.CustomIndicatorsModule;
@@ -237,6 +239,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hudElements(context, singleplayer);
 			speedrunTimer(context, singleplayer);
 			hudBk(context, singleplayer);
+			scoreboard(context, singleplayer);
 			spotify(context);
 			targetHud(context, singleplayer);
 			tntTimer(context, singleplayer);
@@ -1881,6 +1884,90 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/**
+	 * The scoreboard in the HUD's look: a server's sidebar (a title in two colours, one line from a team's prefix and
+	 * colour as servers make them, the rest from the lines' own display texts, a blank line), with the module list long
+	 * beside it so it has to keep clear of it; in Glass, in Normal, without the scores (as many servers send it), and the
+	 * game's own for comparison. V1ZIR-SCOREBOARD gives where it was drawn each time.
+	 */
+	private static void scoreboard(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		List<String> commands = List.of(
+			"scoreboard objectives add v1zir_side dummy [{\"text\":\"AESTHETIC\",\"color\":\"white\",\"bold\":true},{\"text\":\".GG\",\"color\":\"gold\",\"bold\":true}]",
+			"scoreboard objectives setdisplay sidebar v1zir_side",
+			"team add v1zir_board",
+			"team modify v1zir_board prefix {\"text\":\"Gracz: \",\"color\":\"gray\"}",
+			"team modify v1zir_board color green",
+			"team join v1zir_board Nekoris",
+			"scoreboard players set Nekoris v1zir_side 6",
+			"scoreboard players set rank v1zir_side 5",
+			"scoreboard players display name rank v1zir_side [{\"text\":\"Ranga: \",\"color\":\"gray\"},{\"text\":\"Szmaragd I\",\"color\":\"green\"}]",
+			"scoreboard players set elo v1zir_side 4",
+			"scoreboard players display name elo v1zir_side [{\"text\":\"ELO: \",\"color\":\"gray\"},{\"text\":\"1059\",\"color\":\"aqua\"}]",
+			"scoreboard players set kd v1zir_side 3",
+			"scoreboard players display name kd v1zir_side [{\"text\":\"K/D: \",\"color\":\"gray\"},{\"text\":\"1.76\",\"color\":\"light_purple\"}]",
+			"scoreboard players set kills v1zir_side 2",
+			"scoreboard players display name kills v1zir_side [{\"text\":\"Zabójstwa: \",\"color\":\"gray\"},{\"text\":\"762\",\"color\":\"red\"}]",
+			"scoreboard players set gap v1zir_side 1",
+			"scoreboard players display name gap v1zir_side \"\"",
+			"scoreboard players set site v1zir_side 0",
+			"scoreboard players display name site v1zir_side {\"text\":\"aesthetic.gg\",\"color\":\"yellow\"}");
+		for (String command : commands) singleplayer.getServer().runCommand(command);
+		// The module list, and modules with nothing to show in this picture on so it runs down past the screen's middle.
+		List<Class<? extends Module>> listed = List.of(ArrayListModule.class, ChinaHatModule.class, HealthIndicatorModule.class,
+			HitSoundModule.class, JumpCirclesModule.class, KillEffectsModule.class, PopChamsModule.class, HitParticlesModule.class,
+			TargetEspModule.class);
+		List<Class<? extends Module>> was = context.computeOnClient(client -> {
+			List<Class<? extends Module>> on = new ArrayList<>();
+			for (Class<? extends Module> type : listed) {
+				Module module = ModuleManager.get(type);
+				if (module.isEnabled()) on.add(type);
+				module.setEnabled(true, false);
+			}
+			return on;
+		});
+		look(singleplayer, 0, 20);
+		context.waitTicks(20);
+		zoomScoreboard(context, context.takeScreenshot("scoreboard"));
+		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.NORMAL.title()));
+		context.waitTicks(5);
+		zoomScoreboard(context, context.takeScreenshot("scoreboard-normal"));
+		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title()));
+		singleplayer.getServer().runCommand("scoreboard objectives modify v1zir_side numberformat blank");
+		context.waitTicks(5);
+		zoomScoreboard(context, context.takeScreenshot("scoreboard-blank"));
+		context.runOnClient(client -> ModuleManager.get(ScoreboardModule.class).setEnabled(false, false));
+		context.waitTicks(3);
+		context.takeScreenshot("scoreboard-vanilla");
+		context.runOnClient(client -> {
+			ModuleManager.get(ScoreboardModule.class).setEnabled(true, false);
+			for (Class<? extends Module> type : listed) ModuleManager.get(type).setEnabled(was.contains(type), false);
+		});
+		singleplayer.getServer().runCommand("scoreboard objectives remove v1zir_side");
+		singleplayer.getServer().runCommand("team remove v1zir_board");
+	}
+
+	/** A close-up of the scoreboard at the screenshot's full resolution, beside it ("-zoom"). */
+	private static void zoomScoreboard(ClientGameTestContext context, Path shot) {
+		float[] rect = context.computeOnClient(client -> {
+			float[] bounds = ScoreboardHud.bounds();
+			float scale = (float) client.getWindow().getScaleFactor();
+			System.out.println("V1ZIR-SCOREBOARD " + shot.getFileName() + " at " + bounds[0] + ", " + bounds[1] + " size " + bounds[2] + " x " + bounds[3]);
+			return new float[]{bounds[0] * scale, bounds[1] * scale, bounds[2] * scale, bounds[3] * scale};
+		});
+		try {
+			BufferedImage image = ImageIO.read(shot.toFile());
+			int margin = 24;
+			int x = Math.max(0, Math.min(image.getWidth() - 1, Math.round(rect[0]) - margin));
+			int y = Math.max(0, Math.min(image.getHeight() - 1, Math.round(rect[1]) - margin));
+			int w = Math.max(1, Math.min(image.getWidth() - x, Math.round(rect[2]) + margin * 2));
+			int h = Math.max(1, Math.min(image.getHeight() - y, Math.round(rect[3]) + margin * 2));
+			String file = shot.getFileName().toString().replace(".png", "-zoom.png");
+			ImageIO.write(image.getSubimage(x, y, w, h), "png", shot.resolveSibling(file).toFile());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	/**
 	 * Window HUD with a picture of its own (there is no app to show on Linux): with the chat open, the mouse over it
 	 * shows the hint, a click brings it up large over the chat (V1ZIR-WINDOW-HUD: up large, true), a click beside it
 	 * takes it back (false).
@@ -2485,10 +2572,9 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(2);
 	}
 
-	/** Nametags on your own player in third person (the only player in the test world), as others see it over you. */
 	/**
-	 * Nametags on the player seen from behind, in enchanted armour with a sword and a totem: bkclient's pill (with the
-	 * main hand shown too).
+	 * Nametags on the player seen from behind, in enchanted armour with a sword and a totem: the Pills (distance, name,
+	 * health), then in a team with its colour, then bkclient's plate (with the main hand shown too).
 	 */
 	private static void nametags(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		String[] gear = {
@@ -2507,11 +2593,21 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(12);
 		context.takeScreenshot("nametags-self");
+		singleplayer.getServer().runCommand("team add v1zir_tags");
+		singleplayer.getServer().runCommand("team modify v1zir_tags color aqua");
+		singleplayer.getServer().runCommand("team join v1zir_tags @a");
+		context.waitTicks(3);
+		context.takeScreenshot("nametags-team");
+		singleplayer.getServer().runCommand("team remove v1zir_tags");
+		context.runOnClient(client -> ModuleManager.get(NametagsModule.class).style.set("Plate"));
+		context.waitTicks(3);
+		context.takeScreenshot("nametags-plate");
 		context.runOnClient(client -> {
 			NametagsModule tags = ModuleManager.get(NametagsModule.class);
 			tags.setEnabled(false, false);
 			tags.self.reset();
 			tags.rightHand.reset();
+			tags.style.reset();
 			client.options.setPerspective(Perspective.FIRST_PERSON);
 		});
 		for (String slot : new String[]{"armor.head", "armor.chest", "armor.legs", "weapon.offhand", "weapon.mainhand"}) {

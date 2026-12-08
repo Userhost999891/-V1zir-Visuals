@@ -13,28 +13,36 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Player nametags in bkclient's design (BkNametags): one dark pill over each player with the off hand's item, the
+ * Player nametags in two looks: Pills (PillNametags), three small dark pills over each player with how far they are,
+ * their name and their health; or Plate, bkclient's design (BkNametags), one dark plate with the off hand's item, the
  * team prefix, the name, the health, the armour and, if chosen, the main hand's item. The vanilla label of players is
  * hidden while this is on (PlayerEntityRendererMixin).
  */
 public final class NametagsModule extends Module {
+	/** Pills: distance, name and health in small pills of their own. Plate: bkclient's plate with the items. */
+	public final ModeSetting style = add(new ModeSetting("Style", "Pills", "Pills", "Plate"));
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1.3, 0.5, 2.5, 0.05).suffix("x"));
+	/** How far the player is, in its own pill at the left (Pills). */
+	public final BoolSetting distance = add(new BoolSetting("Distance", true).visibleIf(this::pills));
+	/** The name in the colour of the player's team (red without one), or always in one colour (Pills). */
+	public final ModeSetting nameColor = add(new ModeSetting("Name color", "Team", "Team", "Red", "White", "Theme").visibleIf(this::pills));
 	public final ModeSetting hearts = add(new ModeSetting("HP display", "Health points", "Health points", "Hearts"));
-	public final BoolSetting prefix = add(new BoolSetting("Prefix", true));
-	public final BoolSetting armorItems = add(new BoolSetting("Armor", true));
+	public final BoolSetting prefix = add(new BoolSetting("Prefix", true).visibleIf(this::plate));
+	public final BoolSetting armorItems = add(new BoolSetting("Armor", true).visibleIf(this::plate));
 	/** The off hand's item, at the left. */
-	public final BoolSetting leftHand = add(new BoolSetting("Left hand", true));
+	public final BoolSetting leftHand = add(new BoolSetting("Left hand", true).visibleIf(this::plate));
 	/** The main hand's item, at the right. */
-	public final BoolSetting rightHand = add(new BoolSetting("Right hand", false));
+	public final BoolSetting rightHand = add(new BoolSetting("Right hand", false).visibleIf(this::plate));
 	public final BoolSetting coloredHp = add(new BoolSetting("Colored HP", true));
-	public final BoolSetting hideEmpty = add(new BoolSetting("Hide empty slots", false));
-	public final BoolSetting durability = add(new BoolSetting("Durability", true));
-	public final BoolSetting enchantments = add(new BoolSetting("Enchantments", true));
-	public final BoolSetting itemCount = add(new BoolSetting("Item count", true));
+	public final BoolSetting hideEmpty = add(new BoolSetting("Hide empty slots", false).visibleIf(this::plate));
+	public final BoolSetting durability = add(new BoolSetting("Durability", true).visibleIf(this::plate));
+	public final BoolSetting enchantments = add(new BoolSetting("Enchantments", true).visibleIf(this::plate));
+	public final BoolSetting itemCount = add(new BoolSetting("Item count", true).visibleIf(this::plate));
 	public final BoolSetting pillBackground = add(new BoolSetting("Background plate", true));
 	public final NumberSetting pillOpacity = add(new NumberSetting("Plate opacity", 100, 0, 100, 5).suffix("%").visibleIf(pillBackground::on));
-	public final BoolSetting simplify = add(new BoolSetting("Simplify at distance", false));
-	public final NumberSetting simplifyDistance = add(new NumberSetting("Simplify distance", 30, 8, 128, 2).suffix(" m").visibleIf(simplify::on));
+	public final BoolSetting simplify = add(new BoolSetting("Simplify at distance", false).visibleIf(this::plate));
+	public final NumberSetting simplifyDistance = add(new NumberSetting("Simplify distance", 30, 8, 128, 2).suffix(" m")
+		.visibleIf(() -> plate() && simplify.on()));
 	public final BoolSetting self = add(new BoolSetting("Self", false));
 	public final NumberSetting range = add(new NumberSetting("Range", 256, 16, 512, 8).suffix(" m"));
 
@@ -45,6 +53,15 @@ public final class NametagsModule extends Module {
 	public NametagsModule() {
 		super("Nametags", "Premium nametags for players", Category.COMBAT);
 		setSubCategory("Info");
+	}
+
+	/** The Pills look is chosen. */
+	public boolean pills() {
+		return style.is("Pills");
+	}
+
+	private boolean plate() {
+		return !pills();
 	}
 
 	@Override
