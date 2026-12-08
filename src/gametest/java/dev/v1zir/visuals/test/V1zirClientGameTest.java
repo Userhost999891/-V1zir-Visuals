@@ -47,6 +47,7 @@ import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.world.CobwebsModule;
 import dev.v1zir.visuals.module.impl.world.TntTimerModule;
 import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
+import dev.v1zir.visuals.module.impl.client.CustomUiModule;
 import dev.v1zir.visuals.module.impl.client.LooksModule;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
@@ -141,6 +142,10 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.client.toast.SystemToast;
+import net.minecraft.client.toast.ToastManager;
+import net.minecraft.client.toast.TutorialToast;
+import net.minecraft.text.Text;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
@@ -240,6 +245,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hudBk(context, singleplayer);
 			scoreboard(context, singleplayer);
 			bossBars(context, singleplayer);
+			toasts(context, singleplayer);
 			spotify(context);
 			targetHud(context, singleplayer);
 			tntTimer(context, singleplayer);
@@ -1469,7 +1475,14 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		for (Theme.Style style : new Theme.Style[]{Theme.Style.GLASS, Theme.Style.NORMAL}) {
 			context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(style.title()));
 			context.waitTicks(10);
-			context.takeScreenshot("custom-inventory-" + style.name().toLowerCase());
+			Path shot = context.takeScreenshot("custom-inventory-" + style.name().toLowerCase());
+			// The status effects beside the panel, close up ("-effects").
+			float[] at = context.computeOnClient(client -> {
+				HandledScreenAccessor screen = (HandledScreenAccessor) client.currentScreen;
+				float scale = (float) client.getWindow().getScaleFactor();
+				return new float[]{(screen.v1zir$x() + 176 - 8) * scale, (screen.v1zir$y() - 8) * scale, scale};
+			});
+			crop(shot, "effects", at[0], at[1], 150f * at[2], 90f * at[2]);
 		}
 		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title()));
 		context.setScreen(() -> null);
@@ -1978,6 +1991,49 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("bossbar-plain");
 		context.runOnClient(client -> ModuleManager.get(NotificationsModule.class).setEnabled(was, false));
 		singleplayer.getServer().runCommand("bossbar remove v1zir:test");
+	}
+
+	/**
+	 * The game's toasts in the Theme style (Custom UI's Toasts): a system message, a tutorial hint with its progress, an
+	 * advancement and new recipes, in the Glass and the Normal style ("toasts-glass", "toasts-normal"), each with a
+	 * close-up of the corner they stack in ("-corner"); then in the game's own look with the option off
+	 * ("toasts-vanilla").
+	 */
+	private static void toasts(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		context.runOnClient(client -> {
+			ToastManager toasts = client.getToastManager();
+			toasts.clear();
+			SystemToast.add(toasts, SystemToast.Type.PERIODIC_NOTIFICATION, Text.literal("World backed up"),
+				Text.literal("Saved to the backups folder"));
+			TutorialToast hint = new TutorialToast(client.textRenderer, TutorialToast.Type.MOVEMENT_KEYS, Text.literal("Move around"),
+				Text.literal("Press W, A, S and D"), true);
+			hint.setProgress(0.6f);
+			toasts.add(hint);
+		});
+		singleplayer.getServer().runCommand("advancement revoke @a only minecraft:story/mine_stone");
+		singleplayer.getServer().runCommand("advancement grant @a only minecraft:story/mine_stone");
+		singleplayer.getServer().runCommand("recipe take @a minecraft:diamond_sword");
+		singleplayer.getServer().runCommand("recipe give @a minecraft:diamond_sword");
+		context.waitTicks(30);
+		float scale = context.computeOnClient(client -> (float) client.getWindow().getScaleFactor());
+		float width = context.computeOnClient(client -> (float) client.getWindow().getScaledWidth());
+		for (Theme.Style style : new Theme.Style[]{Theme.Style.GLASS, Theme.Style.NORMAL}) {
+			context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(style.title()));
+			context.waitTicks(4);
+			Path shot = context.takeScreenshot("toasts-" + style.name().toLowerCase());
+			crop(shot, "corner", (width - 190f) * scale, 0f, 190f * scale, 140f * scale);
+		}
+		context.runOnClient(client -> {
+			ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title());
+			ModuleManager.get(CustomUiModule.class).toasts.set(false);
+		});
+		context.waitTicks(2);
+		Path vanilla = context.takeScreenshot("toasts-vanilla");
+		crop(vanilla, "corner", (width - 190f) * scale, 0f, 190f * scale, 140f * scale);
+		context.runOnClient(client -> {
+			ModuleManager.get(CustomUiModule.class).toasts.set(true);
+			client.getToastManager().clear();
+		});
 	}
 
 	/** A close-up of the scoreboard at the screenshot's full resolution, beside it ("-zoom"). */

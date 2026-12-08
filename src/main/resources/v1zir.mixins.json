@@ -83,7 +83,14 @@
     "HandledScreenAccessor",
     "VideoOptionsScreenMixin",
     "ClickableWidgetMixin",
-    "DrawContextMixin"
+    "DrawContextMixin",
+    "AdvancementToastMixin",
+    "NowPlayingToastMixin",
+    "RecipeToastItemsAccessor",
+    "RecipeToastMixin",
+    "StatusEffectsDisplayMixin",
+    "SystemToastMixin",
+    "TutorialToastMixin"
   ],
   "injectors": {
     "defaultRequire": 0

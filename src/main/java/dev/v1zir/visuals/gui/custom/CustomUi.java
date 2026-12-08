@@ -55,6 +55,11 @@ public final class CustomUi {
 		return m != null && m.tooltips.on();
 	}
 
+	public static boolean toasts() {
+		CustomUiModule m = module();
+		return m != null && m.toasts.on();
+	}
+
 	private static void applyTheme() {
 		ThemeModule theme = ModuleManager.get(ThemeModule.class);
 		if (theme != null) theme.apply();
@@ -79,7 +84,10 @@ public final class CustomUi {
 		label(ctx, message, x + w / 2f, y + h / 2f, w - 8f, color);
 	}
 
-	/** Slider: the filled part shows the value, a slim handle marks it. */
+	/**
+	 * Slider: the filled part shows the value, a slim handle marks it. Where the handle passes the label it steps
+	 * aside, above and below the letters, so it never cuts through them.
+	 */
 	public static void slider(DrawContext ctx, int x, int y, int w, int h, double value, Text message, boolean hovered, boolean active) {
 		applyTheme();
 		if (Theme.ps5()) {
@@ -96,9 +104,25 @@ public final class CustomUi {
 		Render2D.gradientH(ctx, x, y, fill, h, r, ColorUtil.withAlpha(accent, 70), ColorUtil.withAlpha(accent2, 70));
 		if (hovered && active) Render2D.outline(ctx, x, y, w, h, r, 1f, ColorUtil.withAlpha(accent, 210));
 		float hx = Math.max(x + 3f, Math.min(x + w - 5f, x + w * v - 1f));
-		Render2D.round(ctx, hx, y + 3f, 2.5f, h - 6f, 1.25f, active ? 0xF2FFFFFF : 0x80FFFFFF);
+		int handle = active ? 0xF2FFFFFF : 0x80FFFFFF;
+		String text = message == null ? "" : string(message);
+		SdfFont font = Fonts.medium();
+		float size = labelSize(font, text, w - 8f);
+		float half = font.width(text, size) / 2f + 2f;
+		float cx = x + w / 2f;
+		float cy = y + h / 2f;
+		if (text.isEmpty() || hx + 2.5f < cx - half || hx > cx + half) {
+			Render2D.round(ctx, hx, y + 3f, 2.5f, h - 6f, 1.25f, handle);
+		} else {
+			// Beside the letters: from the slider's edge to a pixel and a half off the label's caps.
+			float gap = font.capHeight(size) / 2f + 2.5f;
+			float top = cy - gap - (y + 3f);
+			float bottom = y + h - 3f - (cy + gap);
+			if (top >= 1.5f) Render2D.round(ctx, hx, y + 3f, 2.5f, top, Math.min(1.25f, top / 2f), handle);
+			if (bottom >= 1.5f) Render2D.round(ctx, hx, cy + gap, 2.5f, bottom, Math.min(1.25f, bottom / 2f), handle);
+		}
 		int color = !active ? Theme.textFaint() : hovered ? 0xFFFFFFFF : Theme.text();
-		label(ctx, message, x + w / 2f, y + h / 2f, w - 8f, color);
+		label(ctx, message, cx, cy, w - 8f, color);
 	}
 
 	/** Background of a text field; vanilla still draws the text, selection and cursor on top. */
@@ -136,6 +160,21 @@ public final class CustomUi {
 		Render2D.outline(ctx, bx, by, bw, bh, 5f, 1f,
 			ColorUtil.withAlpha(Theme.accent(), 150), ColorUtil.withAlpha(Theme.accent2(), 90),
 			ColorUtil.withAlpha(0xFFFFFF, 20), ColorUtil.withAlpha(0xFFFFFF, 30));
+	}
+
+	/** The panel of one of the game's toasts (GameToasts), or of a row of the effects beside the inventory. */
+	public static void toastPanel(DrawContext ctx, float x, float y, float w, float h, float radius) {
+		applyTheme();
+		if (Theme.ps5()) {
+			// The PS5 style's tooltip surface, laid out from its text area.
+			ConsoleUi.tooltip(ctx, x + 4f, y + 4f, w - 8f, h - 8f);
+			return;
+		}
+		Render2D.shadow(ctx, x, y + 1.5f, w, h, radius, 9f, 0x5C000000);
+		Render2D.panel(ctx, x, y, w, h, radius);
+		// The rim catches the light along the top left, in the accent, and fades round to the bottom.
+		Render2D.outline(ctx, x, y, w, h, radius, 1f, ColorUtil.withAlpha(Theme.accent(), 96), ColorUtil.withAlpha(Theme.accent2(), 52),
+			0x12FFFFFF, 0x1AFFFFFF);
 	}
 
 	/** Container panel behind an inventory screen. */
@@ -214,9 +253,15 @@ public final class CustomUi {
 		String text = string(message);
 		if (text.isEmpty()) return;
 		SdfFont font = Fonts.medium();
+		float size = labelSize(font, text, maxWidth);
+		Render2D.textCentered(ctx, font, text, cx, Render2D.middle(font, cy, size), size, color);
+	}
+
+	/** A label's size: 8, made smaller (to 5.5 at the least) where it would be wider than maxWidth. */
+	private static float labelSize(SdfFont font, String text, float maxWidth) {
 		float size = 8f;
 		float width = font.width(text, size);
 		if (width > maxWidth && width > 0f) size = Math.max(5.5f, size * maxWidth / width);
-		Render2D.textCentered(ctx, font, text, cx, Render2D.middle(font, cy, size), size, color);
+		return size;
 	}
 }
