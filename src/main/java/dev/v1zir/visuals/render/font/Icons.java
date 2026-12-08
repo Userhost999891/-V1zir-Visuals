@@ -199,6 +199,17 @@ public final class Icons {
 	public static final int PICTURE_IN_PICTURE_2 = 0xe3af;
 	public static final int SHIELD_CHECK = 0xe1ff;
 	public static final int LAYOUT_TEMPLATE = 0xe207;
+	public static final int MIC = 0xe118;
+	public static final int MIC_OFF = 0xe119;
+	public static final int HEADPHONES = 0xe0f1;
+	public static final int HEADPHONE_OFF = 0xe629;
+	public static final int PHONE_OFF = 0xe138;
+	public static final int EXTERNAL_LINK = 0xe0b9;
+	public static final int UNPLUG = 0xe45d;
+	public static final int CIRCLE_ALERT = 0xe077;
+	public static final int CIRCLE_CHECK = 0xe226;
+	public static final int KEY_ROUND = 0xe4a3;
+	public static final int CLIPBOARD_PASTE = 0xe3e8;
 
 	private static final Int2ObjectOpenHashMap<String> STRINGS = new Int2ObjectOpenHashMap<>();
 

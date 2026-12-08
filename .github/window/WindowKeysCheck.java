@@ -20,6 +20,7 @@ public final class WindowKeysCheck {
 	private static final int WM_LBUTTONUP = 0x202;
 	private static final int WM_ACTIVATE = 0x006;
 	private static final int WM_SETFOCUS = 0x007;
+	private static final int WM_KILLFOCUS = 0x008;
 
 	public static void main(String[] args) throws Exception {
 		String chrome = null;
@@ -40,11 +41,11 @@ public final class WindowKeysCheck {
 		Path page = dir.resolve("page.html");
 		Files.writeString(page, "<!doctype html><meta charset=utf-8><title>V:</title>"
 			+ "<body style='margin:0;background:#2b2d31'>"
-			+ "<input id=t autofocus style='position:absolute;left:20px;top:20px;width:420px;height:60px;font-size:30px'>"
+			+ "<textarea id=t autofocus style='position:fixed;left:0;top:0;width:100%;height:100%;border:0;margin:0;font-size:30px'></textarea>"
 			+ "<script>const t=document.getElementById('t');"
 			+ "const show=()=>{document.title='V:'+t.value+(document.activeElement===t?'':' (blur)')+(window.entered?' [enter]':'');};"
 			+ "t.addEventListener('input',show);t.addEventListener('blur',show);t.addEventListener('focus',show);"
-			+ "addEventListener('keydown',e=>{if(e.key==='Enter'){window.entered=true;show();}});setInterval(show,300);</script>");
+			+ "addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();window.entered=true;show();}});setInterval(show,300);</script>");
 		Process browser = new ProcessBuilder(chrome, "--user-data-dir=" + dir.resolve("profile"), "--no-first-run",
 			"--no-default-browser-check", "--disable-sync", "--window-size=700,400", "--app=" + page.toUri()).start();
 		Process notepad = null;
@@ -76,36 +77,48 @@ public final class WindowKeysCheck {
 
 			type("1 characters to the input window", window, input, "ab");
 			type("2 characters to the frame", window, window, "cd");
-			keys("3 Backspace to the input window", window, input, WindowKeys.KEY_BACKSPACE);
-			keys("4 Backspace to the frame", window, window, WindowKeys.KEY_BACKSPACE);
 
-			// A click on the field first, as the player clicks Discord's message box.
-			int[] at = WindowLookup.map(window, input, 120, 50);
+			// The frame told it is active, as when it is clicked, without coming forward: Chromium gives its page the keys.
+			activate(window, true);
+			System.out.println("KEYS told it is active: in front " + front() + "; the page says \"" + WindowLookup.title(window) + "\"");
+			type("3 told active, characters to the input window", window, input, "ef");
+			type("4 told active, characters to the frame", window, window, "gh");
+			type("5 told active, Polish letters to the input window", window, input, "\u0105\u0119\u017c");
+			keys("6 told active, Backspace to the input window", window, input, WindowKeys.KEY_BACKSPACE);
+			keys("7 told active, Backspace to the frame", window, window, WindowKeys.KEY_BACKSPACE);
+			keys("8 told active, Enter to the input window", window, input, WindowKeys.KEY_ENTER);
+			activate(window, false);
+			type("9 told inactive again, characters to the input window", window, input, "ij");
+
+			// A click on the page (the field fills it), as the player clicks Discord's message box.
+			int[] at = WindowLookup.map(window, input, 200, 150);
 			long point = (long) (at[1] & 0xFFFF) << 16 | (at[0] & 0xFFFF);
 			User32.INSTANCE.PostMessage(input, WM_MOUSEMOVE, new WinDef.WPARAM(0), new WinDef.LPARAM(point));
 			User32.INSTANCE.PostMessage(input, WM_LBUTTONDOWN, new WinDef.WPARAM(1), new WinDef.LPARAM(point));
 			User32.INSTANCE.PostMessage(input, WM_LBUTTONUP, new WinDef.WPARAM(0), new WinDef.LPARAM(point));
 			Thread.sleep(600);
-			System.out.println("KEYS clicked the field: in front " + front() + "; the page says \"" + WindowLookup.title(window) + "\"");
+			System.out.println("KEYS clicked the page: in front " + front() + "; the page says \"" + WindowLookup.title(window) + "\"");
+			type("10 after the click, characters to the input window", window, input, "kl");
 			if (pad != null) User32.INSTANCE.SetForegroundWindow(pad);
-			Thread.sleep(400);
-			type("5 after the click, characters to the input window", window, input, "ef");
-			type("6 after the click, characters to the frame", window, window, "gh");
-			type("7 Polish letters to the input window", window, input, "\u0105\u0119\u017c");
-			keys("8 Backspace to the input window", window, input, WindowKeys.KEY_BACKSPACE);
-			keys("9 Enter to the input window", window, input, WindowKeys.KEY_ENTER);
-
-			// The frame told it is active (no window comes forward), then characters again.
-			User32.INSTANCE.PostMessage(window, WM_ACTIVATE, new WinDef.WPARAM(1), new WinDef.LPARAM(0));
-			User32.INSTANCE.PostMessage(window, WM_SETFOCUS, new WinDef.WPARAM(0), new WinDef.LPARAM(0));
-			Thread.sleep(400);
-			type("10 after WM_ACTIVATE, characters to the input window", window, input, "ij");
+			Thread.sleep(600);
+			System.out.println("KEYS Notepad in front again: " + front() + "; the page says \"" + WindowLookup.title(window) + "\"");
+			type("11 behind Notepad again, characters to the input window", window, input, "mn");
+			activate(window, true);
+			type("12 told active again, characters to the input window", window, input, "op");
+			activate(window, false);
 			System.out.println("KEYS in front at the end: " + front());
 		} finally {
 			browser.destroyForcibly();
 			if (notepad != null) notepad.destroyForcibly();
 			Runtime.getRuntime().exec(new String[]{"taskkill", "/IM", "notepad.exe", "/F"}).waitFor();
 		}
+	}
+
+	/** Tells the frame it is (or is no longer) the active window, as Windows tells it when it is clicked or left. */
+	private static void activate(WinDef.HWND window, boolean active) throws InterruptedException {
+		User32.INSTANCE.PostMessage(window, WM_ACTIVATE, new WinDef.WPARAM(active ? 1 : 0), new WinDef.LPARAM(0));
+		User32.INSTANCE.PostMessage(window, active ? WM_SETFOCUS : WM_KILLFOCUS, new WinDef.WPARAM(0), new WinDef.LPARAM(0));
+		Thread.sleep(400);
 	}
 
 	private static void type(String what, WinDef.HWND window, WinDef.HWND to, String text) throws InterruptedException {
