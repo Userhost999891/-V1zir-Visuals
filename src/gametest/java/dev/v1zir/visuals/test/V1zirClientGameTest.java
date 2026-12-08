@@ -2173,6 +2173,28 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		hitParticles(context);
 		singleplayer.getServer().runCommand("kill @e[tag=v1zir_target]");
 		context.waitTicks(25);
+		targetHudFaces(context, singleplayer);
+	}
+
+	/**
+	 * The Target HUD on mobs whose face is not square, each shown whole in its box ("-face" crops): a villager's long
+	 * one with the nose under its chin, a witch's under her hat, a piglin's wide one.
+	 */
+	private static void targetHudFaces(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		boolean wasOn = context.computeOnClient(client -> ModuleManager.get(TargetHudModule.class).isEnabled());
+		context.runOnClient(client -> ModuleManager.get(TargetHudModule.class).setEnabled(true, false));
+		for (String mob : List.of("villager", "witch", "piglin")) {
+			// On the ground ahead, the player then looking it in the eyes.
+			singleplayer.getServer().runCommand("execute as @a at @s rotated ~ 0 run summon minecraft:" + mob + " ^ ^ ^2.6 "
+				+ "{NoAI:1b,Silent:1b,Invulnerable:1b,IsImmuneToZombification:1b,Tags:[\"v1zir_face\"],DeathLootTable:\"minecraft:empty\"}");
+			singleplayer.getServer().runCommand("execute as @a at @s anchored eyes run tp @s ~ ~ ~ facing entity @e[tag=v1zir_face,limit=1] eyes");
+			context.waitTicks(25);
+			Path shot = context.takeScreenshot("target-hud-" + mob);
+			zoom(context, shot, TargetHudModule.class, "face");
+			singleplayer.getServer().runCommand("kill @e[tag=v1zir_face]");
+			context.waitTicks(25);
+		}
+		context.runOnClient(client -> ModuleManager.get(TargetHudModule.class).setEnabled(wasOn, false));
 	}
 
 	/** Hit Particles on the pig: a plain hit, then a critical one (more, larger, brighter, with sparkles), as they spread. */

@@ -66,8 +66,8 @@ public final class Heads {
 	/**
 	 * The face of the current target as its model shows it from the front: the front (north) faces of the cuboids of
 	 * the model's "head" part, which is where a skin keeps its face too, back to front, so hat layers, snouts, beaks
-	 * and noses sit on the skull, cropped to a square around the skull's face. Parts turned away from the front (ears,
-	 * hat brims) are left out. Laid out once per model; drawing it costs one image per layer.
+	 * and noses sit on the skull, the whole face fitted in the square (a long or wide one in its middle). Parts turned away
+	 * from the front (ears, hat brims) are left out. Laid out once per model; drawing it costs one image per layer.
 	 */
 	private static final class Face {
 		private static final int MAX_LAYERS = 12;
@@ -172,8 +172,7 @@ public final class Heads {
 			collect(head, 0f, 0f, 0f);
 			float[] l = layer;
 			// The skull: the largest front that is about square (not a llama's neck, a chicken's beak, a wolf's ear or a
-			// snout that comes first in its model), else the largest. Its front, cropped to a centred square, frames the
-			// face, so every mob's face fills the box alike.
+			// snout that comes first in its model), else the largest.
 			int skull = -1, largest = -1;
 			float best = 0f, largestArea = 0f;
 			for (int i = 0; i < layers; i++) {
@@ -190,38 +189,54 @@ public final class Heads {
 					skull = i;
 				}
 			}
-			if (skull < 0) skull = largest;
+			boolean face = skull >= 0;
+			if (!face) skull = largest;
 			if (skull < 0) {
 				layers = 0;
 				return;
 			}
 			int so = skull * 8;
-			float side = Math.min(l[so + 2] - l[so], l[so + 3] - l[so + 1]);
-			float fx = (l[so] + l[so + 2] - side) * 0.5f;
-			float fy = (l[so + 1] + l[so + 3] - side) * 0.5f;
+			// The face: the skull's front and what stands out in front of it within its width (a villager's nose
+			// hanging under its chin, a beak), not a horn or an ear beside it.
+			float x0 = l[so], y0 = l[so + 1], x1 = l[so + 2], y1 = l[so + 3];
+			for (int i = 0; i < layers; i++) {
+				int o = i * 8;
+				if (depth[i] >= depth[skull] - EDGE || l[o] < x0 - EDGE || l[o + 2] > x1 + EDGE) continue;
+				y0 = Math.min(y0, l[o + 1]);
+				y1 = Math.max(y1, l[o + 3]);
+			}
+			// A face is shown whole in the middle of the box, a long one (a villager's, an illager's, an iron golem's)
+			// as much as a wide one (a piglin's); a long front that is no face is cropped to a square in its middle.
+			float side = face ? Math.max(x1 - x0, y1 - y0) : Math.min(x1 - x0, y1 - y0);
+			float fx = (x0 + x1 - side) * 0.5f;
+			float fy = (y0 + y1 - side) * 0.5f;
+			// The edges of what is shown, in the box (0 to 1): the corners a layer shares with them are rounded.
+			float left = Math.max(0f, (x0 - fx) / side), top = Math.max(0f, (y0 - fy) / side);
+			float right = Math.min(1f, (x1 - fx) / side), bottom = Math.min(1f, (y1 - fy) / side);
 			int kept = 0;
 			for (int i = 0; i < layers; i++) {
 				int o = i * 8;
-				float x0 = l[o], y0 = l[o + 1], x1 = l[o + 2], y1 = l[o + 3];
-				float cx0 = Math.max(x0, fx), cy0 = Math.max(y0, fy);
-				float cx1 = Math.min(x1, fx + side), cy1 = Math.min(y1, fy + side);
-				// Outside the square: horns, ears and the parts of a long face beyond it.
+				float lx0 = l[o], ly0 = l[o + 1], lx1 = l[o + 2], ly1 = l[o + 3];
+				float cx0 = Math.max(lx0, fx), cy0 = Math.max(ly0, fy);
+				float cx1 = Math.min(lx1, fx + side), cy1 = Math.min(ly1, fy + side);
+				// Outside the square: horns, ears and the parts of a long front beyond it.
 				if (cx1 - cx0 < EDGE || cy1 - cy0 < EDGE) continue;
-				float du = (l[o + 6] - l[o + 4]) / (x1 - x0);
-				float dv = (l[o + 7] - l[o + 5]) / (y1 - y0);
+				float du = (l[o + 6] - l[o + 4]) / (lx1 - lx0);
+				float dv = (l[o + 7] - l[o + 5]) / (ly1 - ly0);
 				int k = kept * 8;
 				float u0 = l[o + 4], v0 = l[o + 5];
-				l[k + 4] = u0 + (cx0 - x0) * du;
-				l[k + 5] = v0 + (cy0 - y0) * dv;
-				l[k + 6] = u0 + (cx1 - x0) * du;
-				l[k + 7] = v0 + (cy1 - y0) * dv;
+				l[k + 4] = u0 + (cx0 - lx0) * du;
+				l[k + 5] = v0 + (cy0 - ly0) * dv;
+				l[k + 6] = u0 + (cx1 - lx0) * du;
+				l[k + 7] = v0 + (cy1 - ly0) * dv;
 				l[k] = (cx0 - fx) / side;
 				l[k + 1] = (cy0 - fy) / side;
 				l[k + 2] = (cx1 - fx) / side;
 				l[k + 3] = (cy1 - fy) / side;
-				boolean left = l[k] < EDGE, top = l[k + 1] < EDGE, right = l[k + 2] > 1f - EDGE, bottom = l[k + 3] > 1f - EDGE;
-				corners[kept] = (top && left ? Render2D.CORNER_TL : 0) | (top && right ? Render2D.CORNER_TR : 0)
-					| (bottom && right ? Render2D.CORNER_BR : 0) | (bottom && left ? Render2D.CORNER_BL : 0);
+				boolean onLeft = l[k] < left + EDGE, onTop = l[k + 1] < top + EDGE;
+				boolean onRight = l[k + 2] > right - EDGE, onBottom = l[k + 3] > bottom - EDGE;
+				corners[kept] = (onTop && onLeft ? Render2D.CORNER_TL : 0) | (onTop && onRight ? Render2D.CORNER_TR : 0)
+					| (onBottom && onRight ? Render2D.CORNER_BR : 0) | (onBottom && onLeft ? Render2D.CORNER_BL : 0);
 				depth[kept] = depth[i];
 				kept++;
 			}

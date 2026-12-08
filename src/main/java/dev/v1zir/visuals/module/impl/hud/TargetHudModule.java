@@ -259,7 +259,11 @@ public final class TargetHudModule extends HudModule {
 		SkinTextures skin = Heads.skinOf(e);
 		if (skin != null) {
 			Heads.skin(ctx, skin, x, y, size, radius, 0xFFFFFFFF);
-		} else if (!Heads.face(ctx, e, tickDelta, x, y, size, radius, 0xFFFFFFFF)) {
+			return;
+		}
+		// A faint well: a long or wide face (a villager's, a piglin's) sits in the middle of it, not on the bare panel.
+		Render2D.round(ctx, x, y, size, size, radius, 0x14FFFFFF);
+		if (!Heads.face(ctx, e, tickDelta, x, y, size, radius, 0xFFFFFFFF)) {
 			Render2D.round(ctx, x, y, size, size, radius, ColorUtil.withAlpha(Theme.accent(), 45));
 			Render2D.icon(ctx, e instanceof PlayerEntity ? Icons.USER : Icons.SKULL, x + size / 2f, y + size / 2f, size * 0.55f, Theme.accent());
 		}
