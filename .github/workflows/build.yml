@@ -49,21 +49,15 @@ jobs:
           sig() { javap -p -cp "$jar" "$@" 2>&1 || true; }
           code() { javap -c -p -cp "$jar" "$1" 2>&1 | awk -v m="$2" 'index($0, " " m "(") && /\(/ {p=1} p {print} p && /^$/ {p=0}'; }
           classes() { unzip -Z1 "$jar" | grep -E "$1" | grep '\.class$' | sed 's/\.class$//; s#/#.#g'; }
-          # Where the world loading screen waits on after the land under you is ready (the delay after it, and who sets it).
-          echo "=== CONSTANTS ClientChunkLoadProgress"
-          javap -constants -p -cp "$jar" net.minecraft.client.world.ClientChunkLoadProgress 2>&1 | grep -i 'millis\|seconds\|long ' || true
-          users=$(python3 -I - "$jar" <<'PY'
-          import sys, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as jar:
-              for name in jar.namelist():
-                  if name.endswith('.class') and b'net/minecraft/client/world/ClientChunkLoadProgress' in jar.read(name):
-                      print(name[:-6].replace('/', '.'))
-          PY
-          )
-          for c in $users; do
-            echo "=== USES ClientChunkLoadProgress in $c"
-            javap -c -p -cp "$jar" "$c" 2>&1 | grep -n -B14 -A6 'ClientChunkLoadProgress\."<init>"\|WAIT_UNTIL_READY_MILLIS' | head -120
+          # The game's toasts and the effect list beside the inventory, to restyle them in the HUD's look.
+          for c in $(classes '^net/minecraft/client/toast/'); do echo "=== SIG $c"; sig "$c"; done
+          for c in $(classes 'StatusEffectsDisplay|ingame/InventoryScreen|ingame/AbstractInventoryScreen|ingame/CreativeInventoryScreen\.class|ingame/RecipeBookScreen'); do echo "=== SIG $c"; sig "$c"; done
+          for m in draw; do
+            for c in AdvancementToast SystemToast RecipeToast TutorialToast NowPlayingToast; do echo "=== CODE $c.$m"; code "net.minecraft.client.toast.$c" "$m" | head -260; done
           done
+          echo "=== CODE ToastManager.draw"; code net.minecraft.client.toast.ToastManager draw | head -120
+          for c in $(classes '^net/minecraft/client/toast/ToastManager\$'); do echo "=== CODE $c"; javap -c -p -cp "$jar" "$c" 2>&1 | head -400; done
+          for c in $(classes 'StatusEffectsDisplay'); do echo "=== CODE $c"; javap -c -p -cp "$jar" "$c" 2>&1 | head -700; done
 
   production:
     name: Production client

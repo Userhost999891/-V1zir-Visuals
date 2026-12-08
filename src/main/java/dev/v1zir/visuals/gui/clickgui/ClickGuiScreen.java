@@ -33,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,13 @@ public final class ClickGuiScreen extends Screen {
 	private static final float EDIT_H = 16f;
 	/** Inset of the sidebar from the window's edge. */
 	private static final float INSET = 4f;
+	/** The HUD editor's name tags: height, text size and the colour of a disabled element's. */
+	private static final float TAG_H = 11f;
+	private static final float TAG_TEXT = 6.5f;
+	private static final int TAG_OFF = 0xFF75767C;
+	/** The HUD editor's toolbar: height, and its top's distance from the screen's bottom. */
+	private static final float BAR_H = 22f;
+	private static final float BAR_BOTTOM = 66f;
 	/** Selected sub-category chip of every tab. */
 	private static final Map<Category, String> SUBS = new EnumMap<>(Category.class);
 	/** Selected tab (Category ordinal); static so it is remembered between openings. */
@@ -103,8 +111,17 @@ public final class ClickGuiScreen extends Screen {
 	private ModuleCard pressedCard;
 	@Nullable
 	private HudModule draggingHud;
-	private double hudDragX;
-	private double hudDragY;
+	// The HUD editor's frame: the places taken (x, y, w, h each: the enabled elements, the toolbar and the tags laid
+	// out so far), the tags shown and their owners, the last tag place found and the toolbar's bounds.
+	private float[] taken = new float[4 * 64];
+	private int takenCount;
+	private HudModule[] tagOwners = new HudModule[32];
+	private float[] tagSpots = new float[4 * 32];
+	private int tagCount;
+	private float tagX;
+	private float tagY;
+	private float barX;
+	private float barW;
 	/** "n modules" under the content title, rebuilt only when the count changes. */
 	private String countText = "";
 	private int countFor = Integer.MIN_VALUE;
@@ -446,28 +463,151 @@ public final class ClickGuiScreen extends Screen {
 
 	// ------------------------------------------------------------------ HUD editor
 
+	/**
+	 * Every element's box; the disabled ones' name tags (with an "off" mark), each laid out where it is clear of the
+	 * other tags, of what the enabled elements show and of the toolbar: above its box, in its top, below it or further
+	 * down in it. A tag with no clear place left shows only while its element is under the pointer. The element under
+	 * the pointer, or being dragged, is lit, and its tag is drawn last, over everything.
+	 */
 	private void renderHudEditor(DrawContext ctx, int mouseX, int mouseY) {
 		SdfFont font = Fonts.semibold();
+		HudModule pointed = draggingHud != null ? draggingHud : hudAt(mouseX, mouseY);
+		takenCount = 0;
+		for (Module module : ModuleManager.all()) {
+			if (!(module instanceof HudModule hud)) continue;
+			float x = hud.x(width) - 2f;
+			float y = hud.y(height) - 2f;
+			float w = hud.width() + 4f;
+			float h = hud.height() + 4f;
+			// Tested only to be a place the controller's D-pad goes to: what is under the pointer is hudAt's to say.
+			Ui.inside(mouseX, mouseY, x, y, w, h);
+			boolean lit = hud == pointed;
+			int color = hud.isEnabled() ? Theme.accent() : TAG_OFF;
+			Render2D.round(ctx, x, y, w, h, 5f, ColorUtil.withAlpha(color, lit ? 40 : 16));
+			Render2D.outline(ctx, x, y, w, h, 5f, 1f, ColorUtil.withAlpha(color, lit ? 220 : 110));
+			// The one being dragged is left out, so the tags do not jump about under it.
+			if (hud.isEnabled() && hud != draggingHud) take(x, y, w, h);
+		}
+		take(barX, height - BAR_BOTTOM, barW, BAR_H);
+		tagCount = 0;
+		float pointedX = 0f;
+		float pointedY = 0f;
+		boolean pointedPlaced = false;
+		for (Module module : ModuleManager.all()) {
+			if (!(module instanceof HudModule hud) || hud.isEnabled() || hud == draggingHud) continue;
+			float w = tagWidth(font, hud);
+			if (!placeTag(hud, w)) continue;
+			take(tagX, tagY, w, TAG_H);
+			if (tagCount == tagOwners.length) {
+				tagOwners = Arrays.copyOf(tagOwners, tagCount * 2);
+				tagSpots = Arrays.copyOf(tagSpots, tagCount * 8);
+			}
+			tagOwners[tagCount] = hud;
+			tagSpots[tagCount * 4] = tagX;
+			tagSpots[tagCount * 4 + 1] = tagY;
+			tagSpots[tagCount * 4 + 2] = w;
+			tagSpots[tagCount * 4 + 3] = TAG_H;
+			tagCount++;
+			if (hud == pointed) {
+				pointedX = tagX;
+				pointedY = tagY;
+				pointedPlaced = true;
+			} else drawTag(ctx, font, hud, tagX, tagY, w, false);
+		}
+		if (pointed != null) {
+			float w = tagWidth(font, pointed);
+			if (!pointedPlaced) {
+				// Enabled (its tag only shows now), dragged, or with no clear place: above its box, below it at the top.
+				float x = pointed.x(width) - 2f;
+				float y = pointed.y(height) - 2f;
+				pointedX = Math.max(2f, Math.min(width - 2f - w, x));
+				pointedY = y - TAG_H - 1f >= 2f ? y - TAG_H - 1f : y + pointed.height() + 6f;
+			}
+			drawTag(ctx, font, pointed, pointedX, pointedY, w, true);
+		}
+		HudDrag.renderEditor(ctx, mouseX, mouseY, width, height);
+		renderToolbar(ctx, mouseX, mouseY);
+	}
+
+	/**
+	 * Finds a clear place for hud's tag, w wide (into tagX and tagY): above its box, in its top, below it, or further
+	 * down in it, in that order; false if none is clear.
+	 */
+	private boolean placeTag(HudModule hud, float w) {
+		float x = hud.x(width) - 2f;
+		float y = hud.y(height) - 2f;
+		float h = hud.height() + 4f;
+		float left = Math.max(2f, Math.min(width - 2f - w, x));
+		float inside = Math.max(2f, Math.min(width - 2f - w, x + 3f));
+		if (clear(left, y - TAG_H - 1f, w)) return true;
+		if (y + 3f + TAG_H <= y + h - 3f && clear(inside, y + 3f, w)) return true;
+		if (clear(left, y + h + 2f, w)) return true;
+		for (float ty = y + 3f + TAG_H + 2f; ty + TAG_H <= y + h - 3f; ty += TAG_H + 2f) {
+			if (clear(inside, ty, w)) return true;
+		}
+		return false;
+	}
+
+	/** Whether a tag w wide at x, y is on the screen and a pixel clear of every place taken; if so it goes to tagX, tagY. */
+	private boolean clear(float x, float y, float w) {
+		if (y < 2f || y + TAG_H > height - 2f) return false;
+		for (int i = 0; i < takenCount * 4; i += 4) {
+			if (x < taken[i] + taken[i + 2] + 1f && x + w + 1f > taken[i] && y < taken[i + 1] + taken[i + 3] + 1f && y + TAG_H + 1f > taken[i + 1]) return false;
+		}
+		tagX = x;
+		tagY = y;
+		return true;
+	}
+
+	private void take(float x, float y, float w, float h) {
+		if (takenCount * 4 == taken.length) taken = Arrays.copyOf(taken, taken.length * 2);
+		int i = takenCount++ * 4;
+		taken[i] = x;
+		taken[i + 1] = y;
+		taken[i + 2] = w;
+		taken[i + 3] = h;
+	}
+
+	private static float tagWidth(SdfFont font, HudModule hud) {
+		return font.width(hud.name(), TAG_TEXT) + 8f + (hud.isEnabled() ? 0f : 14f);
+	}
+
+	private static void drawTag(DrawContext ctx, SdfFont font, HudModule hud, float x, float y, float w, boolean lit) {
+		int color = hud.isEnabled() ? Theme.accent() : TAG_OFF;
+		float mid = y + TAG_H / 2f;
+		Render2D.round(ctx, x, y, w, TAG_H, 3.5f, ColorUtil.withAlpha(color, lit ? 240 : 200));
+		Render2D.textMiddle(ctx, font, hud.name(), x + 4f, mid, TAG_TEXT, 0xFFFFFFFF);
+		if (!hud.isEnabled()) Render2D.textMiddle(ctx, font, "off", x + 4f + font.width(hud.name(), TAG_TEXT) + 3f, mid, TAG_TEXT, 0x99FFFFFF);
+	}
+
+	/**
+	 * The element a click there takes: a tag shown last frame first (they lie over the boxes), then a box, an enabled
+	 * element's before a disabled one's under it, and of two alike the smaller, so one lying in a larger one's box can
+	 * be taken too.
+	 */
+	@Nullable
+	private HudModule hudAt(double mx, double my) {
+		for (int i = tagCount - 1; i >= 0; i--) {
+			int k = i * 4;
+			if (mx >= tagSpots[k] && mx <= tagSpots[k] + tagSpots[k + 2] && my >= tagSpots[k + 1] && my <= tagSpots[k + 1] + tagSpots[k + 3]) return tagOwners[i];
+		}
+		HudModule found = null;
+		float foundArea = 0f;
 		for (Module module : ModuleManager.all()) {
 			if (!(module instanceof HudModule hud)) continue;
 			float x = hud.x(width);
 			float y = hud.y(height);
-			boolean hover = Ui.inside(mouseX, mouseY, x - 2, y - 2, hud.width() + 4, hud.height() + 4) || draggingHud == hud;
-			int color = hud.isEnabled() ? Theme.accent() : 0xFF75767C;
-			Render2D.round(ctx, x - 2, y - 2, hud.width() + 4, hud.height() + 4, 5f, ColorUtil.withAlpha(color, hover ? 40 : 16));
-			Render2D.outline(ctx, x - 2, y - 2, hud.width() + 4, hud.height() + 4, 5f, 1f, ColorUtil.withAlpha(color, hover ? 220 : 110));
-			if (hover || !hud.isEnabled()) {
-				// Name tag above the element (below it near the top edge), with an "off" mark when disabled.
-				float nw = font.width(hud.name(), 6.5f);
-				float lw = nw + 8f + (hud.isEnabled() ? 0f : 14f);
-				float ly = y - 14f < 40f ? y + hud.height() + 4f : y - 14f;
-				Render2D.round(ctx, x - 2, ly, lw, 11f, 3.5f, ColorUtil.withAlpha(color, 210));
-				Render2D.textMiddle(ctx, font, hud.name(), x + 2, ly + 5.5f, 6.5f, 0xFFFFFFFF);
-				if (!hud.isEnabled()) Render2D.textMiddle(ctx, font, "off", x + 2 + nw + 3f, ly + 5.5f, 6.5f, 0x99FFFFFF);
+			if (mx < x - 2f || mx > x + hud.width() + 2f || my < y - 2f || my > y + hud.height() + 2f) continue;
+			float area = hud.width() * hud.height();
+			boolean better = found == null
+				|| hud.isEnabled() && !found.isEnabled()
+				|| hud.isEnabled() == found.isEnabled() && area < foundArea;
+			if (better) {
+				found = hud;
+				foundArea = area;
 			}
 		}
-		HudDrag.renderEditor(ctx, mouseX, mouseY, width, height);
-		renderToolbar(ctx, mouseX, mouseY);
+		return found;
 	}
 
 	/** Floating bar low on the screen: what the editor does, and a Done button back to the window. */
@@ -475,12 +615,14 @@ public final class ClickGuiScreen extends Screen {
 		SdfFont font = Fonts.semibold();
 		String hint = "Drag to move  ·  Right click to toggle";
 		float hw = toolbarWidth.width(Fonts.regular(), hint, Ui.TINY);
-		float h = 22f;
+		float h = BAR_H;
 		doneW = 40f;
 		float w = 12f + 10f + 6f + toolbarTitleWidth.width(font, "HUD layout", 7f) + 10f + hw + 10f + doneW + 4f;
 		float x = width / 2f - w / 2f;
+		barX = x;
+		barW = w;
 		// Low in the screen, above the hotbar: the top centre usually holds the compass.
-		float y = height - 66f;
+		float y = height - BAR_BOTTOM;
 		float mid = y + h / 2f;
 		Ui.panelShadow(ctx, x, y, w, h, Ui.PANEL_RADIUS);
 		Ui.panel(ctx, x, y, w, h, Ui.PANEL_RADIUS);
@@ -602,24 +744,16 @@ public final class ClickGuiScreen extends Screen {
 			exitHudEditor();
 			return true;
 		}
-		for (Module module : ModuleManager.all()) {
-			if (!(module instanceof HudModule hud)) continue;
-			float x = hud.x(width);
-			float y = hud.y(height);
-			if (Ui.inside(mx, my, x - 2, y - 2, hud.width() + 4, hud.height() + 4)) {
-				// Buttons inside an element (Spotify controls) work here too.
-				if (hud.isEnabled() && hud.mouseClicked(mx, my, button)) return true;
-				if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) hud.toggle();
-				else {
-					draggingHud = hud;
-					hudDragX = mx - x;
-					hudDragY = my - y;
-					HudDrag.begin(hud, mx, my, width, height);
-				}
-				return true;
-			}
+		HudModule hud = hudAt(mx, my);
+		if (hud == null) return false;
+		// Buttons inside an element (Spotify controls) work here too.
+		if (hud.isEnabled() && hud.mouseClicked(mx, my, button)) return true;
+		if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) hud.toggle();
+		else {
+			draggingHud = hud;
+			HudDrag.begin(hud, mx, my, width, height);
 		}
-		return false;
+		return true;
 	}
 
 	@Override
