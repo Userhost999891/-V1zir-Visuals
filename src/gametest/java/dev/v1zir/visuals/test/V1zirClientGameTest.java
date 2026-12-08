@@ -1929,9 +1929,11 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(20);
 		zoomScoreboard(context, context.takeScreenshot("scoreboard"));
 		// The game's status effect icons at the top right: the module list slides down clear of them, the scoreboard with it.
-		singleplayer.getServer().runCommand("effect give @a minecraft:speed 120 1 true");
-		singleplayer.getServer().runCommand("effect give @a minecraft:haste 120 1 true");
-		singleplayer.getServer().runCommand("effect give @a minecraft:weakness 120 0 true");
+		// (Effects given with their particles hidden have no icon either, so these keep theirs.)
+		singleplayer.getServer().runCommand("effect clear @a");
+		singleplayer.getServer().runCommand("effect give @a minecraft:haste 120 1");
+		singleplayer.getServer().runCommand("effect give @a minecraft:jump_boost 120 0");
+		singleplayer.getServer().runCommand("effect give @a minecraft:weakness 120 0");
 		context.waitTicks(25);
 		zoomScoreboard(context, context.takeScreenshot("scoreboard-effects"));
 		singleplayer.getServer().runCommand("effect clear @a");
