@@ -69,6 +69,8 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 	private static final int DANGER = 0xFFFF4D5E;
 	/** Header clock style, refilled every frame instead of allocated. */
 	private static final Render2D.TextStyle TIME_STYLE = new Render2D.TextStyle().weight(0f);
+	/** The footer's captions (the game's version and ours), dim white with a soft shadow. */
+	private static final Render2D.TextStyle FOOTER = new Render2D.TextStyle().shadow(0x66000000);
 	private static boolean playedIntro;
 	private static boolean warmedUp;
 
@@ -512,11 +514,12 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 	private void renderFooter(DrawContext ctx, int mouseX, int mouseY) {
 		SdfFont font = Fonts.medium();
 		float size = 7f;
-		int dim = 0x99FFFFFF;
-		Render2D.text(ctx, font, "Minecraft 1.21.11  ·  Fabric", 10f, height - 10f - font.lineHeight(size), size, dim);
+		// Over a light wallpaper the dim captions would fade into it: a soft shadow keeps them readable.
+		FOOTER.color = 0xA6FFFFFF;
+		Render2D.text(ctx, font, "Minecraft 1.21.11  ·  Fabric", 10f, height - 10f - font.lineHeight(size), size, FOOTER);
 		String version = V1zir.NAME + " " + V1zir.version();
 		float w = font.width(version, size);
-		Render2D.text(ctx, font, version, width - 10f - w, 10f, size, dim);
+		Render2D.text(ctx, font, version, width - 10f - w, 10f, size, FOOTER);
 		renderPill(ctx, mouseX, mouseY);
 	}
 
