@@ -54,6 +54,9 @@ public final class BkChat {
 	private static final float FEATHER = 15f;
 	private static final float SEND_W = 34f;
 	private static final float BUTTON_H = 16f;
+	/** Half the game's hotbar, and the narrowest input worth stopping short of it for. */
+	private static final float HOTBAR_HALF = 91f;
+	private static final float MIN_INPUT = 120f;
 	/** How long a message shows with the chat closed (ticks), as the game's chat. */
 	private static final int SHOWN_TICKS = 200;
 
@@ -77,6 +80,8 @@ public final class BkChat {
 	private static float areaY;
 	private static float areaW;
 	private static float areaH;
+	/** The input's width: the chat's, or less so it stops short of the hotbar (area). */
+	private static float inputW;
 	private static float sendX = -1f;
 	private static float sendY;
 
@@ -170,6 +175,9 @@ public final class BkChat {
 		areaH = Math.min(Math.min(150f, sh * 0.35f) * hScale, Math.max(40f, sh - 36f));
 		areaX = 2f;
 		areaY = sh - areaH - INPUT_H - 6f;
+		// The input sits level with the hotbar: it stops short of it while that leaves a useful field.
+		float beside = sw / 2f - HOTBAR_HALF - 6f - areaX;
+		inputW = beside >= MIN_INPUT ? Math.min(areaW, beside) : areaW;
 	}
 
 	/** The bubbles, with the HUD (HudRenderer, in place of the game's chat). */
@@ -300,11 +308,11 @@ public final class BkChat {
 		float y = areaY + areaH + 4f + (1f - Math.min(1f, a)) * 12f;
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
-		m.translate(areaX + areaW / 2f, y + INPUT_H / 2f);
+		m.translate(areaX + inputW / 2f, y + INPUT_H / 2f);
 		m.scale(a, a);
-		m.translate(-(areaX + areaW / 2f), -(y + INPUT_H / 2f));
-		BkHud.panel(ctx, areaX, y, areaW, INPUT_H, 10f, false);
-		float bx = areaX + areaW - SEND_W - 3f;
+		m.translate(-(areaX + inputW / 2f), -(y + INPUT_H / 2f));
+		BkHud.panel(ctx, areaX, y, inputW, INPUT_H, 10f, false);
+		float bx = areaX + inputW - SEND_W - 3f;
 		float by = y + (INPUT_H - BUTTON_H) / 2f;
 		Render2D.round(ctx, bx, by, SEND_W, BUTTON_H, 7f, ColorUtil.withAlpha(Theme.accent(), Math.round(162f * Math.min(1f, a))));
 		Render2D.icon(ctx, Icons.SEND_HORIZONTAL, bx + SEND_W / 2f, by + BUTTON_H / 2f, 9f, BkHud.white(200f / 255f));
@@ -320,7 +328,7 @@ public final class BkChat {
 		if (field == null) return;
 		field.setX(Math.round(areaX + 10f));
 		field.setY(Math.round(areaY + areaH + 4f + (INPUT_H - 8f) / 2f));
-		field.setWidth(Math.round(areaW - 10f - SEND_W - 9f));
+		field.setWidth(Math.round(inputW - 10f - SEND_W - 9f));
 	}
 
 	/** A click with the chat open: Send, or a link or command in a bubble; true if it was used. */
