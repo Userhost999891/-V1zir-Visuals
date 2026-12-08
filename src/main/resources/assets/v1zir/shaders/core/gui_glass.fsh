@@ -26,7 +26,7 @@ const vec2 LIGHT = vec2(-0.3, -0.95);
 vec3 frost(vec3 c, float lift) {
 	float l = dot(c, LUMA);
 	c = max(vec3(l) + (c - vec3(l)) * 1.6, 0.0);
-	float band = mix(0.06, 0.62 - 0.6 * vertexColor.a + lift, l * 1.35 / (l + 0.35));
+	float band = mix(0.06, max(0.1, 0.62 - 0.6 * vertexColor.a) + lift, l * 1.35 / (l + 0.35));
 	vec3 f = vec3(band) + (c - vec3(l)) * clamp(band / max(l, 0.0001), 0.0, 1.25);
 	float colourful = smoothstep(0.05, 0.4, max(vertexColor.r, max(vertexColor.g, vertexColor.b)));
 	return mix(f, vertexColor.rgb, vertexColor.a * colourful);

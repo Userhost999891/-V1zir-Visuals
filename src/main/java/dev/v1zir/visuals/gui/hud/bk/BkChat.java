@@ -267,8 +267,14 @@ public final class BkChat {
 				mx.translate(bx + bubbleW / 2f, by + h / 2f);
 				mx.scale(pulse, pulse);
 				mx.translate(-(bx + bubbleW / 2f), -(by + h / 2f));
-				if (glass) Render2D.glass(ctx, bx, by, bubbleW, h, RADIUS, 0, ShapeElement.FILL | ShapeElement.MATTE | ShapeElement.FROSTED, bg);
-				else Render2D.round(ctx, bx, by, bubbleW, h, RADIUS, bg);
+				if (glass) {
+					// Glass fades as a whole: a thinner tint would only turn it into lighter, clearer glass.
+					float was = Render2D.alpha();
+					Render2D.setAlpha(was * fade);
+					Render2D.glass(ctx, bx, by, bubbleW, h, RADIUS, 0, ShapeElement.FILL | ShapeElement.MATTE | ShapeElement.FROSTED,
+						b.own ? ColorUtil.withAlpha(Theme.accent(), 200) : Theme.frostTint());
+					Render2D.setAlpha(was);
+				} else Render2D.round(ctx, bx, by, bubbleW, h, RADIUS, bg);
 				mx.popMatrix();
 				int base = b.own ? BkHud.white(230f / 255f * fade) : BkHud.white(200f / 255f * fade);
 				float ty = by + PAD_V + 1f;
