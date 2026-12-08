@@ -6,6 +6,7 @@ import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.controller.Targets;
 import dev.v1zir.visuals.gui.UiSounds;
 import dev.v1zir.visuals.gui.hud.HudDrag;
+import dev.v1zir.visuals.gui.hud.bk.BkIsland;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
@@ -117,6 +118,8 @@ public final class ClickGuiScreen extends Screen {
 	private int takenCount;
 	private HudModule[] tagOwners = new HudModule[32];
 	private float[] tagSpots = new float[4 * 32];
+	/** Where the Dynamic Island is (BkIsland.bounds), refilled every frame. */
+	private final float[] island = new float[4];
 	private int tagCount;
 	private float tagX;
 	private float tagY;
@@ -489,6 +492,8 @@ public final class ClickGuiScreen extends Screen {
 			if (hud.isEnabled() && hud != draggingHud) take(x, y, w, h);
 		}
 		take(barX, height - BAR_BOTTOM, barW, BAR_H);
+		// The Dynamic Island at the top centre, with its clock and connection.
+		if (BkIsland.bounds(island)) take(island[0], island[1], island[2], island[3]);
 		tagCount = 0;
 		float pointedX = 0f;
 		float pointedY = 0f;

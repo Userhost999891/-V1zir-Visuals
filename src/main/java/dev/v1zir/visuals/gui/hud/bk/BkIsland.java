@@ -85,6 +85,10 @@ public final class BkIsland {
 	private static float sung;
 	private static long clockMinute = -1L;
 	private static String clockText = "";
+	/** The island's whole width on the screen as last drawn, the clock and connection beside it included (bounds()). */
+	private static float boundsLeft;
+	private static float boundsRight;
+	private static float boundsTop;
 
 	private BkIsland() {
 	}
@@ -162,6 +166,12 @@ public final class BkIsland {
 		float scale = (0.5f + 0.5f * shown) * SCALE;
 		bottom = y + h / 2f + h / 2f * scale;
 		drawnAt = System.nanoTime();
+		String time = mc.player != null && settings.clock.on() ? clock() : null;
+		float before = time != null ? font.width(time, 7f) + 4f : 0f;
+		float after = 19f * bubble + (mc.player != null && settings.connection.on() ? 20f : 0f);
+		boundsLeft = cx + (x - before - cx) * scale;
+		boundsRight = cx + (x + w + after - cx) * scale;
+		boundsTop = y + h / 2f - h / 2f * scale;
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(cx, y + h / 2f);
@@ -189,8 +199,7 @@ public final class BkIsland {
 			Render2D.setAlpha(alpha * Math.min(1f, shown));
 		}
 		if (mc.player != null) {
-			if (settings.clock.on()) {
-				String time = clock();
+			if (time != null) {
 				SHADOWED.color = BkHud.white(1f);
 				Render2D.textMiddle(ctx, font, time, x - font.width(time, 7f) - 4f, y + h / 2f, 7f, SHADOWED);
 			}
@@ -220,6 +229,19 @@ public final class BkIsland {
 	 */
 	public static float bottom() {
 		return System.nanoTime() - drawnAt < SHOWN_NANOS ? bottom : 0f;
+	}
+
+	/**
+	 * Where the island is on the screen as it was last drawn, its clock and connection with it (x, y, width and height
+	 * into out), or false while it is not shown, so what is laid out at the top (the HUD editor's tags) can keep clear.
+	 */
+	public static boolean bounds(float[] out) {
+		if (System.nanoTime() - drawnAt >= SHOWN_NANOS) return false;
+		out[0] = boundsLeft;
+		out[1] = boundsTop;
+		out[2] = boundsRight - boundsLeft;
+		out[3] = bottom - boundsTop;
+		return true;
 	}
 
 	/** Under the compass when it sits at the top centre, else at the top of the screen. */
