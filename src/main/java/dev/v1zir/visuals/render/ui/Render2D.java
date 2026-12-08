@@ -39,8 +39,6 @@ public final class Render2D {
 	private static final TextStyle PLAIN = new TextStyle();
 	private static final TextStyle ICON = new TextStyle().weight(0f);
 	private static final TextStyle SHADOW = new TextStyle();
-	/** How the band of shining text leans: across by this much per unit up. */
-	private static final float SHINE_LEAN = 0.5f;
 
 	/** Global alpha multiplier, used for fade in/out animations of whole screens. */
 	private static float alpha = 1f;
@@ -449,10 +447,11 @@ public final class Render2D {
 		public float fadeRight;
 		public float fadeWidth;
 		/**
-		 * Shines (core/gui_sdf_shine): its colours, color into colorEnd (or color alone), flow along it and every few
-		 * seconds a band of light sweeps across it. Without the sweep fill and the edge fade.
+		 * A liquid gradient (core/gui_sdf_liquid): its colours, color and colorEnd (or color alone), and a soft light
+		 * tint of them flow through the letters like a liquid, slowly and without an edge. Without the sweep fill and
+		 * the edge fade.
 		 */
-		public boolean shine;
+		public boolean liquid;
 
 		public static TextStyle of(int color) {
 			TextStyle style = new TextStyle();
@@ -491,8 +490,8 @@ public final class Render2D {
 			return this;
 		}
 
-		public TextStyle shine() {
-			this.shine = true;
+		public TextStyle liquid() {
+			this.liquid = true;
 			return this;
 		}
 
@@ -584,7 +583,7 @@ public final class Render2D {
 	private static float emitText(DrawContext ctx, SdfFont font, String text, float x, float y, float size, TextStyle style) {
 		float k = font.k(size);
 		float baseline = y + font.ascent(size);
-		float totalWidth = style.colorEnd != 0 || style.shine ? Math.max(font.width(text, size, style.letterSpacing), 1f) : 1f;
+		float totalWidth = style.colorEnd != 0 ? Math.max(font.width(text, size, style.letterSpacing), 1f) : 1f;
 		Matrix3x2f pose = pose(ctx);
 		ScreenRect scissor = scissor(ctx);
 
@@ -626,11 +625,10 @@ public final class Render2D {
 			ScreenRect bounds = bounds(run.minX, run.minY, run.maxX - run.minX, run.maxY - run.minY, pose, scissor);
 			if (bounds == null) continue;
 			TextureSetup setup = AtlasTexture.prepare(run.page);
-			if (style.shine) {
-				float cap = font.capHeight(size);
-				submit(ctx, new ShineTextElement(V1zirPipelines.TEXT_SHINE, setup, pose, scissor, bounds,
+			if (style.liquid) {
+				submit(ctx, new LiquidTextElement(V1zirPipelines.TEXT_LIQUID, setup, pose, scissor, bounds,
 					Arrays.copyOf(run.quads, run.count * 8), run.count, a(style.color), a(style.colorEnd != 0 ? style.colorEnd : style.color),
-					weight, softness, x, baseline, SHINE_LEAN, totalWidth + cap * SHINE_LEAN));
+					weight, softness, x, baseline, Math.max(font.capHeight(size), 0.5f)));
 				continue;
 			}
 			// The element keeps exact-size copies; the scratch run is reused by the next string.

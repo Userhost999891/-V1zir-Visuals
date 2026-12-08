@@ -50,8 +50,8 @@ public final class BkIsland {
 	private static final String NAME = "Aesthetic";
 	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 	private static final Render2D.TextStyle SHADOWED = new Render2D.TextStyle().shadow(0x80000000);
-	/** The name shines in the theme's colours (Render2D.TextStyle#shine). */
-	private static final Render2D.TextStyle NAME_STYLE = new Render2D.TextStyle().shine();
+	/** The name in a liquid gradient of the theme's colours (Render2D.TextStyle#liquid). */
+	private static final Render2D.TextStyle NAME_STYLE = new Render2D.TextStyle().liquid();
 
 	private static final int DEFAULT = 0;
 	private static final int NOTIFY = 1;

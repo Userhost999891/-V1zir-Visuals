@@ -28,8 +28,8 @@ public final class WatermarkModule extends HudModule {
 
 	private static final String TITLE = "Aesthetic";
 	private static final int SECTIONS = 5;
-	/** The title shines in the theme's colours (Render2D.TextStyle#shine). */
-	private static final Render2D.TextStyle TITLE_STYLE = new Render2D.TextStyle().shine();
+	/** The title in a liquid gradient of the theme's colours (Render2D.TextStyle#liquid). */
+	private static final Render2D.TextStyle TITLE_STYLE = new Render2D.TextStyle().liquid();
 	/** This frame's sections (icon and text); texts are cached strings, so building them allocates nothing. */
 	private final int[] icons = new int[SECTIONS];
 	private final String[] texts = new String[SECTIONS];
