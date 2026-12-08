@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.gui.hud;
 
+import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.mixin.InGameHudAccessor;
 import dev.v1zir.visuals.module.ModuleManager;
@@ -20,6 +21,12 @@ import net.minecraft.scoreboard.number.StyledNumberFormat;
 import net.minecraft.text.Text;
 import org.joml.Matrix3x2fStack;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -58,8 +65,43 @@ public final class ScoreboardHud {
 	/** Where it was drawn last (x, y, width, height on the scaled screen), for the client test's close-ups. */
 	private static final float[] BOUNDS = new float[4];
 	private static ScoreboardModule module;
+	/** A line's owner (the score holder's name, which its team is looked up by), read whatever the mappings call it. */
+	private static final MethodHandle OWNER = owner();
 
 	private ScoreboardHud() {
+	}
+
+	/**
+	 * The record's first part is the line's owner, a String: its accessor, or the field behind it should the class not
+	 * read as a record. Null when neither is there (the lines then go without their teams' prefixes and colours).
+	 */
+	private static MethodHandle owner() {
+		MethodType type = MethodType.methodType(String.class, ScoreboardEntry.class);
+		try {
+			RecordComponent[] parts = ScoreboardEntry.class.getRecordComponents();
+			if (parts != null && parts.length > 0 && parts[0].getType() == String.class) {
+				return MethodHandles.lookup().unreflect(parts[0].getAccessor()).asType(type);
+			}
+			for (Field field : ScoreboardEntry.class.getDeclaredFields()) {
+				if (field.getType() != String.class || Modifier.isStatic(field.getModifiers())) continue;
+				field.setAccessible(true);
+				return MethodHandles.lookup().unreflectGetter(field).asType(type);
+			}
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			V1zir.LOGGER.warn("Scoreboard: the lines' owners can not be read, teams are left out", e);
+		}
+		return null;
+	}
+
+	/** The line's team, which adds its prefix, suffix and colour; null without one. */
+	private static Team team(Scoreboard scoreboard, ScoreboardEntry entry) {
+		if (OWNER == null) return null;
+		try {
+			String owner = (String) OWNER.invokeExact(entry);
+			return owner == null ? null : scoreboard.getScoreHolderTeam(owner);
+		} catch (Throwable e) {
+			return null;
+		}
 	}
 
 	/** Draws the objective's sidebar in the HUD's style; false while the module is off (the game then draws its own). */
@@ -93,9 +135,7 @@ public final class ScoreboardHud {
 		float rows = 0f;
 		for (int i = 0; i < n; i++) {
 			ScoreboardEntry entry = LINES.get(i);
-			// comp_2127 is the line's owner (Yarn leaves the record's parts unnamed): its team adds the prefix and suffix.
-			Team team = scoreboard.getScoreHolderTeam(entry.comp_2127());
-			NAMES[i] = Team.decorateName(team, entry.name());
+			NAMES[i] = Team.decorateName(team(scoreboard, entry), entry.name());
 			SCORES[i] = numbers ? entry.formatted(format) : null;
 			NAME_WIDTHS[i] = tr.getWidth(NAMES[i]);
 			SCORE_WIDTHS[i] = SCORES[i] == null ? 0 : tr.getWidth(SCORES[i]);
