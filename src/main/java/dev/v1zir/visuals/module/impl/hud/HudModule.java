@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.module.impl.hud;
 
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.hud.EffectIcons;
 import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
@@ -22,6 +23,8 @@ public abstract class HudModule extends Module {
 	private float fy;
 	protected float width = 40;
 	protected float height = 14;
+	/** How far the element is let down out from under the game's status effect icons (EffectIcons), eased. */
+	private final Anim underEffects = new Anim(0f, 14f);
 
 	protected HudModule(String name, String description, float fx, float fy) {
 		super(name, description, Category.HUD);
@@ -70,9 +73,28 @@ public abstract class HudModule extends Module {
 	}
 
 	public float y(int screenHeight) {
+		return Math.max(2f, Math.min(screenHeight - height - 2f, placedY(screenHeight) + underEffects.get()));
+	}
+
+	/** The top where the element was put, before it makes room for anything. */
+	private float placedY(int screenHeight) {
 		float anchor = fy * screenHeight;
-		float y = anchoredBottom() ? anchor - height : anchor;
-		return Math.max(2f, Math.min(screenHeight - height - 2f, y));
+		return anchoredBottom() ? anchor - height : anchor;
+	}
+
+	/**
+	 * Once a frame before it is drawn: an element at the top under the game's status effect icons slides down just
+	 * clear of them, and back up when they are gone.
+	 */
+	public void keepClearOfEffects(int screenWidth, int screenHeight) {
+		float drop = 0f;
+		if (!anchoredBottom()) {
+			float x = x(screenWidth);
+			float bottom = EffectIcons.bottom(x, x + width);
+			float placed = Math.max(2f, placedY(screenHeight));
+			if (bottom > 0f && placed < bottom + 3f) drop = bottom + 3f - placed;
+		}
+		underEffects.target(drop);
 	}
 
 	/** Moves the element so its top-left lands at (x, y). */

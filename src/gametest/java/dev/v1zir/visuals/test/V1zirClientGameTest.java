@@ -239,6 +239,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			speedrunTimer(context, singleplayer);
 			hudBk(context, singleplayer);
 			scoreboard(context, singleplayer);
+			bossBars(context, singleplayer);
 			spotify(context);
 			targetHud(context, singleplayer);
 			tntTimer(context, singleplayer);
@@ -1885,8 +1886,9 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	/**
 	 * The scoreboard in the HUD's look: a server's sidebar (a title in two colours, one line from a team's prefix and
 	 * colour as servers make them, the rest from the lines' own display texts, a blank line), with the module list long
-	 * beside it so it has to keep clear of it; in Glass, in Normal, without the scores (as many servers send it), and the
-	 * game's own for comparison. V1ZIR-SCOREBOARD gives where it was drawn each time.
+	 * beside it so it has to keep clear of it; in Glass, with status effects on (the list makes room for their icons), in
+	 * Normal, without the scores (as many servers send it), and the game's own for comparison. V1ZIR-SCOREBOARD gives
+	 * where it was drawn each time.
 	 */
 	private static void scoreboard(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		List<String> commands = List.of(
@@ -1926,6 +1928,14 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		look(singleplayer, 0, 20);
 		context.waitTicks(20);
 		zoomScoreboard(context, context.takeScreenshot("scoreboard"));
+		// The game's status effect icons at the top right: the module list slides down clear of them, the scoreboard with it.
+		singleplayer.getServer().runCommand("effect give @a minecraft:speed 120 1 true");
+		singleplayer.getServer().runCommand("effect give @a minecraft:haste 120 1 true");
+		singleplayer.getServer().runCommand("effect give @a minecraft:weakness 120 0 true");
+		context.waitTicks(25);
+		zoomScoreboard(context, context.takeScreenshot("scoreboard-effects"));
+		singleplayer.getServer().runCommand("effect clear @a");
+		context.waitTicks(25);
 		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.NORMAL.title()));
 		context.waitTicks(5);
 		zoomScoreboard(context, context.takeScreenshot("scoreboard-normal"));
@@ -1942,6 +1952,30 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		singleplayer.getServer().runCommand("scoreboard objectives remove v1zir_side");
 		singleplayer.getServer().runCommand("team remove v1zir_board");
+	}
+
+	/**
+	 * A boss bar with the island at the top centre: the bar goes down under the island ("bossbar-island"), and back up
+	 * to the top once the island is gone ("bossbar-plain").
+	 */
+	private static void bossBars(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		singleplayer.getServer().runCommand("bossbar add v1zir:test {\"text\":\"Event: Boss fight in 5:00\",\"color\":\"gold\"}");
+		singleplayer.getServer().runCommand("bossbar set v1zir:test color purple");
+		singleplayer.getServer().runCommand("bossbar set v1zir:test value 60");
+		singleplayer.getServer().runCommand("bossbar set v1zir:test players @a");
+		boolean was = context.computeOnClient(client -> {
+			NotificationsModule island = ModuleManager.get(NotificationsModule.class);
+			boolean on = island.isEnabled();
+			island.setEnabled(true, false);
+			return on;
+		});
+		context.waitTicks(25);
+		context.takeScreenshot("bossbar-island");
+		context.runOnClient(client -> ModuleManager.get(NotificationsModule.class).setEnabled(false, false));
+		context.waitTicks(25);
+		context.takeScreenshot("bossbar-plain");
+		context.runOnClient(client -> ModuleManager.get(NotificationsModule.class).setEnabled(was, false));
+		singleplayer.getServer().runCommand("bossbar remove v1zir:test");
 	}
 
 	/** A close-up of the scoreboard at the screenshot's full resolution, beside it ("-zoom"). */

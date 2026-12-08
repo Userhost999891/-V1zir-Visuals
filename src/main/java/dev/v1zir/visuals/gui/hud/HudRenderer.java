@@ -4,6 +4,7 @@ import dev.v1zir.visuals.render.winter.WinterGui;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.gui.hud.bk.BkChat;
+import dev.v1zir.visuals.gui.hud.bk.BkIsland;
 import dev.v1zir.visuals.gui.messages.MessageBanners;
 import dev.v1zir.visuals.gui.custom.CustomHotbar;
 import dev.v1zir.visuals.gui.custom.CustomUi;
@@ -21,6 +22,7 @@ import dev.v1zir.visuals.module.impl.visuals.NametagsModule;
 import dev.v1zir.visuals.module.impl.world.TntTimerModule;
 import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.util.Anim;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -32,11 +34,16 @@ import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3x2fStack;
 
 /** Draws every enabled HUD module through Fabric's HUD element registry. */
 public final class HudRenderer {
 	/** The click GUI screen being shown, so a resize (which inits it again) does not count as opening it. */
 	private static ClickGuiScreen openMenu;
+	/** The game's boss bars: half their width, the top of the first one's name, and how far they are let down (eased). */
+	private static final float BOSS_HALF_WIDTH = 91f;
+	private static final float BOSS_TOP = 3f;
+	private static final Anim BOSS_DROP = new Anim(0f, 14f);
 
 	private HudRenderer() {
 	}
@@ -61,6 +68,22 @@ public final class HudRenderer {
 			if (tnt != null && tnt.isEnabled()) tnt.render2D(ctx, tickCounter.getTickProgress(false));
 			KillEffectsModule kills = ModuleManager.get(KillEffectsModule.class);
 			if (kills != null && kills.isEnabled()) kills.renderFlash(ctx);
+		});
+		// The boss bars let down under the island and the HUD elements at the top centre, instead of under them.
+		HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, vanilla -> (ctx, tickCounter) -> {
+			float drop = BOSS_DROP.target(bossDrop(ctx.getScaledWindowWidth())).get();
+			if (drop < 0.25f) {
+				vanilla.render(ctx, tickCounter);
+				return;
+			}
+			Matrix3x2fStack m = ctx.getMatrices();
+			m.pushMatrix();
+			m.translate(0f, Math.round(drop));
+			try {
+				vanilla.render(ctx, tickCounter);
+			} finally {
+				m.popMatrix();
+			}
 		});
 		// The chat as bubbles (the Chat module) in place of the game's own.
 		HudElementRegistry.replaceElement(VanillaHudElements.CHAT, vanilla -> (ctx, tickCounter) -> {
@@ -121,6 +144,26 @@ public final class HudRenderer {
 				if (indicators == null || !indicators.replaces(row)) vanilla.render(ctx, tickCounter);
 			});
 		}
+	}
+
+	/**
+	 * How far down the boss bars go to clear what sits at the very top over them: the island, and HUD elements placed
+	 * at the top across the bars' middle (the compass). 0 with nothing there.
+	 */
+	private static float bossDrop(int screenWidth) {
+		float clear = BkIsland.bottom();
+		int screenHeight = V1zir.mc().getWindow().getScaledHeight();
+		float left = screenWidth / 2f - BOSS_HALF_WIDTH;
+		float right = screenWidth / 2f + BOSS_HALF_WIDTH;
+		for (HudModule hud : ModuleManager.hud()) {
+			if (!hud.isEnabled() || !hud.hasContent()) continue;
+			float y = hud.y(screenHeight);
+			if (y > BOSS_TOP + 12f) continue;
+			float x = hud.x(screenWidth);
+			if (x >= right || x + hud.width() <= left) continue;
+			clear = Math.max(clear, y + hud.height());
+		}
+		return clear <= 0f ? 0f : clear + 3f - BOSS_TOP;
 	}
 
 	/** Offers a click to the visible HUD elements; true if one used it. */
@@ -205,9 +248,11 @@ public final class HudRenderer {
 		Render2D.setAlpha(1f);
 		// In the HUD editor every element is drawn, so empty ones can still be placed.
 		boolean editing = mc.currentScreen instanceof ClickGuiScreen screen && screen.isHudEditor();
+		EffectIcons.update(mc, w);
 		for (HudModule hud : ModuleManager.hud()) {
 			if (!hud.isEnabled() || !(editing || hud.hasContent())) continue;
 			try {
+				hud.keepClearOfEffects(w, h);
 				hud.renderAt(ctx, tickDelta, w, h);
 			} catch (RuntimeException | LinkageError | StackOverflowError e) {
 				AntiCrashModule.moduleFailed(hud, "drawing", e);

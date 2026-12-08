@@ -41,6 +41,8 @@ import java.time.format.DateTimeFormatter;
  */
 public final class BkIsland {
 	private static final float TOP = 7f;
+	/** How long after its last frame the island still counts as shown (bottom()). */
+	private static final long SHOWN_NANOS = 150_000_000L;
 	private static final float HEIGHT = 15f;
 	/** bkclient's dock is drawn at 1.5 x 0.75 of its size. */
 	private static final float SCALE = 1.125f;
@@ -70,6 +72,9 @@ public final class BkIsland {
 	private static int notifyColor = ON;
 	private static long notifyAt;
 	private static float notifyDuration;
+	/** The island's bottom on the screen and when it was last drawn (bottom()). */
+	private static float bottom;
+	private static long drawnAt;
 	private static String line = "";
 	private static String[] words = new String[0];
 	private static long lineChangedAt;
@@ -155,6 +160,8 @@ public final class BkIsland {
 		float x = cx - w / 2f;
 		float y = top;
 		float scale = (0.5f + 0.5f * shown) * SCALE;
+		bottom = y + h / 2f + h / 2f * scale;
+		drawnAt = System.nanoTime();
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(cx, y + h / 2f);
@@ -205,6 +212,14 @@ public final class BkIsland {
 		ctx.disableScissor();
 		Render2D.setAlpha(alpha);
 		m.popMatrix();
+	}
+
+	/**
+	 * How far down the island reaches on the screen as it was last drawn, or 0 while it is not shown, so what the game
+	 * draws at the top centre (the boss bars) can go under it.
+	 */
+	public static float bottom() {
+		return System.nanoTime() - drawnAt < SHOWN_NANOS ? bottom : 0f;
 	}
 
 	/** Under the compass when it sits at the top centre, else at the top of the screen. */
