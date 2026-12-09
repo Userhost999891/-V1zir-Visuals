@@ -262,7 +262,7 @@ public final class DiscordScreen extends Screen {
 			Render2D.image(ctx, face, ax, ay, avatar, avatar, avatar / 2f, 0xFFFFFFFF);
 		} else {
 			Render2D.circle(ctx, ax + avatar / 2f, cy, avatar / 2f, DiscordWords.BLURPLE);
-			Render2D.icon(ctx, Icons.GAMEPAD_2, ax + avatar / 2f, cy, 12f, 0xFFFFFFFF);
+			Render2D.icon(ctx, Icons.DISCORD, ax + avatar / 2f, cy, 12f, 0xFFFFFFFF);
 		}
 		// Linked (green), on its way (amber), or not (grey), on the picture's corner.
 		int dot = switch (DiscordLink.state()) {
@@ -434,7 +434,7 @@ public final class DiscordScreen extends Screen {
 		float cx = viewX + viewW / 2f;
 		float cy = viewY + viewH / 2f - (does != null ? 14f : 6f);
 		Render2D.circle(ctx, cx, cy - 18f, 17f, DiscordWords.BLURPLE);
-		Render2D.icon(ctx, Icons.GAMEPAD_2, cx, cy - 18f, 18f, 0xFFFFFFFF);
+		Render2D.icon(ctx, Icons.DISCORD, cx, cy - 18f, 18f, 0xFFFFFFFF);
 		SdfFont bold = Fonts.semibold();
 		SdfFont font = Fonts.medium();
 		Render2D.textCentered(ctx, bold, bold.trim(headline, 9f, viewW - 24f), cx, Render2D.middle(bold, cy + 9f, 9f), 9f, Theme.text());

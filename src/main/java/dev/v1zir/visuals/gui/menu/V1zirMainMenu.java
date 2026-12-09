@@ -201,7 +201,7 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 		buttons.add(chat);
 		// Discord, in the top right corner (the version's caption goes beside it): a click opens Discord's window in
 		// the game once it is linked, else the guide that links it.
-		discord = new RoundButton(Icons.GAMEPAD_2, () -> open(() -> DiscordScreen.entry(this)), false);
+		discord = new RoundButton(Icons.DISCORD, () -> open(() -> DiscordScreen.entry(this)), false);
 		discord.radius = 10f;
 		discord.cx = width - 10f - discord.radius;
 		discord.cy = 18f;

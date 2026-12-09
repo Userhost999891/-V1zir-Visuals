@@ -28,6 +28,8 @@ public final class Icons {
 	public static final int CLOUD_SUN = 0xe216;
 	public static final int CLOUD_MOON = 0xe215;
 	public static final int GAMEPAD_2 = 0xe0df;
+	/** Discord's logo (Simple Icons' path, CC0; the logo is Discord's), added to the font for the Discord link. */
+	public static final int DISCORD = 0xf101;
 	public static final int SWORDS = 0xe2b4;
 	public static final int MONITOR = 0xe11d;
 	public static final int LAYOUT_DASHBOARD = 0xe1c1;

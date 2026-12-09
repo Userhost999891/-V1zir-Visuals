@@ -233,7 +233,7 @@ public final class MessageBanners {
 				Render2D.image(ctx, face, hx, hy, head, head, head / 2f, 0xFFFFFFFF);
 			} else {
 				Render2D.circle(ctx, hx + head / 2f, hy + head / 2f, head / 2f, ColorUtil.withAlpha(DISCORD, 220));
-				Render2D.icon(ctx, Icons.GAMEPAD_2, hx + head / 2f, hy + head / 2f, 13f, 0xFFFFFFFF);
+				Render2D.icon(ctx, Icons.DISCORD, hx + head / 2f, hy + head / 2f, 13f, 0xFFFFFFFF);
 			}
 		} else {
 			Avatar.draw(ctx, banner.conversation.contact(), hx, hy, head, 8f);
@@ -241,7 +241,7 @@ public final class MessageBanners {
 		// The badge on the picture's corner: Messages', or Discord's.
 		Render2D.circle(ctx, hx + head - 1f, hy + head - 1f, 6f, 0xFF15171C);
 		Render2D.circle(ctx, hx + head - 1f, hy + head - 1f, 4.8f, discord ? DISCORD : Theme.accent());
-		Render2D.icon(ctx, discord ? Icons.GAMEPAD_2 : Icons.MESSAGE_CIRCLE, hx + head - 1f, hy + head - 1f, 5.4f, 0xFFFFFFFF);
+		Render2D.icon(ctx, discord ? Icons.DISCORD : Icons.MESSAGE_CIRCLE, hx + head - 1f, hy + head - 1f, 5.4f, 0xFFFFFFFF);
 		SdfFont bold = Fonts.semibold();
 		SdfFont font = Fonts.regular();
 		float tx = hx + head + 8f;

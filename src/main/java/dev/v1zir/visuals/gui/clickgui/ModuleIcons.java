@@ -106,7 +106,7 @@ final class ModuleIcons {
 		put("Custom UI", Icons.LAYOUT_TEMPLATE);
 		put("Main Menu", Icons.HOUSE);
 		put("Messages", Icons.MESSAGE_CIRCLE);
-		put("Discord", Icons.GAMEPAD_2);
+		put("Discord", Icons.DISCORD);
 		put("Shared Looks", Icons.USERS);
 		put("Theme", Icons.PALETTE);
 	}

@@ -15,4 +15,6 @@ V1zir Visuals bundles the following fonts. Their license texts ship inside the j
 The Inter, Montserrat, Rubik and Nunito files are static instances generated from the official
 variable fonts in [google/fonts](https://github.com/google/fonts) and subset to Latin,
 Latin Extended-A and Cyrillic. Comfortaa is shipped unmodified because its license reserves
-the font name. The Lucide font is subset to the icons used by the mod.
+the font name. The Lucide font is subset to the icons used by the mod. One glyph was added to it at U+F101: the
+Discord logo, drawn from the path in [Simple Icons](https://github.com/simple-icons/simple-icons)
+(CC0 1.0). The logo itself is a trademark of Discord Inc. and is used only to mark the mod's link to Discord.

@@ -191,7 +191,7 @@ public final class DiscordSetupScreen extends Screen {
 		// The header: Discord's colour, what this is, and the close button.
 		float y = PAD;
 		Render2D.circle(ctx, PAD + 14f, y + 14f, 14f, DiscordWords.BLURPLE);
-		Render2D.icon(ctx, Icons.GAMEPAD_2, PAD + 14f, y + 14f, 15f, 0xFFFFFFFF);
+		Render2D.icon(ctx, Icons.DISCORD, PAD + 14f, y + 14f, 15f, 0xFFFFFFFF);
 		Render2D.textMiddle(ctx, bold, pl ? "Discord w grze" : "Discord in the game", PAD + 36f, y + 8f, 10f, Theme.text());
 		Render2D.textMiddle(ctx, medium, medium.trim(pl ? "Wiadomości prywatne jako powiadomienia i okno Discorda, którym sterujesz w grze."
 			: "Private messages as notifications, and Discord's window to use in the game.", 6.3f, W - PAD * 2f - 60f), PAD + 36f, y + 21f, 6.3f, Theme.textDim());
