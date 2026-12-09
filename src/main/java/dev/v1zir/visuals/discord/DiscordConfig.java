@@ -20,9 +20,9 @@ import java.util.Properties;
  * The Discord application the link goes through (its Client ID and Client Secret, from Discord's Developer Portal) and
  * the tokens Discord gave for it once the player allowed it in Discord, in config/v1zir/discord.json. The app is the
  * player's own (typed into the guide) or, when they typed none, a shared one: one person's app for a group of friends,
- * written in config/v1zir/discord-app.properties (made empty on the first start, to fill in) or packed into the mod's
- * jar as discord-app.properties. Only on this computer: the mod never sends them anywhere but to Discord itself, and
- * never writes them to the log.
+ * filled into discord-app.properties in the project's folder and built into the mod's jar (a discord-app.properties in
+ * config/v1zir comes first, if there is one). Only on this computer: the mod never sends them anywhere but to Discord
+ * itself, and never writes them to the log.
  */
 public final class DiscordConfig {
 	private static final Object LOCK = new Object();
@@ -172,9 +172,8 @@ public final class DiscordConfig {
 	}
 
 	/**
-	 * The shared app, read again when its file changed (every two seconds at most, so it can be filled in while the game
-	 * runs): the file in the config folder, else the one in the mod's jar. The file is made empty, to fill in, when there
-	 * is none. Another app than before: its tokens are forgotten and Discord asks again.
+	 * The shared app: the file in the config folder (read again when it changed, every two seconds at most), else the one
+	 * built into the mod's jar. Another app than before: its tokens are forgotten and Discord asks again.
 	 */
 	private static void lookShared() {
 		long now = System.currentTimeMillis();
@@ -185,7 +184,6 @@ public final class DiscordConfig {
 			Path path = sharedFile();
 			long stamp;
 			try {
-				if (!Files.exists(path)) writeSharedTemplate(path);
 				stamp = Files.isRegularFile(path) ? Files.getLastModifiedTime(path).toMillis() : 0L;
 			} catch (IOException e) {
 				stamp = 0L;
@@ -237,21 +235,6 @@ public final class DiscordConfig {
 		Properties properties = new Properties();
 		properties.load(reader);
 		return new String[]{properties.getProperty("client_id", "").trim(), properties.getProperty("client_secret", "").trim()};
-	}
-
-	/** An empty discord-app.properties with what goes in it, for whoever shares their app with friends. */
-	private static void writeSharedTemplate(Path path) throws IOException {
-		Files.createDirectories(path.getParent());
-		Files.writeString(path, String.join("\n",
-			"# Aesthetic Visuals: wspólna aplikacja Discord (Twoja, dla Ciebie i znajomych). Shared Discord app.",
-			"# 1. https://discord.com/developers/applications -> New Application",
-			"# 2. OAuth2 -> Redirects -> Add Redirect: http://localhost -> Save Changes",
-			"# 3. App Testers -> dodaj nicki znajomych (muszą przyjąć zaproszenie z maila; do 50 osób)",
-			"# 4. OAuth2 -> skopiuj Client ID i Client Secret (Reset Secret) i wklej poniżej, po znaku =",
-			"# Ten plik daj tylko znajomym (do .minecraft/config/v1zir/). Nie wrzucaj go na GitHub ani publicznie.",
-			"client_id=",
-			"client_secret=",
-			""), StandardCharsets.UTF_8);
 	}
 
 	private static void load() {

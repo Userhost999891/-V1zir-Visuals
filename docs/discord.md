@@ -11,33 +11,28 @@ i grozi banem). Ustawiasz to raz, zajmuje to około 2 minut.
 
 ## Jedna aplikacja dla znajomych (polecane)
 
-Aplikację w Developer Portalu zakłada **jedna osoba** (właściciel moda). Znajomi dostają gotowy plik i klikają
-tylko **Połącz**.
+Aplikację w Developer Portalu zakłada **jedna osoba** (właściciel moda). Jej dane są wbudowane w moda, więc znajomi
+klikają tylko **Połącz**.
 
 **Właściciel (raz):**
 
 1. Zrób kroki 1–3 z sekcji „Krok po kroku” poniżej (aplikacja, Redirect `http://localhost`, Client ID i Secret).
 2. W tej aplikacji wejdź w **App Testers** (menu po lewej) i dodaj nicki znajomych (do 50 osób). Każdy z nich musi
    przyjąć zaproszenie z maila od Discorda. Bez tego Discord nie pozwoli im się połączyć.
-3. Uruchom grę raz z nowym modem. Mod utworzy pusty plik
-   **`.minecraft/config/v1zir/discord-app.properties`**. Otwórz go Notatnikiem i wpisz:
+3. Otwórz plik **`discord-app.properties` w głównym katalogu projektu** i wpisz dane po znaku `=`:
    ```
    client_id=TWÓJ_CLIENT_ID
    client_secret=TWÓJ_CLIENT_SECRET
    ```
-   Zapisz. Gra sama to wczyta, nie trzeba jej restartować.
-4. Wyślij ten plik znajomym (tylko im, **nie na GitHub** ani publicznie). Możesz też wrzucić go do środka pliku
-   `.jar` moda (otwórz `.jar` 7-Zipem i przeciągnij plik do głównego folderu). Wtedy znajomi dostają wszystko w jednym
-   pliku, ale przy każdej nowej wersji moda trzeba to zrobić od nowa.
+4. Zbuduj moda (`./gradlew build` albo GitHub Actions). Plik trafi do środka `.jar`, a ten `.jar` dajesz znajomym.
+   Uwaga: repozytorium jest publiczne, więc Client Secret wypchnięty na GitHuba zobaczy każdy.
 
 **Znajomy:**
 
-1. Wrzuca `discord-app.properties` do `.minecraft/config/v1zir/`. Pomija ten krok, jeśli plik jest już w `.jar` moda.
-2. Włącza aplikację Discord na komputerze.
-3. W grze klika ikonę Discorda w prawym górnym rogu menu głównego, potem **Połącz**, a w Discordzie **Autoryzuj**.
+1. Wrzuca otrzymany `.jar` do `mods` i włącza aplikację Discord na komputerze.
+2. W grze klika ikonę Discorda w prawym górnym rogu menu głównego, potem **Połącz**, a w Discordzie **Autoryzuj**.
 
-Plik `discord-app.properties` jest w `.gitignore`, więc nie trafi przypadkiem do repozytorium. Kto wpisze
-w poradniku w grze własną aplikację, używa swojej zamiast wspólnej.
+Kto wpisze w poradniku w grze własną aplikację, używa swojej zamiast wspólnej.
 
 ## Czego potrzebujesz
 

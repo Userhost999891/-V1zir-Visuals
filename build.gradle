@@ -125,6 +125,9 @@ processResources {
 	from({ configurations.chromium.collect { zipTree(it) } }) {
 		include '*.tar.gz'
 	}
+	// The shared Discord app's details (discord-app.properties in the project's folder, docs/discord.md), at the
+	// root of the jar, where DiscordConfig reads them.
+	from(rootProject.file('discord-app.properties'))
 }
 
 tasks.withType(JavaCompile).configureEach {
