@@ -179,14 +179,13 @@ public final class Messages {
 
 	/** The Open key: the conversation of the newest banner, else the latest with unread messages, else the list. */
 	public static void openLatest(Screen parent) {
-		if (service == null) return;
 		MessageBanners.Banner banner = MessageBanners.newest();
-		// The newest banner is Discord's: Discord opens in the browser.
+		// The newest banner is Discord's: its conversation opens in Discord (its window in the game, or the browser).
 		if (banner != null && banner.discord()) {
-			dev.v1zir.visuals.module.impl.hud.BrowserModule.openDiscord();
-			dev.v1zir.visuals.browser.DiscordAlerts.open(banner);
+			MessageBanners.openDiscord(banner);
 			return;
 		}
+		if (service == null) return;
 		Conversation conversation = banner != null ? banner.conversation() : null;
 		Message message = banner != null ? banner.message() : null;
 		if (conversation == null) {

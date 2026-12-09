@@ -3,6 +3,7 @@ package dev.v1zir.visuals.browser;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.v1zir.visuals.V1zir;
+import dev.v1zir.visuals.discord.DiscordPictures;
 import dev.v1zir.visuals.gui.messages.MessageBanners;
 import net.dimaskama.mcef.api.MCEFBrowser;
 import org.cef.CefClient;
@@ -14,10 +15,6 @@ import org.cef.handler.CefMessageRouterHandlerAdapter;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -64,8 +61,6 @@ public final class DiscordAlerts {
 	}
 
 	private static final ConcurrentLinkedQueue<Note> INBOX = new ConcurrentLinkedQueue<>();
-	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8))
-		.followRedirects(HttpClient.Redirect.NORMAL).build();
 	/** When each (title, text) last showed, so the same notification from two pages shows once. */
 	private static final Map<String, Long> RECENT = new HashMap<>();
 
@@ -235,22 +230,7 @@ public final class DiscordAlerts {
 			MessageBanners.Banner banner = MessageBanners.pushDiscord(title, body);
 			if (banner != null) banner.discordSource(note.has("id") ? note.get("id").getAsInt() : 0, in.fromHidden());
 			String icon = text(note, "icon");
-			if (banner != null && icon.startsWith("https://")) fetchIcon(banner, icon);
-		}
-	}
-
-	/** The sender's picture for a banner, as PNG (Discord's CDN gives any picture as PNG). */
-	private static void fetchIcon(MessageBanners.Banner banner, String icon) {
-		String url = icon.replace(".webp", ".png").replace(".gif", ".png");
-		if (!url.contains("size=")) url += (url.contains("?") ? "&" : "?") + "size=64";
-		try {
-			HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build();
-			HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()).thenAccept(response -> {
-				byte[] bytes = response.body();
-				if (response.statusCode() == 200 && bytes != null && bytes.length > 0 && bytes.length < 512 * 1024) banner.picture(bytes);
-			});
-		} catch (RuntimeException e) {
-			V1zir.LOGGER.debug("Discord picture not fetched", e);
+			if (banner != null && icon.startsWith("https://")) DiscordPictures.fetch(icon, banner::picture);
 		}
 	}
 

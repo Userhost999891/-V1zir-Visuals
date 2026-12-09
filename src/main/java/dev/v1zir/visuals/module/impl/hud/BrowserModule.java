@@ -6,6 +6,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.browser.Browser;
 import dev.v1zir.visuals.browser.DiscordAlerts;
+import dev.v1zir.visuals.discord.DiscordLink;
 import dev.v1zir.visuals.gui.messages.MessageBanners;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.setting.BoolSetting;
@@ -106,7 +107,8 @@ public final class BrowserModule extends HudModule {
 		Browser.tick();
 		// In Discord's app (a conversation or a server open): the account is logged in, so alerts can run from now on.
 		if (!discordUsed.on() && Browser.ready() && Browser.url().contains("discord.com/channels/")) discordUsed.set(true);
-		DiscordAlerts.tick(discordAlerts.on() && discordUsed.on());
+		// The Discord link (the Discord module) brings the same messages from the Discord app itself: not both.
+		DiscordAlerts.tick(discordAlerts.on() && discordUsed.on() && !DiscordLink.connected());
 	}
 
 	@Override

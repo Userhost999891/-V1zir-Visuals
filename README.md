@@ -253,6 +253,16 @@ a przycisk Discord w oknie przeglądarki pokazuje liczbę nieprzeczytanych. Bez 
 w tle w przeglądarce moda, zalogowany raz na twoje konto, a mod pokazuje powiadomienia, które Discord i tak by
 wyświetlił (wiadomości prywatne i wzmianki, według twoich ustawień powiadomień w Discordzie).
 
+**Discord** (połączenie z aplikacją Discord na twoim komputerze) – twoje wiadomości prywatne przychodzą w grze
+jako powiadomienia z ikonką Discorda, a kliknięcie powiadomienia otwiera bardzo zaokrąglone okno z twoim
+Discordem na żywo (ta rozmowa jest już otwarta): klikasz, przewijasz i piszesz w nim jak w prawdziwym oknie,
+a przyciski u góry wyciszają mikrofon, wyłączają dźwięk i rozłączają z kanału głosowego. Ikona Discorda w prawym
+górnym rogu menu głównego otwiera poradnik, a po połączeniu to okno (zielona kropka = połączono, liczba =
+nowe wiadomości). Działa przez oficjalne lokalne RPC Discorda z twoją własną aplikacją z Developer Portalu,
+którą zatwierdzasz w okienku Discorda – **bez bota i bez tokena konta**. Ustawienie krok po kroku:
+[docs/discord.md](docs/discord.md). Powiadomienia i przyciski głosu działają na każdym systemie, okno Discorda
+w grze na Windowsie.
+
 **Window Screen** (z bkclient) – aplikacja otwarta na Windowsie (Spotify, Discord, przeglądarka…) wisi w świecie
 jako okno na żywo, w ciemnej szklanej ramce z obwódką w kolorach motywu. Aplikację wybiera się z listy otwartych
 (App); okno zawisa przed tobą, a klawisz Place przenosi je tam, gdzie patrzysz. Celujesz w nie i klikasz: klik
@@ -269,6 +279,8 @@ obok okna albo po zamknięciu czatu (Esc). Na swoim miejscu za pasek przesuwa si
 przewija aplikację bez powiększania. Ustawienia: Click to enlarge (wyłączone = okno działa od razu na swoim
 miejscu, jak wcześniej), Enlarged width (szerokość po powiększeniu, % ekranu), szerokość na miejscu (Width),
 Capture FPS i przezroczystość (Opacity). Tylko na Windowsie.
+Po kliknięciu w powiększone okno **aplikacja dostaje też klawiaturę**: piszesz w niej (Enter, Backspace,
+strzałki, Tab, a Ctrl+V wkleja schowek), a gra nic nie robi z tymi klawiszami. Esc oddaje klawiaturę czatowi.
 
 ### Messages – emotki
 W naszym czacie (Messages) emotki jak na Discordzie: `:sob:`, `:skull:`, `:heart:` i reszta nazw z Discorda

@@ -6,6 +6,7 @@ import com.sun.jna.platform.win32.WinDef;
 import dev.v1zir.visuals.V1zir;
 import net.minecraft.client.MinecraftClient;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +17,9 @@ import java.util.function.Supplier;
  * One app's window as the game shows it (Window Screen in the world, Window HUD on the screen): found by the app's
  * file name, drawn into a bitmap by a thread of its own as often as asked while it is shown (twice a second while it
  * is not), the newest picture put into a texture on the render thread, and mouse messages sent to the window that
- * takes the app's input. A click keeps the game in front of the app (WindowLookup.holdFront). Windows only.
+ * takes the app's input. A click keeps the game in front of the app (WindowLookup.holdFront). Told it is active
+ * (focus), the app takes the game's keys too: characters as characters, the keys that type nothing as keys
+ * (WindowKeys). Windows only.
  */
 public final class WindowFeed {
 	public static final int WM_MOUSEMOVE = 0x200;
@@ -37,6 +40,10 @@ public final class WindowFeed {
 	private volatile WinDef.HWND input;
 	private volatile String targetApp;
 	private volatile String title = "";
+	/** The app's window told it is active (focus), to be told otherwise again; null while it takes no keys. */
+	private volatile WinDef.HWND focused;
+	/** The most characters a paste sends. */
+	private static final int MAX_PASTE = 2000;
 	private long inputFoundAt;
 	private volatile long shownAt;
 	private Thread thread;
@@ -91,6 +98,7 @@ public final class WindowFeed {
 
 	/** Stops capturing and lets go of the window and the texture. */
 	public void close() {
+		focus(false);
 		stop();
 		WindowLookup.releaseFront();
 		target = null;
@@ -109,6 +117,12 @@ public final class WindowFeed {
 			target = window;
 			targetApp = wanted;
 			input = null;
+			WinDef.HWND told = focused;
+			if (told != null && !told.equals(window)) {
+				// Another window now (the app changed or reopened): the old one is told it is left.
+				focused = null;
+				if (User32.INSTANCE.IsWindow(told)) WindowKeys.activate(told, false);
+			}
 			if (window == null) return null;
 			own.close();
 			V1zir.LOGGER.info("{}: showing \"{}\" of {}", name, WindowLookup.title(window), wanted);
@@ -222,5 +236,81 @@ public final class WindowFeed {
 		int delta = (int) Math.round(notches * 120.0);
 		long packed = (long) (screen[1] & 0xFFFF) << 16 | (screen[0] & 0xFFFF);
 		User32.INSTANCE.PostMessage(destination, WM_MOUSEWHEEL, new WinDef.WPARAM((long) (delta & 0xFFFF) << 16), new WinDef.LPARAM(packed));
+	}
+
+	/** Whether the app's window is minimized (it draws nothing then: restore() brings it back). */
+	public boolean minimized() {
+		return WindowLookup.minimized(target);
+	}
+
+	/** The app's window, minimized, shown again behind the game without taking the keys, so its picture comes. */
+	public void restore() {
+		WindowLookup.restoreBehind(target);
+	}
+
+	/**
+	 * The game's keys to the app from now on (on), or no more (off). The app is told it is the active window, which it
+	 * believes while it stays behind the game (WindowKeys.activate), and then told it is left. Any thread.
+	 */
+	public void focus(boolean on) {
+		WinDef.HWND told = focused;
+		if (on) {
+			WinDef.HWND window = target;
+			if (window == null || window.equals(told)) return;
+			if (told != null) WindowKeys.activate(told, false);
+			WindowKeys.activate(window, true);
+			focused = window;
+		} else if (told != null) {
+			focused = null;
+			if (User32.INSTANCE.IsWindow(told)) WindowKeys.activate(told, false);
+		}
+	}
+
+	/** Whether the app takes the game's keys (focus). */
+	public boolean focused() {
+		return focused != null;
+	}
+
+	/**
+	 * A key of the game (its GLFW key, scan code, modifiers and action) while the app takes the keys: the keys that type
+	 * nothing (Enter, Backspace, Tab, Delete, the arrows, Home, End, Page Up and Down) go to the app as keys, Ctrl+V
+	 * pastes the game's clipboard there as characters (the app never sees Ctrl held, which went to the game), and the
+	 * rest are the app's as well, their characters coming as characters (type). F1 to F25 and Escape stay the game's:
+	 * false for those.
+	 */
+	public boolean keyEvent(int key, int scancode, int modifiers, int action) {
+		if (key == GLFW.GLFW_KEY_ESCAPE || key >= GLFW.GLFW_KEY_F1 && key <= GLFW.GLFW_KEY_F25) return false;
+		boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && (modifiers & GLFW.GLFW_MOD_ALT) == 0;
+		if (ctrl && key == GLFW.GLFW_KEY_V) {
+			if (action != GLFW.GLFW_RELEASE) paste();
+			return true;
+		}
+		int vk = WindowKeys.virtualKey(key);
+		WinDef.HWND destination = keysTo();
+		if (vk != 0 && destination != null) WindowKeys.key(destination, vk, key, scancode, action != GLFW.GLFW_RELEASE);
+		return true;
+	}
+
+	/** Characters typed in the game, to the app. */
+	public void type(String text) {
+		WinDef.HWND destination = keysTo();
+		if (destination != null && text != null && !text.isEmpty()) WindowKeys.type(destination, text);
+	}
+
+	/** The game's clipboard typed into the app, its lines joined by spaces (a line's end would send a message). */
+	public void paste() {
+		String text = MinecraftClient.getInstance().keyboard.getClipboard();
+		if (text == null || text.isEmpty()) return;
+		text = text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ').replace('\t', ' ');
+		if (text.length() > MAX_PASTE) text = text.substring(0, MAX_PASTE);
+		type(text);
+	}
+
+	/** The window keys go to: the one that takes the app's input (Chromium's page), else its frame. */
+	@Nullable
+	private WinDef.HWND keysTo() {
+		if (focused == null) return null;
+		WinDef.HWND in = input;
+		return in != null ? in : target;
 	}
 }

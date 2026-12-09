@@ -27,9 +27,10 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Window HUD: an app open on Windows (Spotify, Discord, a browser...) live on the HUD, as Window Screen hangs one in the
  * world. With the chat open a click on it brings it up large in the middle of the screen, over the chat, where it
- * works under the mouse: a click, a drag and the wheel go to the app where you point. The button on its bar, a click
- * beside it or closing the chat puts it back in its place, where its bar moves it. With Click to enlarge off it works
- * in its place instead. Windows only.
+ * works under the mouse: a click, a drag and the wheel go to the app where you point, and after a click on it the keys
+ * too (KeyboardMixin: characters as typed, Enter, Backspace, the arrows..., Ctrl+V pastes) until Escape, a click beside
+ * it or the chat closing. The button on its bar, a click beside it or closing the chat puts it back in its place,
+ * where its bar moves it. With Click to enlarge off it works in its place instead. Windows only.
  */
 public final class WindowHudModule extends HudModule {
 	private static final float BAR = 13f;
@@ -79,6 +80,9 @@ public final class WindowHudModule extends HudModule {
 	private int movedY = -1;
 	private boolean leftHeld;
 	private boolean rightHeld;
+	/** The app takes the game's keys (after a click on it), and the hint saying so shown. */
+	private boolean typing;
+	private final Anim typingShown = new Anim(0f, 14f);
 
 	public WindowHudModule() {
 		super("Window HUD", "An app of your PC (Spotify, Discord...) live on the HUD; with the chat open, click it to use it", 0.005f, 0.3f);
@@ -117,6 +121,7 @@ public final class WindowHudModule extends HudModule {
 
 	@Override
 	protected void onDisable() {
+		stopTyping();
 		if (leftHeld) release(true);
 		if (rightHeld) release(false);
 		enlarged = false;
@@ -128,6 +133,8 @@ public final class WindowHudModule extends HudModule {
 	@Override
 	public void onTick() {
 		feed.tick();
+		// The keys go back to the game with the chat closed, or the game left (Alt+Tab).
+		if (typing && (!(mc.currentScreen instanceof ChatScreen) || !mc.isWindowFocused())) stopTyping();
 	}
 
 	@Override
@@ -276,14 +283,34 @@ public final class WindowHudModule extends HudModule {
 			return;
 		}
 		hint.target(0f).get();
-		if (!held && !inside(mx, my)) return;
+		float keys = typingShown.target(typing ? 1f : 0f).get();
+		if (keys > 0.01f) typingHint(ctx, keys);
+		if (!held && !inside(mx, my)) {
+			if (typing) Render2D.outline(ctx, viewX, viewY, viewW, viewH, 4f, 1.2f, ColorUtil.withAlpha(Theme.accent(), 200));
+			return;
+		}
 		int[] at = pixel(mx, my);
 		if (at != null && (at[0] != movedX || at[1] != movedY)) {
 			movedX = at[0];
 			movedY = at[1];
 			feed.post(WindowFeed.WM_MOUSEMOVE, buttons(), at[0], at[1]);
 		}
-		Render2D.outline(ctx, viewX, viewY, viewW, viewH, 4f, 1.2f, ColorUtil.withAlpha(Theme.accent(), held ? 230 : 160));
+		Render2D.outline(ctx, viewX, viewY, viewW, viewH, 4f, 1.2f, ColorUtil.withAlpha(Theme.accent(), held || typing ? 230 : 160));
+	}
+
+	/** While the app takes the keys: a pill at the picture's foot saying so, and how to give them back. */
+	private void typingHint(DrawContext ctx, float shown) {
+		float size = 5f;
+		String label = Fonts.medium().trim("Typing in " + suffix() + " · Esc to stop", size, viewW - 30f);
+		if (label.isBlank() || viewH < 30f) return;
+		float labelW = Fonts.medium().width(label, size) + 20f;
+		float labelH = 11f;
+		float cx = viewX + viewW / 2f;
+		float top = viewY + viewH - labelH - 5f + (1f - shown) * 3f;
+		Render2D.round(ctx, cx - labelW / 2f, top, labelW, labelH, labelH / 2f, ColorUtil.withAlpha(0xFF000000, Math.round(190f * shown)));
+		Render2D.icon(ctx, Icons.KEYBOARD, cx - labelW / 2f + 8f, top + labelH / 2f, 6f, ColorUtil.withAlpha(Theme.accent(), Math.round(255f * shown)));
+		Render2D.text(ctx, Fonts.medium(), label, cx - labelW / 2f + 14f, Render2D.middle(Fonts.medium(), top + labelH / 2f, size), size,
+			ColorUtil.withAlpha(0xFFFFFFFF, Math.round(235f * shown)));
 	}
 
 	/** The picture in its place under the mouse: lit round its edge, and a label in its middle saying a click enlarges it. */
@@ -350,9 +377,10 @@ public final class WindowHudModule extends HudModule {
 		return (leftHeld ? WindowFeed.MK_LBUTTON : 0) | (rightHeld ? WindowFeed.MK_RBUTTON : 0);
 	}
 
-	/** Back to its place, a button held in the app let go there. */
+	/** Back to its place, a button held in the app let go there (and the keys back to the game). */
 	private void shrink() {
 		if (!enlarged) return;
+		stopTyping();
 		if (leftHeld) release(true);
 		if (rightHeld) release(false);
 		enlarged = false;
@@ -371,7 +399,11 @@ public final class WindowHudModule extends HudModule {
 			else press(mx, my, button);
 			return true;
 		}
-		if (button > GLFW.GLFW_MOUSE_BUTTON_RIGHT || feed.view() == null || !inside(mx, my)) return false;
+		if (button > GLFW.GLFW_MOUSE_BUTTON_RIGHT || feed.view() == null || !inside(mx, my)) {
+			// A click elsewhere with the chat open: the keys go back to the chat.
+			stopTyping();
+			return false;
+		}
 		if (!enlarge.on()) return press(mx, my, button);
 		if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
 		enlarged = true;
@@ -386,6 +418,9 @@ public final class WindowHudModule extends HudModule {
 		int[] at = pixel(mx, my);
 		if (at == null) return false;
 		boolean left = button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
+		// Clicked into the app: it takes the keys from now on, still behind the game.
+		typing = true;
+		feed.focus(true);
 		movedX = at[0];
 		movedY = at[1];
 		feed.post(WindowFeed.WM_MOUSEMOVE, buttons(), at[0], at[1]);
@@ -402,6 +437,42 @@ public final class WindowHudModule extends HudModule {
 		if (feed.view() == null || !inside(mx, my)) return enlarged;
 		int[] at = pixel(mx, my);
 		if (at != null) feed.wheel(amount, at[0], at[1]);
+		return true;
+	}
+
+	/** The keys back to the game (the app told it is left). */
+	private void stopTyping() {
+		typing = false;
+		feed.focus(false);
+	}
+
+	/** The Window HUD whose app takes the game's keys now (with the chat open), or null. */
+	@Nullable
+	private static WindowHudModule typingOne() {
+		WindowHudModule module = ModuleManager.get(WindowHudModule.class);
+		return module != null && module.isEnabled() && module.typing && mc.currentScreen instanceof ChatScreen ? module : null;
+	}
+
+	/**
+	 * A key of the game (KeyboardMixin, before the game and the chat see it): while the app takes the keys, the keys
+	 * that type nothing go to it as keys and Ctrl+V pastes there (WindowFeed.keyEvent); Escape gives the keys back to
+	 * the chat. F1 to F12 stay the game's. True when it was the app's (the game does not see it then).
+	 */
+	public static boolean key(int key, int scancode, int modifiers, int action) {
+		WindowHudModule module = typingOne();
+		if (module == null) return false;
+		if (key == GLFW.GLFW_KEY_ESCAPE) {
+			if (action == GLFW.GLFW_PRESS) module.stopTyping();
+			return true;
+		}
+		return module.feed.keyEvent(key, scancode, modifiers, action);
+	}
+
+	/** Characters typed (KeyboardMixin): to the app while it takes the keys; true when they went there. */
+	public static boolean chars(String typed) {
+		WindowHudModule module = typingOne();
+		if (module == null) return false;
+		module.feed.type(typed);
 		return true;
 	}
 

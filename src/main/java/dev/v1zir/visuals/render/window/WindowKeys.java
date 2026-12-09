@@ -17,6 +17,9 @@ public final class WindowKeys {
 	public static final int WM_KEYDOWN = 0x100;
 	public static final int WM_KEYUP = 0x101;
 	public static final int WM_CHAR = 0x102;
+	private static final int WM_ACTIVATE = 0x006;
+	private static final int WM_SETFOCUS = 0x007;
+	private static final int WM_KILLFOCUS = 0x008;
 	private static final int MAPVK_VK_TO_VSC = 0;
 	/** The game's (GLFW's) numbers of the keys that type nothing, kept here so this needs nothing of the game's. */
 	public static final int KEY_ESCAPE = 256;
@@ -92,6 +95,18 @@ public final class WindowKeys {
 		long flags = 1L | (long) scan << 16 | (ext ? 1L << 24 : 0L);
 		if (!down) flags |= 1L << 30 | 1L << 31;
 		User32.INSTANCE.PostMessage(window, down ? WM_KEYDOWN : WM_KEYUP, new WinDef.WPARAM(vk), new WinDef.LPARAM(flags));
+	}
+
+	/**
+	 * Tells an app's frame it is (or no longer is) the active window, as Windows tells it when it is clicked or left. An
+	 * app built on Chromium (Discord, Spotify, a browser) takes the keys sent to it only while it thinks it is active;
+	 * told so, it takes them and stays behind the game. Told it is not, it lets them go again (and shows its own
+	 * notifications again, which it holds back while it is active).
+	 */
+	public static void activate(WinDef.HWND frame, boolean active) {
+		if (frame == null) return;
+		User32.INSTANCE.PostMessage(frame, WM_ACTIVATE, new WinDef.WPARAM(active ? 1 : 0), new WinDef.LPARAM(0));
+		User32.INSTANCE.PostMessage(frame, active ? WM_SETFOCUS : WM_KILLFOCUS, new WinDef.WPARAM(0), new WinDef.LPARAM(0));
 	}
 
 	/** Characters typed, one message each (a character beyond the first 65536 as its two UTF-16 halves). */

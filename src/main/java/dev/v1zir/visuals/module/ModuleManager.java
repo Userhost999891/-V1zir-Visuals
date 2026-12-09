@@ -8,6 +8,7 @@ import dev.v1zir.visuals.module.impl.client.ControllerModule;
 import dev.v1zir.visuals.module.impl.client.CustomUiModule;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.module.impl.client.LooksModule;
+import dev.v1zir.visuals.module.impl.client.DiscordModule;
 import dev.v1zir.visuals.module.impl.client.MessagesModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.module.impl.effects.BloodModule;
@@ -227,6 +228,7 @@ public final class ModuleManager {
 		register(new ControllerModule());
 		register(new MainMenuModule());
 		register(new MessagesModule());
+		register(new DiscordModule());
 		register(new LooksModule());
 		register(new CustomUiModule());
 		register(new AntiCrashModule());

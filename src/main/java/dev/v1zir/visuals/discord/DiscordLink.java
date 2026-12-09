@@ -79,8 +79,10 @@ public final class DiscordLink {
 	public record Note(String channelId, String title, String body, String iconUrl, boolean privateMessage) {
 	}
 
-	/** Discord's API (another in the game tests, with a fake Discord). */
-	private static final String API = System.getProperty("v1zir.discord.api", "https://discord.com/api");
+	/** Discord's API (another in the game tests, with a fake Discord: read when used, so a test can set it). */
+	private static String api() {
+		return System.getProperty("v1zir.discord.api", "https://discord.com/api");
+	}
 	/** The address the app needs among its Redirects (Discord asks for one when the code is traded for tokens). */
 	public static final String REDIRECT_URI = "http://localhost";
 	/** What the app asks for: its link to the Discord app, the notifications, and the voice settings. */
@@ -429,7 +431,7 @@ public final class DiscordLink {
 		append(form, "client_id", DiscordConfig.clientId());
 		append(form, "client_secret", DiscordConfig.clientSecret());
 		for (int i = 0; i + 1 < fields.length; i += 2) append(form, fields[i], fields[i + 1]);
-		HttpRequest request = HttpRequest.newBuilder(URI.create(API + "/oauth2/token"))
+		HttpRequest request = HttpRequest.newBuilder(URI.create(api() + "/oauth2/token"))
 			.timeout(Duration.ofSeconds(20))
 			.header("Content-Type", "application/x-www-form-urlencoded")
 			.header("Accept", "application/json")

@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.render.window;
 
 import com.sun.jna.Native;
+import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.Kernel32Util;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
@@ -36,6 +37,9 @@ public final class WindowLookup {
 	private static final int GW_HWNDPREV = 3;
 	private static final int LSFW_LOCK = 1;
 	private static final int LSFW_UNLOCK = 2;
+	private static final int SW_SHOWNOACTIVATE = 4;
+	/** SetWindowPos's place for a window under all others. */
+	private static final long HWND_BOTTOM = 1L;
 	/** How long after a click on an app the game is kept in front of it. */
 	private static final long HOLD_FRONT_MS = 2000L;
 	private static final int DWMWA_CLOAKED = 14;
@@ -284,7 +288,30 @@ public final class WindowLookup {
 		}
 	}
 
-	/** Others may come forward again. */
+	/** Whether the window is minimized (then it draws nothing, and gives no picture). */
+	public static boolean minimized(@Nullable WinDef.HWND window) {
+		return window != null && supported() && Extra.INSTANCE.IsIconic(window);
+	}
+
+	/**
+	 * A minimized app's window shown again without taking the keys, and put behind the game when the game is in
+	 * front: it draws again, so its picture comes, and the player stays in the game.
+	 */
+	public static void restoreBehind(@Nullable WinDef.HWND window) {
+		if (window == null || !supported()) return;
+		WinDef.HWND front = User32.INSTANCE.GetForegroundWindow();
+		User32.INSTANCE.ShowWindow(window, SW_SHOWNOACTIVATE);
+		boolean gameInFront = front != null && pid(front) == ProcessHandle.current().pid();
+		User32.INSTANCE.SetWindowPos(window, gameInFront ? front : new WinDef.HWND(new Pointer(HWND_BOTTOM)), 0, 0, 0, 0,
+			WinUser.SWP_NOMOVE | WinUser.SWP_NOSIZE | WinUser.SWP_NOACTIVATE);
+	}
+
+	/** A moment in which no other app may come forward over the game (an app is about to be opened from it). */
+	public static void holdFrontNow() {
+		holdFront();
+	}
+
+		/** Others may come forward again. */
 	static void releaseFront() {
 		if (frontUntil == 0L) return;
 		frontUntil = 0L;

@@ -5,6 +5,7 @@ import dev.v1zir.visuals.chat.Conversation;
 import dev.v1zir.visuals.chat.Message;
 import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.gui.clickgui.Ui;
+import dev.v1zir.visuals.gui.discord.DiscordScreen;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.MessagesModule;
 import dev.v1zir.visuals.module.impl.hud.BrowserModule;
@@ -29,8 +30,9 @@ import java.util.Locale;
  * New messages as banners in the top right corner, like a phone's: who wrote (their picture with the Messages badge),
  * the message, and a second message from them updates their banner instead of stacking another. They slide in, stay a
  * few seconds (longer while the mouse is on one) and slide out. With a screen open a click opens the conversation at
- * that message; in game the Open key does (it shows on the banner). Discord's notifications come as banners too
- * (DiscordAlerts), with Discord's badge; those open Discord in the browser.
+ * that message; in game the Open key does (it shows on the banner). Discord's notifications come as banners too, with
+ * Discord's badge: from the Discord link (DiscordLink) they open that conversation in Discord's window in the game,
+ * from the browser's Discord page (DiscordAlerts) they open Discord in the browser.
  */
 public final class MessageBanners {
 	private static final float W = 200f;
@@ -50,6 +52,8 @@ public final class MessageBanners {
 		private final String discordTitle;
 		private String discordBody;
 		private volatile byte[] picture;
+		/** The conversation's channel, for a notification from the Discord link ("" for the browser's). */
+		private volatile String discordChannel = "";
 		/** The notification's number in the page that sent it, and whether that was the hidden page (DiscordAlerts). */
 		private int discordId;
 		private boolean discordFromHidden;
@@ -91,6 +95,15 @@ public final class MessageBanners {
 
 		public int discordId() {
 			return discordId;
+		}
+
+		/** The conversation's channel of a notification from the Discord link. */
+		public void discordChannel(String channelId) {
+			discordChannel = channelId == null ? "" : channelId;
+		}
+
+		public String discordChannel() {
+			return discordChannel;
 		}
 
 		public boolean discordFromHidden() {
@@ -219,8 +232,8 @@ public final class MessageBanners {
 			if (face != null) {
 				Render2D.image(ctx, face, hx, hy, head, head, head / 2f, 0xFFFFFFFF);
 			} else {
-				Render2D.circle(ctx, hx + head / 2f, hy + head / 2f, head / 2f, ColorUtil.withAlpha(DISCORD, 200));
-				Render2D.icon(ctx, Icons.MESSAGE_CIRCLE, hx + head / 2f, hy + head / 2f, 12f, 0xFFFFFFFF);
+				Render2D.circle(ctx, hx + head / 2f, hy + head / 2f, head / 2f, ColorUtil.withAlpha(DISCORD, 220));
+				Render2D.icon(ctx, Icons.GAMEPAD_2, hx + head / 2f, hy + head / 2f, 13f, 0xFFFFFFFF);
 			}
 		} else {
 			Avatar.draw(ctx, banner.conversation.contact(), hx, hy, head, 8f);
@@ -228,7 +241,7 @@ public final class MessageBanners {
 		// The badge on the picture's corner: Messages', or Discord's.
 		Render2D.circle(ctx, hx + head - 1f, hy + head - 1f, 6f, 0xFF15171C);
 		Render2D.circle(ctx, hx + head - 1f, hy + head - 1f, 4.8f, discord ? DISCORD : Theme.accent());
-		Render2D.icon(ctx, Icons.MESSAGE_CIRCLE, hx + head - 1f, hy + head - 1f, 5.4f, 0xFFFFFFFF);
+		Render2D.icon(ctx, discord ? Icons.GAMEPAD_2 : Icons.MESSAGE_CIRCLE, hx + head - 1f, hy + head - 1f, 5.4f, 0xFFFFFFFF);
 		SdfFont bold = Fonts.semibold();
 		SdfFont font = Fonts.regular();
 		float tx = hx + head + 8f;
@@ -259,14 +272,27 @@ public final class MessageBanners {
 			if (banner.leaving || !Ui.inside(mx, my, banner.x, banner.y, W, H)) continue;
 			banner.leaving = true;
 			if (banner.discord()) {
-				BrowserModule.openDiscord();
-				DiscordAlerts.open(banner);
+				openDiscord(banner);
 			} else {
 				Messages.open(MinecraftClient.getInstance().currentScreen, banner.conversation, banner.message);
 			}
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * A Discord banner opened: from the Discord link, Discord goes to its conversation and its window opens in the game;
+	 * from the browser's Discord page, Discord opens in the browser there.
+	 */
+	public static void openDiscord(Banner banner) {
+		banner.leaving = true;
+		if (!banner.discordChannel.isEmpty()) {
+			DiscordScreen.open(MinecraftClient.getInstance().currentScreen, banner.discordChannel);
+			return;
+		}
+		BrowserModule.openDiscord();
+		DiscordAlerts.open(banner);
 	}
 
 	private static String openKey() {

@@ -5,11 +5,14 @@ import dev.v1zir.visuals.controller.KeyNavigation;
 import dev.v1zir.visuals.controller.Targets;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.chat.Messages;
+import dev.v1zir.visuals.discord.DiscordLink;
+import dev.v1zir.visuals.gui.discord.DiscordScreen;
 import dev.v1zir.visuals.gui.messages.MessagesScreen;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
 import dev.v1zir.visuals.account.Accounts;
 import dev.v1zir.visuals.gui.clickgui.Ui;
 import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.client.DiscordModule;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.render.BackdropBlur;
@@ -74,6 +77,8 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 	private static boolean playedIntro;
 	private static boolean warmedUp;
 
+	/** Discord's colour, for its button. */
+	private static final int DISCORD = 0xFF5865F2;
 	private final List<RoundButton> buttons = new ArrayList<>();
 	private final LockScreen lock = new LockScreen();
 	private final MenuClock clock = new MenuClock();
@@ -93,6 +98,8 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 	private RoundButton pressed;
 	/** The Messages button, which carries the unread count. */
 	private RoundButton chat;
+	/** Discord, in the top right corner: its window once linked, the guide before. */
+	private RoundButton discord;
 	/** Button selected with the keyboard (Tab or the arrow keys), or -1. */
 	private int focused = -1;
 	/** The screen the menu is leaving for (null when staying), how far it has left (0 to 1) and whether it is set. */
@@ -192,6 +199,14 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 		chat.cx = 10f + 60f;
 		chat.cy = 18f;
 		buttons.add(chat);
+		// Discord, in the top right corner (the version's caption goes beside it): a click opens Discord's window in
+		// the game once it is linked, else the guide that links it.
+		discord = new RoundButton(Icons.GAMEPAD_2, () -> open(() -> DiscordScreen.entry(this)), false);
+		discord.radius = 10f;
+		discord.cx = width - 10f - discord.radius;
+		discord.cy = 18f;
+		discord.fill = DISCORD;
+		buttons.add(discord);
 		if (focused >= buttons.size()) focused = -1;
 
 		// The world or server played last, if it is still there, one click away under the buttons.
@@ -432,6 +447,16 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 			button.render(ctx, bx, by, i == focused, button == pressed);
 		}
 		if (chat != null) MessagesUi.badge(ctx, chat.cx + chat.radius * 0.72f, chat.cy - chat.radius * 0.72f, Messages.unread());
+		if (discord != null) {
+			// Linked: a green dot on its corner; Discord's messages not seen yet: their count.
+			if (DiscordLink.connected()) {
+				float dx = discord.cx + discord.radius * 0.7f;
+				float dy = discord.cy + discord.radius * 0.7f;
+				Render2D.circle(ctx, dx, dy, 3.8f, 0xFF15171C);
+				Render2D.circle(ctx, dx, dy, 2.6f, 0xFF3BA55D);
+			}
+			MessagesUi.badge(ctx, discord.cx + discord.radius * 0.72f, discord.cy - discord.radius * 0.72f, DiscordModule.unseen());
+		}
 		renderContinue(ctx, bx, by, Anim.easeOutCubic(Anim.progress(t, 0.95f, 0.55f)) * shown);
 		Render2D.setAlpha(controls);
 		renderFooter(ctx, mouseX, mouseY);
@@ -519,7 +544,10 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 		Render2D.text(ctx, font, "Minecraft 1.21.11  ·  Fabric", 10f, height - 10f - font.lineHeight(size), size, FOOTER);
 		String version = V1zir.NAME + " " + V1zir.version();
 		float w = font.width(version, size);
-		Render2D.text(ctx, font, version, width - 10f - w, 10f, size, FOOTER);
+		// Beside the Discord button in the corner, on its middle.
+		float right = discord != null ? discord.cx - discord.radius - 7f : width - 10f;
+		float top = discord != null ? discord.cy - font.lineHeight(size) / 2f : 10f;
+		Render2D.text(ctx, font, version, right - w, top, size, FOOTER);
 		renderPill(ctx, mouseX, mouseY);
 	}
 
@@ -802,6 +830,8 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 		final int icon;
 		final Runnable action;
 		final boolean danger;
+		/** A colour of its own over its glass (0 for none: the theme's). */
+		int fill;
 		float cx;
 		float cy;
 		float radius;
@@ -861,6 +891,8 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 					ColorUtil.withAlpha(ColorUtil.lerp(base, 0xFFFFFF, 0.26f), 175), h);
 				Render2D.matte(ctx, x, y, d, d, r, ColorUtil.lerp(fill, ColorUtil.withAlpha(base, 200), p * 0.7f), 0);
 			}
+			if (this.fill != 0) Render2D.circle(ctx, cx, cy, r, ColorUtil.withAlpha(ColorUtil.lerp(this.fill, 0xFFFFFFFF, 0.12f * h),
+				Math.round(185f + 60f * h - 40f * p)));
 			if (h > 0.01f) {
 				// The light stays inside the button: its core plus its soft edge never reach past the rim.
 				int tint = ColorUtil.lerp(0xFFFFFFFF, danger ? DANGER : Theme.accent(), 0.45f);
