@@ -23,3 +23,6 @@ remappedSrc/
 .DS_Store
 Thumbs.db
 .claude/
+
+# A shared Discord app's details (docs/discord.md): never in the repository
+discord-app.properties

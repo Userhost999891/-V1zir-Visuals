@@ -30,8 +30,9 @@ import java.util.List;
 /**
  * The Discord link's guide: what the player does once in Discord's Developer Portal (an app of their own, its
  * Redirect, its Client ID and Secret), the two fields for those, and Connect, after which Discord itself asks them to
- * allow it (its Authorize window). The mod only ever talks to the Discord app on this PC through that app of theirs:
- * no password, no account token. Polish in a Polish game, English otherwise.
+ * allow it (its Authorize window). With a shared app (a friend's, DiscordConfig.shared) only Connect is left. The mod
+ * only ever talks to the Discord app on this PC through that app: no password, no account token. Polish in a Polish
+ * game, English otherwise.
  */
 public final class DiscordSetupScreen extends Screen {
 	private static final String PORTAL = "https://discord.com/developers/applications";
@@ -117,9 +118,12 @@ public final class DiscordSetupScreen extends Screen {
 	public DiscordSetupScreen(@Nullable Screen parent) {
 		super(Text.literal("Discord"));
 		this.parent = parent;
-		id.text = DiscordConfig.clientId();
-		secret.text = DiscordConfig.clientSecret();
-		focused = id.text.isEmpty() ? id : !secret.valid() ? secret : null;
+		// The shared app's details are not shown (nor typed over): the fields are the player's own app.
+		if (!DiscordConfig.shared()) {
+			id.text = DiscordConfig.clientId();
+			secret.text = DiscordConfig.clientSecret();
+			focused = id.text.isEmpty() ? id : !secret.valid() ? secret : null;
+		}
 	}
 
 	@Override
@@ -148,22 +152,28 @@ public final class DiscordSetupScreen extends Screen {
 		else Render2D.rect(ctx, 0, 0, width, height, inWorld ? 0x8C000000 : 0x99000000);
 
 		boolean pl = DiscordWords.polish();
+		// A friend's app is set up already: only Discord running and Connect are left, without the fields.
+		boolean shared = DiscordConfig.shared();
+		if (shared) focused = null;
 		SdfFont bold = Fonts.semibold();
 		SdfFont font = Fonts.regular();
 		SdfFont medium = Fonts.medium();
-		String[][] steps = steps(pl);
+		String[][] steps = shared ? sharedSteps(pl) : steps(pl);
 		// The steps' words as they wrap beside their buttons, and the note at the foot.
 		float stepW = W - PAD * 2f - 22f - 92f;
 		List<List<String>> stepLines = new java.util.ArrayList<>();
 		for (String[] step : steps) stepLines.add(DiscordWords.wrap(font, step[1], 6.3f, stepW));
-		List<String> note = DiscordWords.wrap(font, pl
-			? "Bezpiecznie: mod łączy się tylko z aplikacją Discord na tym komputerze, przez Twoją własną aplikację z portalu (jak gry i Spotify). Nie podajesz hasła ani tokenu konta, a dane zostają u Ciebie w config/v1zir/discord.json."
-			: "Safe: the mod only talks to the Discord app on this PC, through your own app from the portal (as games and Spotify do). No password or account token is asked for, and the details stay with you in config/v1zir/discord.json.",
+		List<String> note = DiscordWords.wrap(font, shared
+			? pl ? "Bezpiecznie: mod łączy się tylko z aplikacją Discord na tym komputerze, a Ty zatwierdzasz to w okienku Discorda (jak w grach i Spotify). Nie podajesz hasła ani tokenu konta."
+				: "Safe: the mod only talks to the Discord app on this PC, and you approve it in Discord's own window (as games and Spotify do). No password or account token is asked for."
+			: pl ? "Bezpiecznie: mod łączy się tylko z aplikacją Discord na tym komputerze, przez Twoją własną aplikację z portalu (jak gry i Spotify). Nie podajesz hasła ani tokenu konta, a dane zostają u Ciebie w config/v1zir/discord.json."
+				: "Safe: the mod only talks to the Discord app on this PC, through your own app from the portal (as games and Spotify do). No password or account token is asked for, and the details stay with you in config/v1zir/discord.json.",
 			5.8f, W - PAD * 2f - 14f);
 		// The height the window needs: the header, the steps, the fields, the status, the buttons and the note.
 		float contentH = 68f;
 		for (List<String> lines : stepLines) contentH += 22f + lines.size() * 8.4f;
-		contentH += 4f + (FIELD_H + 16f) * 2f + 14f + BUTTON_H + 12f + note.size() * 7.6f + PAD - 4f;
+		if (!shared) contentH += 4f + (FIELD_H + 16f) * 2f;
+		contentH += 14f + BUTTON_H + 12f + note.size() * 7.6f + PAD - 4f;
 		winH = contentH;
 		scale = Math.min(1f, Math.min((width - 16f) / W, (height - 16f) / winH));
 		float s = scale * (0.92f + 0.08f * t);
@@ -209,8 +219,8 @@ public final class DiscordSetupScreen extends Screen {
 				Render2D.textMiddle(ctx, font, line, tx, ly, 6.3f, Theme.textDim());
 				ly += 8.4f;
 			}
-			if (i == 0) chip(ctx, portal, pl ? "Otwórz portal" : "Open portal", Icons.EXTERNAL_LINK, W - PAD, y, mx, my);
-			if (i == 1) {
+			if (i == 0 && !shared) chip(ctx, portal, pl ? "Otwórz portal" : "Open portal", Icons.EXTERNAL_LINK, W - PAD, y, mx, my);
+			if (i == 1 && !shared) {
 				boolean copied = System.currentTimeMillis() - copiedAt < 1500L;
 				chip(ctx, copy, copied ? (pl ? "Skopiowano" : "Copied") : (pl ? "Kopiuj adres" : "Copy address"),
 					copied ? Icons.CHECK : Icons.COPY, W - PAD, y, mx, my);
@@ -218,15 +228,17 @@ public final class DiscordSetupScreen extends Screen {
 			y = ly + 6f;
 		}
 
-		// The fields.
-		y += 4f;
-		field(ctx, id, "Client ID", pl ? "np. 1234567890123456789" : "e.g. 1234567890123456789", PAD, y, mx, my);
-		y += FIELD_H + 16f;
-		field(ctx, secret, "Client Secret", pl ? "Wklej Client Secret (Ctrl+V)" : "Paste the Client Secret (Ctrl+V)", PAD, y, mx, my);
-		y += FIELD_H + 16f;
+		// The fields (the player's own app).
+		if (!shared) {
+			y += 4f;
+			field(ctx, id, "Client ID", pl ? "np. 1234567890123456789" : "e.g. 1234567890123456789", PAD, y, mx, my);
+			y += FIELD_H + 16f;
+			field(ctx, secret, "Client Secret", pl ? "Wklej Client Secret (Ctrl+V)" : "Paste the Client Secret (Ctrl+V)", PAD, y, mx, my);
+			y += FIELD_H + 16f;
+		}
 
 		// Where the link is.
-		status(ctx, PAD, y + 4f, pl);
+		status(ctx, PAD, y + 4f, pl, shared);
 		y += 14f;
 
 		// Connect (or, linked, open the window), and Disconnect.
@@ -249,7 +261,7 @@ public final class DiscordSetupScreen extends Screen {
 			bx -= w;
 			button(ctx, window, words, Icons.APP_WINDOW, bx, y, w, true, true, mx, my);
 		} else {
-			boolean ready = id.valid() && secret.valid();
+			boolean ready = shared || id.valid() && secret.valid();
 			String words = DiscordLink.state() == DiscordLink.State.AUTHORIZING ? (pl ? "Czekam na Discorda…" : "Waiting for Discord…")
 				: pl ? "Połącz" : "Connect";
 			float w = bold.width(words, 7f) + 30f;
@@ -282,6 +294,18 @@ public final class DiscordSetupScreen extends Screen {
 			{"Add a redirect", "On the OAuth2 page, under Redirects, click Add Redirect, type http://localhost and click Save Changes."},
 			{"Copy its details", "There, copy the Client ID, and make the Client Secret with Reset Secret. Paste both below."},
 			{"Connect", "Discord has to be running on this PC. Click Connect and approve the Authorize window Discord shows."}};
+	}
+
+	/** The guide with a friend's app already in the mod: Discord running, then Connect. */
+	private static String[][] sharedSteps(boolean pl) {
+		if (pl) {
+			return new String[][]{
+				{"Włącz Discorda", "Aplikacja Discord musi być włączona na tym komputerze (Discord w przeglądarce nie wystarczy)."},
+				{"Połącz", "Kliknij Połącz i zatwierdź okno Autoryzuj, które pokaże Discord. Gdy Discord odmówi, poproś osobę, od której masz moda, o dodanie Twojego nicku w App Testers i przyjmij zaproszenie z maila."}};
+		}
+		return new String[][]{
+			{"Start Discord", "The Discord app has to be running on this PC (Discord in a browser is not enough)."},
+			{"Connect", "Click Connect and approve the Authorize window Discord shows. If Discord refuses, ask whoever gave you the mod to add your name under App Testers, and accept the invitation in your email."}};
 	}
 
 	/** A small button on a step's right, at its first line. */
@@ -336,7 +360,7 @@ public final class DiscordSetupScreen extends Screen {
 	}
 
 	/** Where the link is, in a coloured line. */
-	private void status(DrawContext ctx, float x, float y, boolean pl) {
+	private void status(DrawContext ctx, float x, float y, boolean pl, boolean shared) {
 		SdfFont font = Fonts.medium();
 		DiscordLink.State state = DiscordLink.state();
 		String words;
@@ -350,7 +374,7 @@ public final class DiscordSetupScreen extends Screen {
 			words = DiscordWords.problem();
 			color = DiscordWords.RED;
 			icon = Icons.CIRCLE_ALERT;
-		} else if (!id.valid() || !secret.valid()) {
+		} else if (!shared && (!id.valid() || !secret.valid())) {
 			words = id.text.isEmpty() || secret.text.isEmpty() ? (pl ? "Wpisz Client ID i Client Secret z kroku 3" : "Fill in the Client ID and Client Secret from step 3")
 				: (pl ? "Sprawdź pola: Client ID to same cyfry, Client Secret to około 32 znaki" : "Check the fields: the Client ID is all digits, the Client Secret about 32 characters");
 			color = Theme.textDim();
@@ -437,7 +461,7 @@ public final class DiscordSetupScreen extends Screen {
 			client.setScreen(parent instanceof DiscordScreen ? parent : new DiscordScreen(parent));
 			return true;
 		}
-		for (Field field : new Field[]{id, secret}) {
+		for (Field field : DiscordConfig.shared() ? new Field[0] : new Field[]{id, secret}) {
 			if (Ui.inside(mx, my, field.x, field.y, field.w, FIELD_H)) {
 				focus(field);
 				return true;
@@ -456,9 +480,12 @@ public final class DiscordSetupScreen extends Screen {
 
 	/** Saves the details (new ones replace the old, and Discord asks again), turns the link on, and asks Discord. */
 	private void connect() {
-		if (!id.valid() || !secret.valid()) return;
-		if (!id.text.equals(DiscordConfig.clientId()) || !secret.text.equals(DiscordConfig.clientSecret())) {
-			DiscordConfig.setApp(id.text, secret.text);
+		// A friend's app: its details are in the mod already.
+		if (!DiscordConfig.shared()) {
+			if (!id.valid() || !secret.valid()) return;
+			if (!id.text.equals(DiscordConfig.clientId()) || !secret.text.equals(DiscordConfig.clientSecret())) {
+				DiscordConfig.setApp(id.text, secret.text);
+			}
 		}
 		DiscordModule module = ModuleManager.get(DiscordModule.class);
 		if (module != null && !module.isEnabled()) module.setEnabled(true, false);
@@ -475,7 +502,7 @@ public final class DiscordSetupScreen extends Screen {
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_TAB) {
-			focus(focused == id ? secret : id);
+			if (!DiscordConfig.shared()) focus(focused == id ? secret : id);
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {

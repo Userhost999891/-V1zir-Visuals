@@ -259,8 +259,9 @@ Discordem na żywo (ta rozmowa jest już otwarta): klikasz, przewijasz i piszesz
 a przyciski u góry wyciszają mikrofon, wyłączają dźwięk i rozłączają z kanału głosowego. Ikona Discorda w prawym
 górnym rogu menu głównego otwiera poradnik, a po połączeniu to okno (zielona kropka = połączono, liczba =
 nowe wiadomości). Działa przez oficjalne lokalne RPC Discorda z twoją własną aplikacją z Developer Portalu,
-którą zatwierdzasz w okienku Discorda – **bez bota i bez tokena konta**. Ustawienie krok po kroku:
-[docs/discord.md](docs/discord.md). Powiadomienia i przyciski głosu działają na każdym systemie, okno Discorda
+którą zatwierdzasz w okienku Discorda – **bez bota i bez tokena konta**. Jedną aplikację może założyć jedna
+osoba dla znajomych: jej dane wpisuje się w `config/v1zir/discord-app.properties` (nie w repozytorium), a znajomi
+klikają tylko Połącz. Ustawienie krok po kroku: [docs/discord.md](docs/discord.md). Powiadomienia i przyciski głosu działają na każdym systemie, okno Discorda
 w grze na Windowsie.
 
 **Window Screen** (z bkclient) – aplikacja otwarta na Windowsie (Spotify, Discord, przeglądarka…) wisi w świecie
