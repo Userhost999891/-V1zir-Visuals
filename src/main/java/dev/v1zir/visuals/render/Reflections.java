@@ -239,7 +239,8 @@ public final class Reflections {
 		// The material grid is kept fresh while reflections or the snow need it.
 		p.trace.set(settings.steps(), settings.refinements(), RAY_LENGTH, SurfaceMap.gridReady() && (reflections || snow) ? 1f : 0f);
 		p.surface.set(reflections ? settings.metal() ? 2f : 1f : 0f, settings.strength.f(), settings.roughness.f(), 0f);
-		p.weather.set(wetness, drops, snow ? WinterModule.slush() : 0f, 0f);
+		// w: Wet World's Full world, water over all of the open ground instead of puddles.
+		p.weather.set(wetness, drops, snow ? WinterModule.slush() : 0f, wetness > 0f ? WetWorldModule.flood() : 0f);
 		light(p, world, tickDelta);
 		p.fog.set(FOG.x, FOG.y, FOG.z, 1f);
 		// The camera looks down -Z: its forward axis is the negated third row of the view rotation.

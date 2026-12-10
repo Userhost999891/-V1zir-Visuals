@@ -106,10 +106,11 @@ public final class RainEffectsModule extends Module implements WorldEffect {
 			if (!fluid.isEmpty()) y = pos.getY() + fluid.getHeight(world, pos);
 		}
 		size *= splashSize.f();
-		// Ripples only where water stands: in water or in one of the shader's puddles (Puddles
-		// evaluates the same noise); on merely wet ground the drops alone fly, smaller.
+		// Ripples only where water stands: in water, anywhere under Wet World's Full world or in one
+		// of the shader's puddles (Puddles evaluates the same noise); on merely wet ground the drops
+		// alone fly, smaller.
 		Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
-		boolean ripple = water || Puddles.at(x, z, cam.x, cam.z, wetness(1f)) > 0.5f;
+		boolean ripple = water || WetWorldModule.flood() > 0.5f || Puddles.at(x, z, cam.x, cam.z, wetness(1f)) > 0.5f;
 		if (!ripple) size *= 0.6f;
 		Splash s = splashList[nextSplash];
 		nextSplash = (nextSplash + 1) % splashList.length;

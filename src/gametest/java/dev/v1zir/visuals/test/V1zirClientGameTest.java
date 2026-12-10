@@ -2732,7 +2732,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 
 	/**
 	 * Wet World without rain, in the morning: the field soaked, with puddles mirroring the sky, then looking down at the
-	 * puddles near by, then with Drizzle ringing on them.
+	 * puddles near by, then with Drizzle ringing on them; then Full world, water over all of the field, far and near.
 	 */
 	private static void wetWorld(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		look(singleplayer, 20, 22);
@@ -2751,8 +2751,19 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("wet-world-drizzle");
 		context.runOnClient(client -> {
 			WetWorldModule wet = ModuleManager.get(WetWorldModule.class);
-			wet.setEnabled(false, false);
 			wet.drizzle.reset();
+			wet.type.set(WetWorldModule.FULL);
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("wet-world-full");
+		look(singleplayer, 200, 48);
+		context.waitTicks(20);
+		context.takeScreenshot("wet-world-full-near");
+		look(singleplayer, 20, 22);
+		context.runOnClient(client -> {
+			WetWorldModule wet = ModuleManager.get(WetWorldModule.class);
+			wet.setEnabled(false, false);
+			wet.type.reset();
 		});
 		singleplayer.getServer().runCommand("time set 6000");
 		look(singleplayer, 0, 0);

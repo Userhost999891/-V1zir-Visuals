@@ -10,7 +10,8 @@ layout(std140) uniform ReflectParams {
 	vec4 Screen;      // xy = screen size, zw = trace texture size
 	vec4 Trace;       // x = march steps, y = refinement steps, z = ray length, w = material grid ready
 	vec4 Shading;     // x = mode (0 rain only, 1 normal, 2 metal), y = strength, z = roughness
-	vec4 Weather;     // x = wetness, y = raindrop rings on water, z = how far Winter's lying snow has turned to slush
+	vec4 Weather;     // x = wetness, y = raindrop rings on water, z = how far Winter's lying snow has turned to slush,
+	                  // w = 1 for Wet World's Full world (a film of water over all of the open ground, not puddles)
 	vec4 LightDir;    // xyz = towards the sun or moon, w = its strength
 	vec4 LightColor;
 	vec4 FogColor;    // horizon colour of the frame
@@ -142,24 +143,26 @@ int rMaterial(vec3 rel) {
 	return y >= column.x - 1.0 ? int(column.y) : SOLID;
 }
 
-float rOpen(ivec2 v, float y) {
+// leaves: whether leaves let the rain through (Wet World's Full world soaks the ground under trees too).
+float rOpen(ivec2 v, float y, bool leaves) {
 	if (max(abs(v.x), abs(v.y)) > 60) return 1.0;
-	float top = rColumn(v).x;
+	vec2 column = rColumn(v);
+	if (leaves && int(column.y) == FOLIAGE) return 1.0;
 	// A step one block up still counts as mostly open; two blocks of cover keep the rain off.
-	return top < -1.0e8 ? 0.0 : clamp((y - top) * 0.6 + 1.2, 0.0, 1.0);
+	return column.x < -1.0e8 ? 0.0 : clamp((y - column.x) * 0.6 + 1.2, 0.0, 1.0);
 }
 
 // How open to the sky a camera-relative point in the air is, blended between the four nearest
 // columns so the edge of an overhang stays soft.
-float rExposure(vec3 rel) {
+float rExposure(vec3 rel, bool leaves) {
 	vec3 w = CameraFrac.xyz + rel;
 	vec2 q = w.xz - 0.5;
 	vec2 b = floor(q);
 	vec2 f = q - b;
 	ivec2 v = ivec2(b);
 	float y = CameraPos.w + w.y;
-	return mix(mix(rOpen(v, y), rOpen(v + ivec2(1, 0), y), f.x),
-		mix(rOpen(v + ivec2(0, 1), y), rOpen(v + ivec2(1, 1), y), f.x), f.y);
+	return mix(mix(rOpen(v, y, leaves), rOpen(v + ivec2(1, 0), y, leaves), f.x),
+		mix(rOpen(v + ivec2(0, 1), y, leaves), rOpen(v + ivec2(1, 1), y, leaves), f.x), f.y);
 }
 
 float rHash(vec2 p) {
@@ -318,11 +321,15 @@ bool rSurface(ivec2 p, out SurfaceInfo s) {
 	bool water = mode != 0 && material == WATER;
 	bool metal = mode == 2 && material != WATER && dist < SHINE_DISTANCE;
 	bool glossy = mode == 1 && (material == GLOSSY || material == METAL) && dist < SHINE_DISTANCE;
-	bool rain = Weather.x > 0.001 && material != WATER && dist < RAIN_DISTANCE;
+	// Wet World's Full world: all of the open world wet, as far as shiny blocks reach, under trees too.
+	bool flood = Weather.w > 0.5;
+	float rainDistance = flood ? SHINE_DISTANCE : RAIN_DISTANCE;
+	bool rain = Weather.x > 0.001 && material != WATER && dist < rainDistance;
 	if (!water && !metal && !glossy && !rain) return false;
 	// Measured in the air just in front of the surface.
-	float exposure = rExposure(pos - view * 0.3);
-	float open = exposure * (1.0 - smoothstep(RAIN_DISTANCE - 12.0, RAIN_DISTANCE, dist));
+	vec3 air = pos - view * 0.3;
+	float exposure = rExposure(air, false);
+	float open = (rain && flood ? rExposure(air, true) : exposure) * (1.0 - smoothstep(rainDistance - 12.0, rainDistance, dist));
 	if (!water && !metal && !glossy && open < 0.01) return false;
 
 	vec3 n = plane ? vec3(0.0, 1.0, 0.0) : rNormal(p, pos);
@@ -383,26 +390,43 @@ bool rSurface(ivec2 p, out SurfaceInfo s) {
 	}
 	if (rain) {
 		// A thin film of water: darker, more saturated, glossy with fairly sharp reflections like a
-		// wet road; tops soak through, walls only get damp, and the gloss varies a little over the
-		// ground in large soft patches.
-		float wet = clamp(Weather.x * open * (n.y > 0.5 ? 1.0 : 0.45), 0.0, 1.0) * (material == FOLIAGE ? 0.5 : 1.0);
-		float gloss = 0.55 + 0.45 * rNoise(xz * 0.3);
+		// wet road; tops soak through, walls only get damp (wetter in Full world), and the gloss varies
+		// a little over the ground in large soft patches.
+		float wet = clamp(Weather.x * open * (n.y > 0.5 ? 1.0 : flood ? 0.75 : 0.45), 0.0, 1.0)
+			* (material == FOLIAGE ? (flood ? 0.7 : 0.5) : 1.0);
+		float variation = rNoise(xz * 0.3);
+		float gloss = 0.55 + 0.45 * variation;
 		float f = rSchlick(0.04, cosV) * 0.65 * wet * gloss;
 		float roughness = 0.15;
-		// Puddles on open flat ground: a dark bed under a sharp mirror with a crisp shoreline,
-		// rippled by the raindrops falling into it, in a ring of darker, soaked ground. A puddle
-		// reflects more than water's Fresnel alone would give, so it reads as standing water from
-		// above too.
+		// Standing water on open flat ground: how much it reflects (pool), how soaked the ground is
+		// (soak) and how much it darkens what lies under it (bed).
 		float pool = 0.0;
-		float shore = 0.0;
+		float soak = 0.0;
+		float bed = 0.0;
 		if (n.y > 0.5 && material != FOLIAGE) {
-			float shape = rPuddleShape(xz);
-			float level = rPuddleLevel();
-			pool = smoothstep(level, level + 0.012, shape) * open;
-			shore = smoothstep(level - 0.07, level, shape) * open;
+			if (flood) {
+				// Full world: a thin sheet of water over all of the open flat ground, as right after a
+				// downpour. It mirrors a little more or less over large soft patches, but nowhere is the
+				// ground dry; its bed darkens less than a puddle's.
+				soak = clamp(Weather.x * 1.25, 0.0, 1.0) * open;
+				pool = soak * (0.7 + 0.15 * variation);
+				bed = soak * 0.3;
+			} else {
+				// Puddles: a dark bed under a sharp mirror with a crisp shoreline, rippled by the
+				// raindrops falling into it, in a ring of darker, soaked ground. A puddle reflects more
+				// than water's Fresnel alone would give, so it reads as standing water from above too.
+				float shape = rPuddleShape(xz);
+				float level = rPuddleLevel();
+				pool = smoothstep(level, level + 0.012, shape) * open;
+				float shore = smoothstep(level - 0.07, level, shape) * open;
+				soak = max(pool, shore);
+				bed = max(pool, shore * 0.35);
+			}
 		}
 		if (pool > 0.001) {
-			vec2 slope = (rDrops(xz) * rLod(8.0, footprint) + rWaves(xz, footprint) * 0.25) * pool;
+			vec2 slope = rWaves(xz, footprint) * 0.25;
+			if (Weather.y > 0.0) slope += rDrops(xz) * rLod(8.0, footprint);
+			slope *= pool;
 			s.normal = normalize(vec3(-slope.x, 1.0, -slope.y));
 			float m = 1.0 - clamp(dot(-view, s.normal), 0.0, 1.0);
 			f = mix(f, 0.3 + 0.7 * m * m * m * m * m, pool);
@@ -413,8 +437,8 @@ bool rSurface(ivec2 p, out SurfaceInfo s) {
 			s.roughness = metal || glossy ? min(s.roughness, roughness) : roughness;
 		}
 		s.diffuse = min(s.diffuse, 1.0 - f);
-		s.wet = mix(wet, 1.0, max(pool, shore));
-		s.pool = max(pool, shore * 0.35);
+		s.wet = mix(wet, 1.0, soak);
+		s.pool = bed;
 		s.glint = max(s.glint, open * mix(0.3 * wet, 1.0, pool));
 	}
 	return max(s.tint.r, max(s.tint.g, s.tint.b)) > 0.002 || s.wet > 0.002;
