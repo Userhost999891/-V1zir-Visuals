@@ -4,6 +4,9 @@ import dev.v1zir.visuals.render.winter.WinterGui;
 import com.google.gson.JsonObject;
 import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.controller.Targets;
+import dev.v1zir.visuals.discord.DiscordLink;
+import dev.v1zir.visuals.gui.discord.DiscordScreen;
+import dev.v1zir.visuals.gui.messages.MessagesUi;
 import dev.v1zir.visuals.gui.UiSounds;
 import dev.v1zir.visuals.gui.hud.HudDrag;
 import dev.v1zir.visuals.gui.hud.bk.BkIsland;
@@ -13,6 +16,7 @@ import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.optimize.HitchMonitor;
 import dev.v1zir.visuals.pack.PackMixer;
 import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
+import dev.v1zir.visuals.module.impl.client.DiscordModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.module.impl.hud.HudModule;
 import dev.v1zir.visuals.render.BackdropBlur;
@@ -59,6 +63,9 @@ public final class ClickGuiScreen extends Screen {
 	private static final float TITLE = 9f;
 	/** Height of the Edit layout button in the Hud tab's header. */
 	private static final float EDIT_H = 16f;
+	/** Size of the Discord button at the header's right end, and Discord's colour. */
+	private static final float DISCORD_D = 16f;
+	private static final int DISCORD = 0xFF5865F2;
 	/** Inset of the sidebar from the window's edge. */
 	private static final float INSET = 4f;
 	/** The HUD editor's name tags: height, text size and the colour of a disabled element's. */
@@ -89,6 +96,7 @@ public final class ClickGuiScreen extends Screen {
 	private final Anim editor = new Anim(0f, 12f);
 	private final Anim editButtonHover = new Anim(0f, 22f);
 	private final Anim doneHover = new Anim(0f, 22f);
+	private final Anim discordHover = new Anim(0f, 22f);
 	/** 1 or -1 right after a tab switch (the side the new tab lies on), springing to 0: the content slides in. */
 	private final Anim tabSlide = new Anim(0f, 12f);
 	private final CardTooltip tooltip = new CardTooltip();
@@ -140,6 +148,9 @@ public final class ClickGuiScreen extends Screen {
 	private float sideW;
 	private float editX;
 	private float editW;
+	/** The Discord button's top left corner. */
+	private float discordX;
+	private float discordY;
 	private float doneX;
 	private float doneY;
 	private float doneW;
@@ -405,8 +416,8 @@ public final class ClickGuiScreen extends Screen {
 	}
 
 	/**
-	 * Content title with its module count on the left; sub-category chips (and Edit layout on the Hud tab) on the right.
-	 * The count gives way when the chips need its room.
+	 * Content title with its module count on the left; Discord's button at the far right, the sub-category chips (and
+	 * Edit layout on the Hud tab) before it. The count gives way when the chips need its room.
 	 */
 	private void renderHeader(DrawContext ctx, double mx, double my, boolean mouseFree) {
 		float mid = contentY + HEADER / 2f;
@@ -414,9 +425,9 @@ public final class ClickGuiScreen extends Screen {
 		String title = searching() ? "Search" : category().title();
 		Render2D.textMiddle(ctx, font, title, contentX, mid, TITLE, Theme.text());
 		float after = contentX + titleWidth.width(font, title, TITLE) + 7f;
-		float right = contentX + contentW;
 		double hx = mouseFree ? mx : -1000;
 		double hy = mouseFree ? my : -1000;
+		float right = renderDiscord(ctx, contentX + contentW, mid, hx, hy) - 6f;
 		if (category() == Category.SETTINGS && !searching()) {
 			drawCount(ctx, after, mid, -1, right);
 			return;
@@ -452,6 +463,32 @@ public final class ClickGuiScreen extends Screen {
 			right = grid.renderChips(ctx, right, mid, hx, hy) - 6f;
 		}
 		drawCount(ctx, after, mid, grid.count(), right);
+	}
+
+	/**
+	 * Discord's button, ending at right, on every tab (the main menu has the same one in its corner): Discord's window
+	 * once linked, the guide before. A green dot on its corner while Discord is linked, and over it the count of
+	 * Discord's messages not seen yet. Returns its left edge.
+	 */
+	private float renderDiscord(DrawContext ctx, float right, float mid, double hx, double hy) {
+		float r = DISCORD_D / 2f;
+		discordX = right - DISCORD_D;
+		discordY = mid - r;
+		float cx = discordX + r;
+		float hv = discordHover.target(Ui.inside(hx, hy, discordX, discordY, DISCORD_D, DISCORD_D) ? 1f : 0f).get();
+		float rr = r * (1f + 0.06f * hv);
+		Render2D.shadow(ctx, cx - rr, mid - rr + 1f, rr * 2f, rr * 2f, rr, rr * (0.6f + 0.3f * hv),
+			ColorUtil.withAlpha(0x000000, Math.round(55 + 35 * hv)));
+		Render2D.circle(ctx, cx, mid, rr, ColorUtil.lerp(DISCORD, 0xFFFFFFFF, 0.14f * hv));
+		Render2D.icon(ctx, Icons.DISCORD, cx, mid, rr * 1.1f, 0xFFFFFFFF);
+		if (DiscordLink.connected()) {
+			float dx = cx + r * 0.72f;
+			float dy = mid + r * 0.72f;
+			Render2D.circle(ctx, dx, dy, 3.2f, 0xFF15171C);
+			Render2D.circle(ctx, dx, dy, 2.2f, 0xFF3BA55D);
+		}
+		MessagesUi.badge(ctx, cx + r * 0.75f, mid - r * 0.75f, DiscordModule.unseen());
+		return discordX;
 	}
 
 	/** "n modules" next to the title (n < 0 draws the Settings subtitle), only where it fits before limit. */
@@ -697,6 +734,11 @@ public final class ClickGuiScreen extends Screen {
 		if (drawer.module() != null && Ui.inside(mx, my, contentX, contentY, contentW, contentH)) {
 			// A click beside the open settings column closes it instead of reaching the grid.
 			drawer.close();
+			return true;
+		}
+		if (Ui.inside(mx, my, discordX, discordY, DISCORD_D, DISCORD_D)) {
+			// Discord's window (or the guide); closing it comes back here.
+			if (client != null) client.setScreen(DiscordScreen.entry(this));
 			return true;
 		}
 		float mid = contentY + HEADER / 2f;
