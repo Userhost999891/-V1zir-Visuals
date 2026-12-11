@@ -255,14 +255,18 @@ wyświetlił (wiadomości prywatne i wzmianki, według twoich ustawień powiadom
 Overlay dostaje już wiadomości z aplikacji Discord, te z przeglądarki się nie dublują.
 
 **Discord Overlay** (ikona Discorda, HUD → Media, domyślnie włączony) – Discord w grze bez bota, bez logowania
-i bez tokena. Wiadomości z Discorda przychodzą w grze jako powiadomienia z ikonką Discorda: mod bierze je
+i bez tokena. Status na profilu (Rich Presence), jak w innych klientach: „Gra w Aesthetic Visuals”, menu, świat
+albo serwer, czas gry i logo moda, przez aplikację Discord na komputerze (Windows, Linux, macOS); ID aplikacji
+Discorda moda jest publiczne i wpisuje się je raz w `discord-presence.properties` w głównym katalogu projektu.
+Wiadomości z Discorda przychodzą w grze jako powiadomienia z ikonką Discorda: mod bierze je
 z aplikacji Discord na twoim komputerze, czytając powiadomienia, które Discord i tak pokazuje w Windowsie
 (w Discordzie muszą być włączone powiadomienia na pulpicie). Kliknięcie powiadomienia albo ikony Discorda w prawym
 górnym rogu Click GUI i menu głównego otwiera bardzo zaokrąglone okno z twoim Discordem na żywo: klikasz,
 przewijasz i piszesz w nim jak w prawdziwym oknie (zielona kropka = wiadomości przychodzą, liczba = nowe
 wiadomości). Wyłączony moduł chowa ikony Discorda i nie pokazuje powiadomień. Nakładkę samego Discorda włącza się
-i wyłącza w Discordzie (Ustawienia użytkownika → Nakładka w grze), mod jej nie zmienia. Działa na Windowsie 10
-i 11. Co włączyć, gdy wiadomości nie przychodzą: poradnik w module (Guide) i [docs/discord.md](docs/discord.md).
+i wyłącza w Discordzie (Ustawienia użytkownika → Nakładka w grze), mod jej nie zmienia. Wiadomości i okno działają
+na Windowsie 10 i 11. Gdy coś nie działa, mod raz na grę mówi dlaczego (dymek otwiera poradnik). Więcej:
+poradnik w module (Guide) i [docs/discord.md](docs/discord.md).
 
 **Window Screen** (z bkclient) – aplikacja otwarta na Windowsie (Spotify, Discord, przeglądarka…) wisi w świecie
 jako okno na żywo, w ciemnej szklanej ramce z obwódką w kolorach motywu. Aplikację wybiera się z listy otwartych

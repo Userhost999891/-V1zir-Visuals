@@ -2,6 +2,7 @@ package dev.v1zir.visuals.gui.discord;
 
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.discord.DiscordNotes;
+import dev.v1zir.visuals.discord.DiscordPresence;
 import dev.v1zir.visuals.gui.clickgui.Ui;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.DiscordModule;
@@ -28,13 +29,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Discord Overlay's guide, for when no messages come: nothing is set up in the mod (no bot, no login), the messages are
- * the ones the Discord app shows as Windows notifications, so the Discord app has to be running and its notifications
- * on, in Discord and in Windows. Each with a button that opens where it is switched, how the messages come now, and
- * Discord's window. Polish in a Polish game, English otherwise.
+ * Discord Overlay's guide. At the top the status on the Discord profile (Rich Presence): how it is now, and what it
+ * needs (the Discord app running; the mod's Discord application's public ID, which the mod's owner puts in
+ * discord-presence.properties once). Below, for when no messages come: nothing is set up in the mod (no bot, no login),
+ * the messages are the ones the Discord app shows as Windows notifications, so the Discord app has to be running and
+ * its notifications on, in Discord and in Windows. Each with a button that opens where it is switched, how the messages
+ * come now, and Discord's window. Polish in a Polish game, English otherwise.
  */
 public final class DiscordGuideScreen extends Screen {
 	private static final String WINDOWS_SETTINGS = "ms-settings:notifications";
+	private static final String DEVELOPER_PORTAL = "https://discord.com/developers/applications";
 	private static final float W = 430f;
 	private static final float RADIUS = 22f;
 	private static final float PAD = 16f;
@@ -48,6 +52,7 @@ public final class DiscordGuideScreen extends Screen {
 	private float winH;
 	private float scale = 1f;
 	private final Hit startDiscord = new Hit();
+	private final Hit presence = new Hit();
 	private final Hit windowsSettings = new Hit();
 	private final Hit window = new Hit();
 	private final Hit turnOn = new Hit();
@@ -115,11 +120,16 @@ public final class DiscordGuideScreen extends Screen {
 		List<List<String>> stepLines = new ArrayList<>();
 		for (String[] step : steps) stepLines.add(DiscordWords.wrap(font, step[1], 6.3f, stepW));
 		List<String> note = DiscordWords.wrap(font, pl
-				? "Bez bota i bez logowania: mod tylko czyta powiadomienia, które aplikacja Discord pokazuje w Windowsie na tym komputerze. Niczego nie wysyła i niczego w Discordzie nie zmienia."
-				: "No bot and no login: the mod only reads the notifications the Discord app shows in Windows on this PC. It sends nothing and changes nothing in Discord.",
+				? "Bez bota i bez logowania. Mod sam niczego nie wysyła do internetu: status przekazuje aplikacji Discord na tym komputerze, a wiadomości tylko czyta z powiadomień Windowsa."
+				: "No bot and no login. The mod itself sends nothing to the internet: it hands the status to the Discord app on this PC, and only reads the messages from Windows' notifications.",
 			5.8f, W - PAD * 2f - 14f);
-		// The height the window needs: the header, the steps, the status, the buttons and the note.
-		float contentH = 68f;
+		// What the profile status needs, when it cannot show yet.
+		DiscordPresence.State presenceState = DiscordPresence.state();
+		String presenceHelp = presenceHelp(pl, presenceState);
+		List<String> presenceLines = presenceHelp.isEmpty() ? List.of() : DiscordWords.wrap(font, presenceHelp, 6.3f, W - PAD * 2f - 22f - 96f);
+		float presenceH = 30f + (presenceLines.isEmpty() ? 0f : presenceLines.size() * 8.4f + 2f) + 14f;
+		// The height the window needs: the header, the profile status, the steps, their status, the buttons and the note.
+		float contentH = 68f + presenceH + 14f;
 		for (List<String> lines : stepLines) contentH += 22f + lines.size() * 8.4f;
 		contentH += 18f + BUTTON_H + 12f + note.size() * 7.6f + PAD - 4f;
 		winH = contentH;
@@ -141,8 +151,8 @@ public final class DiscordGuideScreen extends Screen {
 		Render2D.circle(ctx, PAD + 14f, y + 14f, 14f, DiscordWords.BLURPLE);
 		Render2D.icon(ctx, Icons.DISCORD, PAD + 14f, y + 14f, 15f, 0xFFFFFFFF);
 		Render2D.textMiddle(ctx, bold, "Discord Overlay", PAD + 36f, y + 8f, 10f, Theme.text());
-		Render2D.textMiddle(ctx, medium, medium.trim(pl ? "Wiadomości z aplikacji Discord w grze i jej okno pod ikoną Discorda."
-			: "The Discord app's messages in the game, and its window on Discord's icon.", 6.3f, W - PAD * 2f - 60f), PAD + 36f, y + 21f, 6.3f, Theme.textDim());
+		Render2D.textMiddle(ctx, medium, medium.trim(pl ? "Status na profilu Discord, wiadomości w grze i okno Discorda."
+			: "Your Discord profile status, messages in the game and Discord's window.", 6.3f, W - PAD * 2f - 60f), PAD + 36f, y + 21f, 6.3f, Theme.textDim());
 		close.place(W - PAD - 18f, y + 5f, 18f, 18f);
 		float cl = close.lit.target(close.over(mx, my) ? 1f : 0f).get();
 		Render2D.circle(ctx, close.x + 9f, close.y + 9f, 9f, ColorUtil.withAlpha(0xFFFFFF, Math.round(16f + 30f * cl)));
@@ -150,6 +160,29 @@ public final class DiscordGuideScreen extends Screen {
 		y += 40f;
 		Render2D.rect(ctx, PAD, y, W - PAD * 2f, 1f, ColorUtil.withAlpha(0xFFFFFF, 18));
 		y += 12f;
+
+		// The status on the Discord profile (Rich Presence): how it is, what it needs, and a button for it.
+		presence.shown = false;
+		Render2D.icon(ctx, Icons.USER, PAD + 8f, y + 6f, 10f, DiscordWords.BLURPLE);
+		Render2D.textMiddle(ctx, bold, pl ? "Status na profilu (Rich Presence)" : "Profile status (Rich Presence)", PAD + 22f, y + 6f, 7.6f, Theme.text());
+		String presenceChip = presenceChip(pl, presenceState);
+		if (!presenceChip.isEmpty()) {
+			int chipIcon = presenceState == DiscordPresence.State.SHOWING ? Icons.CHECK
+				: presenceState == DiscordPresence.State.OFF ? Icons.POWER : Icons.EXTERNAL_LINK;
+			chip(ctx, presence, presenceChip, chipIcon, W - PAD, y, mx, my);
+		}
+		presenceStatus(ctx, PAD + 18f, y + 20f);
+		y += 30f;
+		for (String line : presenceLines) {
+			Render2D.textMiddle(ctx, font, line, PAD + 22f, y, 6.3f, Theme.textDim());
+			y += 8.4f;
+		}
+		if (!presenceLines.isEmpty()) y += 2f;
+		y += 4f;
+		Render2D.rect(ctx, PAD, y, W - PAD * 2f, 1f, ColorUtil.withAlpha(0xFFFFFF, 12));
+		y += 10f;
+		Render2D.textMiddle(ctx, bold, pl ? "Wiadomości w grze (Windows)" : "Messages in the game (Windows)", PAD, y + 4f, 7f, Theme.textDim());
+		y += 14f;
 
 		// The steps, each with its number, title, words, and its button where it has one.
 		startDiscord.shown = false;
@@ -213,6 +246,66 @@ public final class DiscordGuideScreen extends Screen {
 			{"Done", "When someone writes to you, a notification with Discord's badge shows in the game. Click it, or Discord's icon, and Discord's window opens in the game."}};
 	}
 
+	/**
+	 * What is wrong with Discord Overlay, in words, for a one-time hint in the game ("" when nothing is). Only while the
+	 * Discord app runs (a player without Discord is not told), and only what a setting fixes: the messages first (Discord
+	 * or Windows has notifications off), then the profile status (no application ID, or one Discord refused).
+	 */
+	public static String hint() {
+		boolean running = DiscordNotes.appRunning();
+		DiscordNotes.State notes = DiscordNotes.state();
+		if (running && (notes == DiscordNotes.State.NO_LIST || notes == DiscordNotes.State.WAITING
+			|| notes == DiscordNotes.State.BLOCKED || notes == DiscordNotes.State.FAILED)) {
+			return DiscordWords.state();
+		}
+		DiscordPresence.State presence = DiscordPresence.state();
+		if (presence == DiscordPresence.State.REFUSED || presence == DiscordPresence.State.FAILED
+			|| presence == DiscordPresence.State.NO_APP && running) {
+			return DiscordWords.presence();
+		}
+		return "";
+	}
+
+	/** What the profile status needs, when it cannot show yet ("" when it shows or only waits). */
+	private static String presenceHelp(boolean pl, DiscordPresence.State state) {
+		return switch (state) {
+			case NO_APP -> pl
+				? "Raz, dla właściciela moda: Developer Portal → New Application, nazwa „Aesthetic Visuals”, skopiuj Application ID do discord-presence.properties (główny katalog projektu) i zbuduj moda. To ID nie jest sekretem."
+				: "Once, for the mod's owner: Developer Portal → New Application named Aesthetic Visuals, copy its Application ID into discord-presence.properties (the project's folder) and build the mod. That ID is not a secret.";
+			case REFUSED -> pl
+				? "Discord nie zna tego ID: skopiuj je jeszcze raz z Developer Portalu (General Information → Application ID)."
+				: "Discord does not know that ID: copy it again from the Developer Portal (General Information → Application ID).";
+			case NO_DISCORD -> pl
+				? "Status idzie przez aplikację Discord na tym komputerze (zwykłą, PTB albo Canary), nie przez przeglądarkę."
+				: "The status goes through the Discord app on this computer (stable, PTB or Canary), not a browser.";
+			default -> "";
+		};
+	}
+
+	/** The profile status's button ("" for none). */
+	private static String presenceChip(boolean pl, DiscordPresence.State state) {
+		return switch (state) {
+			case OFF -> pl ? "Włącz" : "Turn on";
+			case NO_APP, REFUSED -> "Developer Portal";
+			case NO_DISCORD -> pl ? "Otwórz Discorda" : "Open Discord";
+			case SHOWING -> pl ? "Działa" : "Works";
+			default -> "";
+		};
+	}
+
+	/** How the profile status is now, in a coloured line. */
+	private void presenceStatus(DrawContext ctx, float x, float y) {
+		SdfFont font = Fonts.medium();
+		int color = DiscordWords.presenceDot();
+		DiscordPresence.State state = DiscordPresence.state();
+		int icon = color == DiscordWords.GREEN ? Icons.CIRCLE_CHECK
+			: state == DiscordPresence.State.CONNECTING ? Icons.HOURGLASS
+			: color == DiscordWords.RED ? Icons.CIRCLE_ALERT : Icons.INFO;
+		if (color == 0xFF80848E) color = Theme.textDim();
+		Render2D.icon(ctx, icon, x + 4f, y, 8f, color);
+		Render2D.textMiddle(ctx, font, font.trim(DiscordWords.presence(), 6.6f, W - PAD * 2f - 18f), x + 14f, y, 6.6f, color);
+	}
+
 	/** A small button on a step's right, at its first line. */
 	private void chip(DrawContext ctx, Hit hit, String words, int icon, float right, float y, double mx, double my) {
 		SdfFont font = Fonts.medium();
@@ -268,6 +361,23 @@ public final class DiscordGuideScreen extends Screen {
 		}
 		if (startDiscord.over(mx, my)) {
 			if (!DiscordNotes.appRunning()) openLink("discord://-/channels/@me");
+			return true;
+		}
+		if (presence.over(mx, my)) {
+			switch (DiscordPresence.state()) {
+				case OFF -> {
+					DiscordModule module = ModuleManager.get(DiscordModule.class);
+					if (module != null) {
+						if (!module.isEnabled()) module.setEnabled(true);
+						module.presence.set(true);
+					}
+				}
+				case NO_APP, REFUSED -> openLink(DEVELOPER_PORTAL);
+				case NO_DISCORD -> openLink("discord://-/channels/@me");
+				default -> {
+					// It shows: nothing to do.
+				}
+			}
 			return true;
 		}
 		if (windowsSettings.over(mx, my)) {

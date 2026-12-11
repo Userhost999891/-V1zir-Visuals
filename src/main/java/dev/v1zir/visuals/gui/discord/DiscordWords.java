@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.gui.discord;
 
 import dev.v1zir.visuals.discord.DiscordNotes;
+import dev.v1zir.visuals.discord.DiscordPresence;
 import dev.v1zir.visuals.render.font.SdfFont;
 import net.minecraft.client.MinecraftClient;
 
@@ -59,6 +60,33 @@ final class DiscordWords {
 			case READING -> DiscordNotes.appRunning() ? GREEN : AMBER;
 			case STARTING, NO_LIST, WAITING -> AMBER;
 			case BLOCKED, FAILED -> RED;
+			default -> 0xFF80848E;
+		};
+	}
+
+	/** How the Rich Presence (the status on the Discord profile) is, in a few words. */
+	static String presence() {
+		String detail = DiscordPresence.detail();
+		String why = detail.isBlank() ? "" : ": " + detail;
+		return switch (DiscordPresence.state()) {
+			case OFF -> t("Status na profilu (Rich Presence) jest wyłączony", "The profile status (Rich Presence) is off");
+			case NO_APP -> t("Brak ID aplikacji Discord: wpisz je w discord-presence.properties (poradnik)",
+				"No Discord application ID: put it in discord-presence.properties (guide)") + why;
+			case NO_DISCORD -> t("Włącz aplikację Discord, a status pojawi się na profilu", "Start the Discord app and the status shows on your profile");
+			case CONNECTING -> t("Łączę się z Discordem…", "Connecting to Discord…");
+			case SHOWING -> DiscordPresence.user().isEmpty() ? t("Status widać na twoim profilu Discord", "Your status shows on your Discord profile")
+				: t("Status widać na profilu Discord: ", "Your status shows on the Discord profile of ") + DiscordPresence.user();
+			case REFUSED -> t("Discord odrzucił ID aplikacji (sprawdź je w poradniku)", "Discord refused the application ID (check it in the guide)") + why;
+			case FAILED -> t("Status na profilu nie działa", "The profile status does not work") + why;
+		};
+	}
+
+	/** The Rich Presence's colour for a dot: green when it shows, amber while waiting for Discord, red when it cannot. */
+	static int presenceDot() {
+		return switch (DiscordPresence.state()) {
+			case SHOWING -> GREEN;
+			case CONNECTING, NO_DISCORD -> AMBER;
+			case NO_APP, REFUSED, FAILED -> RED;
 			default -> 0xFF80848E;
 		};
 	}

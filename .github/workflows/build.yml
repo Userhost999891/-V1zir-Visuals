@@ -35,8 +35,25 @@ jobs:
         run: |
           jar=$(ls build/libs/*.jar | grep -v -- -sources | head -1)
           echo "mod jar: $jar"; unzip -l "$jar" | grep "META-INF/jars/" || true
+          # The Discord application's ID file (Rich Presence) at the jar's root, where the Discord module reads it.
+          unzip -l "$jar" discord-presence.properties | grep -q discord-presence.properties || { echo "discord-presence.properties is not in the jar"; exit 1; }
           rm -rf /tmp/nest && mkdir -p /tmp/nest && unzip -q -o "$jar" 'META-INF/jars/*' -d /tmp/nest
           for j in /tmp/nest/META-INF/jars/*.jar; do echo "== $(basename "$j")"; unzip -l "$j" | grep "META-INF/jars/" || true; done
+      # Discord Rich Presence against a fake Discord's socket (discord-ipc-0, as the Discord app makes it on Linux):
+      # a wrong ID refused, the presence sent with its texts, Discord's limit kept, its ping answered, cleared when off.
+      - name: Discord Rich Presence against a fake Discord
+        timeout-minutes: 3
+        run: |
+          mkdir -p presence-libs presence-out
+          for jar in net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar \
+            org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar; do
+            curl -fsSL -o "presence-libs/$(basename "$jar")" "https://repo1.maven.org/maven2/$jar"
+          done
+          cp=$(ls presence-libs/*.jar | tr '\n' ':')
+          javac -cp "$cp" -d presence-out src/main/java/dev/v1zir/visuals/discord/DiscordIpc.java src/main/java/dev/v1zir/visuals/discord/DiscordPresence.java
+          # A short folder: a Unix socket's path has to stay under about 100 characters.
+          run=$(mktemp -d /tmp/dp.XXXX)
+          XDG_RUNTIME_DIR="$run" java -cp "presence-out:$cp" .github/discord/DiscordPresenceCheck.java
       # Temporary: method signatures of the mapped 1.21.11 classes the mod hooks into, so mixin
       # targets can be checked against the real game (javap prints declarations and bytecode only).
       - name: API signatures
@@ -295,12 +312,13 @@ jobs:
           exit $LASTEXITCODE
 
   discord-link:
-    name: Windows Discord notifications
+    name: Windows Discord
     runs-on: windows-latest
-    # Discord Overlay's pieces that only Windows has: Discord's messages read from Windows' notification list with
-    # Windows' own SQLite ("NOTES", .github/discord/DiscordNotesCheck.java: a list made like Windows', also while it is
-    # held and a copy is read; this machine's own list for information), and keys typed into a Chromium app's window
-    # behind another one, as the Discord window and Window HUD send them ("KEYS", .github/window/WindowKeysCheck.java).
+    # Discord Overlay's pieces on Windows: Rich Presence through a fake Discord's named pipe ("PRESENCE",
+    # .github/discord/DiscordPresenceCheck.java), Discord's messages read from Windows' notification list with Windows'
+    # own SQLite ("NOTES", .github/discord/DiscordNotesCheck.java: a list made like Windows', also while it is held and
+    # a copy is read; this machine's own list for information), and keys typed into a Chromium app's window behind
+    # another one, as the Discord window and Window HUD send them ("KEYS", .github/window/WindowKeysCheck.java).
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -320,7 +338,14 @@ jobs:
             'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar')
           foreach ($jar in $jars) { Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$jar" -OutFile (Join-Path $libs (Split-Path $jar -Leaf)) }
           $cp = (Get-ChildItem $libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
-          javac -cp $cp -d discord-out src/main/java/dev/v1zir/visuals/discord/DiscordNotes.java src/main/java/dev/v1zir/visuals/render/window/WindowLookup.java src/main/java/dev/v1zir/visuals/render/window/WindowCapture.java src/main/java/dev/v1zir/visuals/render/window/WindowKeys.java
+          javac -cp $cp -d discord-out src/main/java/dev/v1zir/visuals/discord/DiscordNotes.java src/main/java/dev/v1zir/visuals/discord/DiscordIpc.java src/main/java/dev/v1zir/visuals/discord/DiscordPresence.java src/main/java/dev/v1zir/visuals/render/window/WindowLookup.java src/main/java/dev/v1zir/visuals/render/window/WindowCapture.java src/main/java/dev/v1zir/visuals/render/window/WindowKeys.java
+          exit $LASTEXITCODE
+      - name: Discord Rich Presence through a fake Discord's pipe
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $cp = (Get-ChildItem discord-libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          java -cp "discord-out;$cp" .github/discord/DiscordPresenceCheck.java
           exit $LASTEXITCODE
       - name: Discord's messages from Windows' notification list
         shell: pwsh

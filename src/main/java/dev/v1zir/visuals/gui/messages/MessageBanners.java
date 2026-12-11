@@ -5,6 +5,7 @@ import dev.v1zir.visuals.chat.Conversation;
 import dev.v1zir.visuals.chat.Message;
 import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.gui.clickgui.Ui;
+import dev.v1zir.visuals.gui.discord.DiscordGuideScreen;
 import dev.v1zir.visuals.gui.discord.DiscordScreen;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.MessagesModule;
@@ -54,6 +55,8 @@ public final class MessageBanners {
 		private volatile byte[] picture;
 		/** Whether it came from the Discord app on this PC (Discord Overlay), not the browser's page. */
 		private volatile boolean fromDiscordApp;
+		/** Whether it is Discord Overlay's hint (what is not working): a click opens its guide. */
+		private volatile boolean guide;
 		/** The notification's number in the page that sent it, and whether that was the hidden page (DiscordAlerts). */
 		private int discordId;
 		private boolean discordFromHidden;
@@ -100,6 +103,11 @@ public final class MessageBanners {
 		/** Marks it as one of the Discord app's (a click opens Discord's window in the game). */
 		public void fromDiscordApp() {
 			fromDiscordApp = true;
+		}
+
+		/** Marks it as Discord Overlay's hint: a click opens its guide. */
+		public void opensGuide() {
+			guide = true;
 		}
 
 		public boolean discordFromHidden() {
@@ -283,6 +291,11 @@ public final class MessageBanners {
 	 */
 	public static void openDiscord(Banner banner) {
 		banner.leaving = true;
+		if (banner.guide) {
+			MinecraftClient client = MinecraftClient.getInstance();
+			client.setScreen(new DiscordGuideScreen(client.currentScreen));
+			return;
+		}
 		if (banner.fromDiscordApp) {
 			DiscordScreen.open(MinecraftClient.getInstance().currentScreen);
 			return;

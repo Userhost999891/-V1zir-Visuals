@@ -125,6 +125,9 @@ processResources {
 	from({ configurations.chromium.collect { zipTree(it) } }) {
 		include '*.tar.gz'
 	}
+	// The mod's Discord application's ID for Rich Presence (discord-presence.properties in the project's folder; public,
+	// not a secret), at the root of the jar, where the Discord Overlay module reads it.
+	from(rootProject.file('discord-presence.properties'))
 }
 
 tasks.withType(JavaCompile).configureEach {
