@@ -32,6 +32,8 @@ import dev.v1zir.visuals.gui.menu.LockScreen;
 import dev.v1zir.visuals.gui.menu.MainMenus;
 import dev.v1zir.visuals.gui.menu.MenuShots;
 import dev.v1zir.visuals.gui.menu.V1zirMainMenu;
+import dev.v1zir.visuals.gui.discord.DiscordGuideScreen;
+import dev.v1zir.visuals.gui.messages.MessageBanners;
 import dev.v1zir.visuals.gui.messages.MessagesScreen;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
 import dev.v1zir.visuals.look.Look;
@@ -291,6 +293,29 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/**
+	 * Discord Overlay's one-time hint, as the game shows it when Discord runs but something is off: a Discord banner
+	 * that opens the guide, whose top says how the profile status is (here without the mod's Discord application ID,
+	 * so what it needs and the Developer Portal button), above what the messages need.
+	 */
+	private static void discordHint(ClientGameTestContext context) {
+		MessageBanners.Banner hint = context.computeOnClient(client -> {
+			MessageBanners.Banner banner = MessageBanners.pushDiscord("Discord Overlay",
+				"No Discord application ID: put it in discord-presence.properties (guide)");
+			banner.opensGuide();
+			return banner;
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("discord-hint");
+		context.runOnClient(client -> MessageBanners.openDiscord(hint));
+		context.waitTicks(20);
+		context.takeScreenshot("discord-guide");
+		boolean guide = context.computeOnClient(client -> client.currentScreen instanceof DiscordGuideScreen);
+		if (!guide) throw new AssertionError("The hint's banner should open Discord Overlay's guide");
+		context.runOnClient(client -> client.currentScreen.close());
+		context.waitTicks(20);
+	}
+
+	/**
 	 * Back from the world, the lock screen's widget and the menu's Continue pill offer it again, with its picture and
 	 * its name; the test then ends on the vanilla title screen, as the runner expects.
 	 */
@@ -311,6 +336,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("main-menu-messages");
+		discordHint(context);
 		// The PS5 style menu now that a world was played: its tile comes after home, and home offers to continue it.
 		context.runOnClient(client -> {
 			ModuleManager.get(ThemeModule.class).styleTheme.set("PS5");
