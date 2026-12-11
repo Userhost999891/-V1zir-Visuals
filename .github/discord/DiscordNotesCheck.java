@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -202,7 +203,9 @@ public class DiscordNotesCheck {
 			"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show($toast)",
 			"'toast shown'");
 		Path log = Files.createTempFile("v1zir-toast", ".txt");
-		Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+		// Encoded, so Windows' command line keeps the script's quotes.
+		String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
+		Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded)
 			.redirectErrorStream(true).redirectOutput(log.toFile()).start();
 		if (!process.waitFor(90, TimeUnit.SECONDS)) process.destroyForcibly();
 		String output = Files.readString(log, StandardCharsets.UTF_8).strip();

@@ -429,6 +429,8 @@ public final class DiscordNotes {
 						lastTime = Math.max(lastTime, time);
 						Note note = parse(notes.bytes(2));
 						if (note == null || generation != mine) continue;
+						// Set before the note is there, so whoever takes it knows where it came from.
+						fromCopy = !readOnly;
 						NOTES.add(note);
 						while (NOTES.size() > MAX_WAITING) NOTES.poll();
 					}
