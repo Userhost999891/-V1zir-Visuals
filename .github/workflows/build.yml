@@ -1,0 +1,450 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build mod
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      # Every emote, frame by frame: no arm or leg through the torso, the head or the other arm.
+      - name: Emotes stay out of the body
+        run: python3 tools/emotes/check.py src/main/java/dev/v1zir/visuals/render/emote/Emote.java
+      - name: Build
+        run: ./gradlew build --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v1zir-visuals-jar
+          path: build/libs/
+          # A private repository has 500 MB for artifacts on the free plan: the jar is kept two weeks.
+          retention-days: 14
+      - name: Jars inside the mod
+        run: |
+          jar=$(ls build/libs/*.jar | grep -v -- -sources | head -1)
+          echo "mod jar: $jar"; unzip -l "$jar" | grep "META-INF/jars/" || true
+          # The Discord application's ID file (Rich Presence) at the jar's root, where the Discord module reads it.
+          unzip -l "$jar" discord-presence.properties | grep -q discord-presence.properties || { echo "discord-presence.properties is not in the jar"; exit 1; }
+          rm -rf /tmp/nest && mkdir -p /tmp/nest && unzip -q -o "$jar" 'META-INF/jars/*' -d /tmp/nest
+          for j in /tmp/nest/META-INF/jars/*.jar; do echo "== $(basename "$j")"; unzip -l "$j" | grep "META-INF/jars/" || true; done
+      # Discord Rich Presence against a fake Discord's socket (discord-ipc-0, as the Discord app makes it on Linux):
+      # a wrong ID refused, the presence sent with its texts, Discord's limit kept, its ping answered, cleared when off.
+      - name: Discord Rich Presence against a fake Discord
+        timeout-minutes: 3
+        run: |
+          mkdir -p presence-libs presence-out
+          for jar in net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar \
+            org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar; do
+            curl -fsSL -o "presence-libs/$(basename "$jar")" "https://repo1.maven.org/maven2/$jar"
+          done
+          cp=$(ls presence-libs/*.jar | tr '\n' ':')
+          javac -cp "$cp" -d presence-out src/main/java/dev/v1zir/visuals/discord/DiscordIpc.java src/main/java/dev/v1zir/visuals/discord/DiscordPresence.java
+          # A short folder: a Unix socket's path has to stay under about 100 characters.
+          run=$(mktemp -d /tmp/dp.XXXX)
+          XDG_RUNTIME_DIR="$run" java -cp "presence-out:$cp" .github/discord/DiscordPresenceCheck.java
+      # Temporary: method signatures of the mapped 1.21.11 classes the mod hooks into, so mixin
+      # targets can be checked against the real game (javap prints declarations and bytecode only).
+      - name: API signatures
+        if: always()
+        run: |
+          jar=$(find .gradle ~/.gradle -path '*minecraftMaven*' -name 'minecraft-*.jar' ! -name '*sources*' 2>/dev/null | head -1)
+          echo "mapped jar: $jar"
+          # Only a report: nothing in it fails the job.
+          set +e +o pipefail
+          sig() { javap -p -cp "$jar" "$@" 2>&1 || true; }
+          code() { javap -c -p -cp "$jar" "$1" 2>&1 | awk -v m="$2" 'index($0, " " m "(") && /\(/ {p=1} p {print} p && /^$/ {p=0}'; }
+          classes() { unzip -Z1 "$jar" | grep -E "$1" | grep '\.class$' | sed 's/\.class$//; s#/#.#g'; }
+          # Add sig/code/classes lines here when a change needs the game's own signatures; none is needed now.
+          sig net.minecraft.client.MinecraftClient | head -5
+
+  production:
+    name: Production client
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Xvfb and Mesa
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri
+      # The built jar in a real game, as players run it (Loom's production run): the Browser HUD's libraries, then
+      # Chromium downloaded and started. BrowserCheck prints V1ZIR-PROD lines and closes the game.
+      - name: Run the built jar
+        timeout-minutes: 30
+        env:
+          LP_NUM_THREADS: 2
+        run: |
+          set -o pipefail
+          ./gradlew runProductionCheck --stacktrace 2>&1 | tee /tmp/production.log
+          grep -q "V1ZIR-PROD classes ok" /tmp/production.log
+          # Chromium's callbacks failing on its thread (AWT's event thread): the focus loop's overflowed stack was one.
+          if grep -q 'Exception in thread "AWT-EventQueue' /tmp/production.log; then
+            echo "::error::Errors on Chromium's thread (AWT's event thread), see the production log"; exit 1
+          fi
+      - name: Production log
+        if: always()
+        run: |
+          shopt -s nullglob
+          grep "V1ZIR-PROD" /tmp/production.log || true
+          echo "=== Chromium's thread"; grep -A 30 "Browser (Chromium's thread)" /tmp/production.log | head -120 || true
+          echo "=== Errors on AWT's event thread"; grep -n -A 25 'Exception in thread "AWT-EventQueue' /tmp/production.log | grep -v "^.*V1ZIR-PROD" | head -150 || true
+          ex=build/run/production/exceptions.log
+          if [ -f "$ex" ]; then
+            echo "=== Exceptions thrown, by kind"; grep -o "Exception <a '[^']*'" "$ex" | sort | uniq -c | sort -rn | head -40
+            edt=$(grep -o "for thread 0x[0-9a-f]* (AWT-EventQueue-0)" "$ex" | head -1 | awk '{print $3}')
+            echo "=== Exceptions on AWT's event thread ($edt)"
+            if [ -n "$edt" ]; then grep -B 2 "for thread $edt" "$ex" | grep -v "^--$" | head -400; fi
+          fi
+          for f in build/run/production/crash-reports/*.txt build/run/production/hs_err*.log; do echo "=== $f"; cat "$f"; done
+          echo "=== latest.log (end)"; tail -n 120 build/run/production/logs/latest.log || true
+
+  client:
+    name: Dev client
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Xvfb and Mesa
+        run: |
+          sudo apt-get update -q
+          # ffmpeg: the video wallpaper test makes its test video with it and plays it (Linux has no bundled one).
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri imagemagick ffmpeg
+      - name: Run dev client (client game test)
+        timeout-minutes: 40
+        env:
+          # Leave CPU for the integrated server; llvmpipe takes every core by default.
+          LP_NUM_THREADS: 2
+        run: |
+          # Two thread dumps of the client JVM if world loading stalls, to diagnose the hang.
+          (log=build/run/clientGameTest/logs/latest.log
+          for _ in $(seq 1 120); do
+            sleep 5
+            if [ -f "$log" ] && [ "$(grep -c 'Preparing spawn area' "$log")" -ge 30 ]; then
+              for i in 1 2; do
+                for p in $(jps -l | awk '/devlaunchinjector|KnotClient/ {print $1}'); do jstack -l "$p" > "/tmp/thread-dump-$i.txt" 2>&1; done
+                sleep 10
+              done
+              break
+            fi
+          done) &
+          xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev-client-logs
+          path: |
+            build/run/clientGameTest/logs/
+            build/run/clientGameTest/crash-reports/
+            build/run/clientGameTest/v1zir-*.jfr
+          retention-days: 7
+      - name: Profile summary
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(build/run/clientGameTest/v1zir-*.jfr)
+          if [ ${#files[@]} -gt 0 ]; then python3 .github/scripts/jfr_summary.py "${files[@]}"; fi
+      - name: Screenshot previews
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in build/run/clientGameTest/crash-reports/*.txt; do echo "=== $f"; cat "$f"; done
+          for f in /tmp/thread-dump-*.txt; do echo "=== $f"; cat "$f"; done
+          for f in build/run/clientGameTest/screenshots/*.png; do
+            convert "$f" -resize 800x450 -quality 72 /tmp/preview.jpg
+            echo "V1ZIR-PREVIEW-BEGIN $(basename "$f")"
+            base64 -w 4000 /tmp/preview.jpg
+            echo "V1ZIR-PREVIEW-END"
+          done
+
+  media-bridge:
+    name: Windows media bridge
+    runs-on: windows-latest
+    # Informative only (always passes): the log shows whether the now playing script loads the media controls on a
+    # stock Windows PowerShell; "BRIDGE OK" or "BRIDGE FAILED" with the reason.
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run now_playing.ps1 for a few seconds
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $info = New-Object System.Diagnostics.ProcessStartInfo $ps
+          # The same arguments as the game (WindowsMediaSource), multi-threaded apartment included.
+          $info.Arguments = '-NoLogo -NoProfile -NonInteractive -MTA -ExecutionPolicy Bypass -File src\main\resources\assets\v1zir\media\now_playing.ps1'
+          $info.RedirectStandardInput = $true
+          $info.RedirectStandardOutput = $true
+          $info.RedirectStandardError = $true
+          $info.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($info)
+          $out = $p.StandardOutput.ReadLineAsync()
+          if (-not $out.Wait(15000)) { Write-Host 'BRIDGE FAILED: no report within 15 s'; $p.Kill(); Write-Host ('stderr: ' + $p.StandardError.ReadToEnd()); exit 0 }
+          Write-Host ('First report: ' + $out.Result)
+          # It keeps reporting through a refresh command and its own refreshes of the media controls (every second).
+          $p.StandardInput.WriteLine('refresh')
+          $p.StandardInput.Flush()
+          $reports = 0
+          $watch = [System.Diagnostics.Stopwatch]::StartNew()
+          while ($watch.ElapsedMilliseconds -lt 3500) {
+            $next = $p.StandardOutput.ReadLineAsync()
+            if (-not $next.Wait(3000) -or $null -eq $next.Result) { break }
+            $reports++
+          }
+          Write-Host ('Reports in 3.5 s after a refresh: ' + $reports)
+          if ($reports -lt 5) { Write-Host 'BRIDGE FAILED: it stopped reporting after a refresh' }
+          $p.StandardInput.Close()
+          if (-not $p.WaitForExit(5000)) { $p.Kill() }
+          $err = $p.StandardError.ReadToEnd()
+          if ($err) { Write-Host ('stderr: ' + $err) }
+          if ($null -eq $out.Result -or -not $out.Result.StartsWith('{') -or $reports -lt 5) { Write-Host 'BRIDGE FAILED' } else { Write-Host 'BRIDGE OK' }
+          exit 0
+      # Informative too: a fake media player (title, artist, timeline, a cover that comes late, a pause) with the
+      # bridge reading it, as the game runs it and in a single-threaded apartment; the log shows every report.
+      - name: Bridge against a fake player
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          foreach ($apartment in 'MTA', 'STA') {
+            Write-Host "===== bridge in an $apartment ====="
+            & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -File .github\media-bridge-test.ps1 -Apartment $apartment
+          }
+          exit 0
+
+  gpu-preference:
+    name: Windows GPU preference
+    runs-on: windows-latest
+    # The GPU option of Video Settings on a real Windows registry: its class as it is, written and read back through
+    # reg.exe as in the game, for this Java and for a path with spaces, keeping Windows' own settings ("V1ZIR-GPU-PREF OK").
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: GPU preference in the registry
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          javac -d gpu-out src/main/java/dev/v1zir/visuals/optimize/GpuPreference.java
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          java -cp gpu-out .github/gpu/GpuPreferenceCheck.java
+          exit $LASTEXITCODE
+
+  ffmpeg:
+    name: Windows ffmpeg
+    runs-on: windows-latest
+    # The ffmpeg the mod ships for its video wallpapers (src/main/resources/v1zir/ffmpeg) runs on Windows and decodes a
+    # video to the raw frames the game reads: all 48 frames of a two-second test video, in H.264 and in AV1, from a
+    # folder whose name has spaces and brackets (as a downloaded copy of the project has).
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode test videos with the bundled ffmpeg
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $exe = 'src\main\resources\v1zir\ffmpeg\windows-x86_64\ffmpeg.exe'
+          & $exe -hide_banner -version | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'wallpapers (21) a b'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $failed = $false
+          foreach ($name in 'test.mp4', 'test-av1.mp4') {
+            $video = Join-Path $dir $name
+            Copy-Item (Join-Path '.github\ffmpeg' $name) $video
+            $raw = Join-Path $dir "$name.raw"
+            & $exe -nostdin -hide_banner -loglevel error -i $video -an -sn -dn -vf scale=160:90:flags=bilinear -pix_fmt rgba -f rawvideo $raw
+            if ($LASTEXITCODE -ne 0) { Write-Host "FFMPEG $name failed with $LASTEXITCODE"; $failed = $true; continue }
+            $bytes = (Get-Item $raw).Length
+            $frames = $bytes / (160 * 90 * 4)
+            Write-Host "FFMPEG $name decoded $bytes bytes, $frames frames"
+            if ($frames -lt 40) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+  window-screen:
+    name: Windows window capture
+    runs-on: windows-latest
+    # Window Screen's window search and capture (render/window) on a real Windows desktop: Notepad opened, found by its
+    # file name, a line typed into it, drawn into a bitmap as the game does and turned into RGBA ("WINDOW", and the
+    # picture with the desktop around it as previews in the log).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Capture an app window
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $libs = 'window-libs'
+          New-Item -ItemType Directory -Force $libs | Out-Null
+          $jars = @(
+            'net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar',
+            'net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar',
+            'org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar')
+          foreach ($jar in $jars) { Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$jar" -OutFile (Join-Path $libs (Split-Path $jar -Leaf)) }
+          $cp = (Get-ChildItem $libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          javac -cp $cp -d window-out src/main/java/dev/v1zir/visuals/render/window/WindowLookup.java src/main/java/dev/v1zir/visuals/render/window/WindowCapture.java
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          java -cp "window-out;$cp" .github/window/WindowCaptureCheck.java
+          exit $LASTEXITCODE
+
+  discord-link:
+    name: Windows Discord
+    runs-on: windows-latest
+    # Discord Overlay's pieces on Windows: Rich Presence through a fake Discord's named pipe ("PRESENCE",
+    # .github/discord/DiscordPresenceCheck.java), Discord's messages read from Windows' notification list with Windows'
+    # own SQLite ("NOTES", .github/discord/DiscordNotesCheck.java: a list made like Windows', also while it is held and
+    # a copy is read; this machine's own list for information), and keys typed into a Chromium app's window behind
+    # another one, as the Discord window and Window HUD send them ("KEYS", .github/window/WindowKeysCheck.java).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the pieces
+        shell: pwsh
+        run: |
+          $libs = 'discord-libs'
+          New-Item -ItemType Directory -Force $libs | Out-Null
+          $jars = @(
+            'net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar',
+            'net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar',
+            'org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar',
+            'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar')
+          foreach ($jar in $jars) { Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$jar" -OutFile (Join-Path $libs (Split-Path $jar -Leaf)) }
+          $cp = (Get-ChildItem $libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          javac -cp $cp -d discord-out src/main/java/dev/v1zir/visuals/discord/DiscordNotes.java src/main/java/dev/v1zir/visuals/discord/DiscordIpc.java src/main/java/dev/v1zir/visuals/discord/DiscordPresence.java src/main/java/dev/v1zir/visuals/render/window/WindowLookup.java src/main/java/dev/v1zir/visuals/render/window/WindowCapture.java src/main/java/dev/v1zir/visuals/render/window/WindowKeys.java
+          exit $LASTEXITCODE
+      - name: Discord Rich Presence through a fake Discord's pipe
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $cp = (Get-ChildItem discord-libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          java -cp "discord-out;$cp" .github/discord/DiscordPresenceCheck.java
+          exit $LASTEXITCODE
+      - name: Discord's messages from Windows' notification list
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $cp = (Get-ChildItem discord-libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          java -cp "discord-out;$cp" .github/discord/DiscordNotesCheck.java
+          exit $LASTEXITCODE
+      - name: Keys into a Chromium window behind another app
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $cp = (Get-ChildItem discord-libs -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
+          java -cp "discord-out;$cp" .github/window/WindowKeysCheck.java
+          exit $LASTEXITCODE
+
+  chromium:
+    name: Windows bundled Chromium
+    runs-on: windows-latest
+    needs: build
+    # The Browser HUD's Chromium is inside the mod's jar for 64-bit Windows: jcefmaven (as MCEF runs it) installs it
+    # from the built jar without downloading anything ("CHROMIUM", .github/chromium/BundledChromiumCheck.java).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: v1zir-visuals-jar
+          path: built
+      - name: Install Chromium from the mod's jar
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $mod = Get-ChildItem built -Filter *.jar | Where-Object { $_.Name -notlike '*-sources*' } | Select-Object -First 1
+          Write-Host ('mod jar: ' + $mod.Name + ', ' + [math]::Round($mod.Length / 1MB) + ' MB')
+          $libs = 'chromium-libs'
+          New-Item -ItemType Directory -Force $libs | Out-Null
+          $jcef = 'jcef-d3de827%2Bcef-146.0.10%2Bg8219561%2Bchromium-146.0.7680.179'
+          $jars = @(
+            "me/friwi/jcef-api/$jcef/jcef-api-$jcef.jar",
+            'me/friwi/jcefmaven/146.0.10/jcefmaven-146.0.10.jar',
+            'org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar',
+            'commons-io/commons-io/2.20.0/commons-io-2.20.0.jar',
+            'org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar',
+            'com/google/code/gson/gson/2.11.0/gson-2.11.0.jar')
+          foreach ($jar in $jars) { Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$jar" -OutFile (Join-Path $libs ([uri]::UnescapeDataString((Split-Path $jar -Leaf)))) }
+          $cp = ((Get-ChildItem $libs -Filter *.jar | ForEach-Object { $_.FullName }) + $mod.FullName) -join ';'
+          java -cp $cp .github/chromium/BundledChromiumCheck.java
+          exit $LASTEXITCODE
+
+  sodium:
+    name: Dev client with Sodium
+    runs-on: ubuntu-24.04
+    # The dev client with Sodium in it (its newest release for 1.21.11, from Modrinth, added with fabric.addMods so that
+    # Fabric Loader remaps it as it loads it, as from the mods folder): Sodium's Video Settings, which take the place of
+    # the game's, get V1zir Visuals' GPU page; the test opens it ("V1ZIR-SODIUM", a screenshot).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Xvfb and Mesa
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri imagemagick
+      - name: Download Sodium
+        run: |
+          curl -sSf -A "v1zir-visuals-ci" -o /tmp/sodium.json \
+            'https://api.modrinth.com/v2/project/sodium/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D'
+          python3 - <<'PY'
+          import json
+          versions = json.load(open('/tmp/sodium.json'))
+          version = next((v for v in versions if v['version_type'] == 'release'), versions[0])
+          file = next(f for f in version['files'] if f['primary'])
+          print('Sodium', version['version_number'], file['filename'])
+          open('/tmp/sodium-url', 'w').write(file['url'])
+          PY
+          mkdir -p ci-mods
+          curl -sSfL -A "v1zir-visuals-ci" -o ci-mods/sodium.jar "$(cat /tmp/sodium-url)"
+      - name: Run dev client with Sodium
+        timeout-minutes: 20
+        env:
+          LP_NUM_THREADS: 2
+          V1ZIR_SODIUM: '1'
+          V1ZIR_SODIUM_JAR: ${{ github.workspace }}/ci-mods/sodium.jar
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest --stacktrace
+      - name: Screenshot previews
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in build/run/clientGameTest/crash-reports/*.txt; do echo "=== $f"; cat "$f"; done
+          for f in build/run/clientGameTest/screenshots/*.png; do
+            convert "$f" -resize 800x450 -quality 72 /tmp/preview.jpg
+            echo "V1ZIR-PREVIEW-BEGIN $(basename "$f")"
+            base64 -w 4000 /tmp/preview.jpg
+            echo "V1ZIR-PREVIEW-END"
+          done

@@ -1,0 +1,27 @@
+ICENCJA UŻYTKOWANIA I MODYFIKACJI
+
+Copyright (c) 2026 bkclient
+
+Niniejszym udziela się bezpłatnej zgody każdej osobie otrzymującej kopię tego projektu (oprogramowania, plików, materiałów oraz powiązanej dokumentacji) na korzystanie z niego bez ograniczeń, w tym w szczególności na:
+
+- używanie,
+
+- kopiowanie,
+
+- modyfikowanie i tworzenie dzieł pochodnych,
+
+- łączenie z innymi projektami,
+
+- publikowanie, dystrybucję oraz sprzedaż kopii projektu.
+
+Powyższe prawa są udzielane pod następującym warunkiem:
+
+WYMÓG WZMIANKI O AUTORZE (ATRYBUCJA):
+
+Powyższa informacja o prawach autorskich (bkclient) oraz treść niniejszej licencji muszą zostać dołączone do wszystkich kopii lub istotnych części projektu. W przypadku publikacji zmodyfikowanej wersji projektu, należy wyraźnie wskazać pierwotnego autora (bkclient) oraz zaznaczyć, że w projekcie wprowadzono zmiany.
+
+---
+
+WYŁĄCZENIE ODPOWIEDZIALNOŚCI:
+
+PROJEKT JEST DOSTARCZANY W TAKIEJ FORMIE, W JAKIEJ SIĘ ZNAJDUJE („AS IS”), BEZ JAKIEJKOLWIEK GWARANCJI, WYRAŹNEJ LUB DOROZUMIANEJ, W TYM MIĘDZY INNYMI GWARANCJI PRZYDATNOŚCI HANDLOWEJ, PRZYDATNOŚCI DO OKREŚLONEGO CELU ORAZ NIENARUSZANIA PRAW OSÓB TRZECICH. W ŻADNYM WYPADKU AUTORZY LUB POSIADACZE PRAW AUTORSKICH (bkclient) NIE PONOSZĄ ODPOWIEDZIALNOŚCI ZA JAKIEKOLWIEK ROSZCZENIA, SZKODY LUB INNE ZOBOWIĄZANIA, WYNIKAJĄCE Z UMOWY, CZYNU NIEDOZWOLONEGO LUB INNEJ PODSTAWY, POWSTAŁE Z, POZA LUB W ZWIĄZKU Z PROJEKTEM LUB JEGO UŻYTKOWANIEM BĄDŹ INNYMI DZIAŁANIAMI W PROJEKCIE.
