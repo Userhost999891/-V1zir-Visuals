@@ -73,6 +73,7 @@ final class ModuleIcons {
 		put("Armor", Icons.SHIELD);
 		put("Array List", Icons.LIST);
 		put("Browser", Icons.GLOBE);
+		put("Discord Overlay", Icons.DISCORD);
 		put("Chat", Icons.MESSAGE_SQUARE);
 		put("Scoreboard", Icons.CHART_BAR);
 		put("Clock", Icons.CLOCK);
@@ -106,7 +107,6 @@ final class ModuleIcons {
 		put("Custom UI", Icons.LAYOUT_TEMPLATE);
 		put("Main Menu", Icons.HOUSE);
 		put("Messages", Icons.MESSAGE_CIRCLE);
-		put("Discord", Icons.DISCORD);
 		put("Shared Looks", Icons.USERS);
 		put("Theme", Icons.PALETTE);
 	}

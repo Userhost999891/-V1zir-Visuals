@@ -5,7 +5,7 @@ import dev.v1zir.visuals.controller.KeyNavigation;
 import dev.v1zir.visuals.controller.Targets;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.chat.Messages;
-import dev.v1zir.visuals.discord.DiscordLink;
+import dev.v1zir.visuals.discord.DiscordNotes;
 import dev.v1zir.visuals.gui.discord.DiscordScreen;
 import dev.v1zir.visuals.gui.messages.MessagesScreen;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
@@ -98,7 +98,7 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 	private RoundButton pressed;
 	/** The Messages button, which carries the unread count. */
 	private RoundButton chat;
-	/** Discord, in the top right corner: its window once linked, the guide before. */
+	/** Discord, in the top right corner while Discord Overlay is on (null while it is off): its window in the game. */
 	private RoundButton discord;
 	/** Button selected with the keyboard (Tab or the arrow keys), or -1. */
 	private int focused = -1;
@@ -199,14 +199,17 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 		chat.cx = 10f + 60f;
 		chat.cy = 18f;
 		buttons.add(chat);
-		// Discord, in the top right corner (the version's caption goes beside it): a click opens Discord's window in
-		// the game once it is linked, else the guide that links it.
-		discord = new RoundButton(Icons.DISCORD, () -> open(() -> DiscordScreen.entry(this)), false);
-		discord.radius = 10f;
-		discord.cx = width - 10f - discord.radius;
-		discord.cy = 18f;
-		discord.fill = DISCORD;
-		buttons.add(discord);
+		// Discord, in the top right corner (the version's caption goes beside it) while Discord Overlay is on: a click
+		// opens Discord's window in the game.
+		discord = null;
+		if (DiscordModule.on()) {
+			discord = new RoundButton(Icons.DISCORD, () -> open(() -> DiscordScreen.entry(this)), false);
+			discord.radius = 10f;
+			discord.cx = width - 10f - discord.radius;
+			discord.cy = 18f;
+			discord.fill = DISCORD;
+			buttons.add(discord);
+		}
 		if (focused >= buttons.size()) focused = -1;
 
 		// The world or server played last, if it is still there, one click away under the buttons.
@@ -448,8 +451,8 @@ public final class V1zirMainMenu extends Screen implements KeyNavigation {
 		}
 		if (chat != null) MessagesUi.badge(ctx, chat.cx + chat.radius * 0.72f, chat.cy - chat.radius * 0.72f, Messages.unread());
 		if (discord != null) {
-			// Linked: a green dot on its corner; Discord's messages not seen yet: their count.
-			if (DiscordLink.connected()) {
+			// Discord's messages come into the game: a green dot on its corner; those not seen yet: their count.
+			if (DiscordNotes.working()) {
 				float dx = discord.cx + discord.radius * 0.7f;
 				float dy = discord.cy + discord.radius * 0.7f;
 				Render2D.circle(ctx, dx, dy, 3.8f, 0xFF15171C);

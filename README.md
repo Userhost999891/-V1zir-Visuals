@@ -251,18 +251,18 @@ Wyjście z gry czeka na zamknięcie Chromium najwyżej kilka sekund.
 pojawia się dymek z jego zdjęciem, nickiem i treścią; kliknięcie otwiera tę rozmowę w przeglądarce na cały ekran,
 a przycisk Discord w oknie przeglądarki pokazuje liczbę nieprzeczytanych. Bez bota i bez tokena: Discord działa
 w tle w przeglądarce moda, zalogowany raz na twoje konto, a mod pokazuje powiadomienia, które Discord i tak by
-wyświetlił (wiadomości prywatne i wzmianki, według twoich ustawień powiadomień w Discordzie).
+wyświetlił (wiadomości prywatne i wzmianki, według twoich ustawień powiadomień w Discordzie). Kiedy Discord
+Overlay dostaje już wiadomości z aplikacji Discord, te z przeglądarki się nie dublują.
 
-**Discord** (połączenie z aplikacją Discord na twoim komputerze) – twoje wiadomości prywatne przychodzą w grze
-jako powiadomienia z ikonką Discorda, a kliknięcie powiadomienia otwiera bardzo zaokrąglone okno z twoim
-Discordem na żywo (ta rozmowa jest już otwarta): klikasz, przewijasz i piszesz w nim jak w prawdziwym oknie,
-a przyciski u góry wyciszają mikrofon, wyłączają dźwięk i rozłączają z kanału głosowego. Ikona Discorda w prawym
-górnym rogu menu głównego otwiera poradnik, a po połączeniu to okno (zielona kropka = połączono, liczba =
-nowe wiadomości). Działa przez oficjalne lokalne RPC Discorda z twoją własną aplikacją z Developer Portalu,
-którą zatwierdzasz w okienku Discorda – **bez bota i bez tokena konta**. Jedną aplikację może założyć jedna
-osoba dla znajomych: jej dane wpisuje się w `discord-app.properties` w głównym katalogu projektu i buduje moda,
-a znajomi klikają tylko Połącz. Ustawienie krok po kroku: [docs/discord.md](docs/discord.md). Powiadomienia i przyciski głosu działają na każdym systemie, okno Discorda
-w grze na Windowsie.
+**Discord Overlay** (ikona Discorda, HUD → Media, domyślnie włączony) – Discord w grze bez bota, bez logowania
+i bez tokena. Wiadomości z Discorda przychodzą w grze jako powiadomienia z ikonką Discorda: mod bierze je
+z aplikacji Discord na twoim komputerze, czytając powiadomienia, które Discord i tak pokazuje w Windowsie
+(w Discordzie muszą być włączone powiadomienia na pulpicie). Kliknięcie powiadomienia albo ikony Discorda w prawym
+górnym rogu Click GUI i menu głównego otwiera bardzo zaokrąglone okno z twoim Discordem na żywo: klikasz,
+przewijasz i piszesz w nim jak w prawdziwym oknie (zielona kropka = wiadomości przychodzą, liczba = nowe
+wiadomości). Wyłączony moduł chowa ikony Discorda i nie pokazuje powiadomień. Nakładkę samego Discorda włącza się
+i wyłącza w Discordzie (Ustawienia użytkownika → Nakładka w grze), mod jej nie zmienia. Działa na Windowsie 10
+i 11. Co włączyć, gdy wiadomości nie przychodzą: poradnik w module (Guide) i [docs/discord.md](docs/discord.md).
 
 **Window Screen** (z bkclient) – aplikacja otwarta na Windowsie (Spotify, Discord, przeglądarka…) wisi w świecie
 jako okno na żywo, w ciemnej szklanej ramce z obwódką w kolorach motywu. Aplikację wybiera się z listy otwartych

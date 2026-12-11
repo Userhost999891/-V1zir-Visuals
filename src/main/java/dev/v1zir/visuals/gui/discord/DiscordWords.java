@@ -1,6 +1,6 @@
 package dev.v1zir.visuals.gui.discord;
 
-import dev.v1zir.visuals.discord.DiscordLink;
+import dev.v1zir.visuals.discord.DiscordNotes;
 import dev.v1zir.visuals.render.font.SdfFont;
 import net.minecraft.client.MinecraftClient;
 
@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Discord screens' words: Polish when the game is in Polish, English otherwise. Shared bits too (what the link
- * is doing, in words; text broken into lines).
+ * The Discord screens' words: Polish when the game is in Polish, English otherwise. Shared bits too (how Discord's
+ * messages come, in words and a colour; text broken into lines).
  */
 final class DiscordWords {
 	/** Discord's colour, its red, and the green of "on". */
@@ -32,40 +32,34 @@ final class DiscordWords {
 		return polish() ? pl : en;
 	}
 
-	/** What the link is doing, in a few words. */
+	/** How Discord's messages come, in a few words. */
 	static String state() {
-		return switch (DiscordLink.state()) {
-			case OFF -> t("Wyłączone", "Off");
-			case SETUP -> t("Nie połączono", "Not linked");
-			case IDLE -> t("Nie połączono", "Not linked");
-			case SEARCHING -> t("Czekam na aplikację Discord…", "Waiting for the Discord app…");
-			case CONNECTING -> t("Łączę…", "Connecting…");
-			case AUTHORIZING -> t("Zatwierdź okno w Discordzie", "Approve the window in Discord");
-			case CONNECTED -> t("Połączono", "Linked");
-			case FAILED -> problem();
+		return switch (DiscordNotes.state()) {
+			case OFF -> t("Discord Overlay jest wyłączony", "Discord Overlay is off");
+			case UNSUPPORTED -> t("Wiadomości z Discorda działają na Windowsie 10 i 11", "Discord's messages work on Windows 10 and 11");
+			case STARTING -> t("Sprawdzam powiadomienia…", "Looking at the notifications…");
+			case NO_LIST -> t("Windows nie ma jeszcze listy powiadomień: włącz powiadomienia (poradnik)",
+				"Windows has no notification list yet: switch notifications on (guide)");
+			case WAITING -> t("Discord nie pokazał jeszcze powiadomienia: włącz je w Discordzie (poradnik)",
+				"Discord has not shown a notification yet: switch them on in Discord (guide)");
+			case BLOCKED -> t("Windows wyłączył powiadomienia Discorda: włącz je (poradnik)",
+				"Windows has Discord's notifications off: switch them on (guide)");
+			case READING -> DiscordNotes.appRunning() ? t("Wiadomości z Discorda przychodzą do gry", "Discord's messages come into the game")
+				: t("Włącz aplikację Discord, a jego wiadomości przyjdą do gry", "Start the Discord app and its messages come into the game");
+			case FAILED -> {
+				String detail = DiscordNotes.detail();
+				yield t("Nie mogę odczytać powiadomień", "Cannot read the notifications") + (detail.isBlank() ? "" : ": " + detail);
+			}
 		};
 	}
 
-	/** What went wrong, and what to do about it. */
-	static String problem() {
-		return switch (DiscordLink.problem()) {
-			case NONE -> t("Nie udało się połączyć", "Could not link");
-			case INVALID_ID -> t("Discord nie zna tego Client ID: skopiuj Application ID z zakładki General Information",
-				"Discord does not know this Client ID: copy the Application ID from General Information");
-			case DENIED -> t("Anulowano w Discordzie. Kliknij Połącz, aby spróbować jeszcze raz",
-				"Cancelled in Discord. Click Connect to try again");
-			case BAD_SECRET -> t("Discord odrzucił Client Secret: wygeneruj nowy (Reset Secret) i wklej go",
-				"Discord refused the Client Secret: make a new one (Reset Secret) and paste it");
-			case REDIRECT -> t("Brakuje http://localhost w OAuth2 → Redirects (krok 2)",
-				"http://localhost is missing from OAuth2 → Redirects (step 2)");
-			case TIMEOUT -> t("Okno w Discordzie nie zostało zatwierdzone. Kliknij Połącz jeszcze raz",
-				"The window in Discord was not approved. Click Connect again");
-			case NETWORK -> t("Brak połączenia z serwerami Discorda, spróbuję za chwilę",
-				"Discord's servers cannot be reached, trying again soon");
-			case OTHER -> {
-				String detail = DiscordLink.detail();
-				yield t("Nie udało się połączyć", "Could not link") + (detail.isBlank() ? "" : ": " + detail);
-			}
+	/** The state's colour for a dot: green when messages come, amber while waiting on something, red when they cannot. */
+	static int dot() {
+		return switch (DiscordNotes.state()) {
+			case READING -> DiscordNotes.appRunning() ? GREEN : AMBER;
+			case STARTING, NO_LIST, WAITING -> AMBER;
+			case BLOCKED, FAILED -> RED;
+			default -> 0xFF80848E;
 		};
 	}
 

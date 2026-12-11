@@ -4,11 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.v1zir.visuals.V1zir;
-import dev.v1zir.visuals.discord.DiscordConfig;
-import dev.v1zir.visuals.discord.DiscordLink;
-import dev.v1zir.visuals.discord.DiscordPictures;
+import dev.v1zir.visuals.discord.DiscordNotes;
 import dev.v1zir.visuals.gui.clickgui.Ui;
-import dev.v1zir.visuals.gui.messages.Faces;
 import dev.v1zir.visuals.gui.messages.MessageBanners;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.DiscordModule;
@@ -39,12 +36,11 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 /**
- * The player's Discord in the game: the Discord app's own window on this PC, live in a very round window over the game
- * (WindowFeed), where it works as on the desktop: the mouse where you point, and once you click into it the keys too
- * (Ctrl+V pastes). With the Discord link on, its bar has Discord's own mute, deafen and leave-call buttons and who you
- * are; a Discord banner's click opens it at that conversation. Escape gives the keys back to the game, a second one
- * closes it. Only on Windows is there a picture; elsewhere, or while Discord is closed or minimized, it says what to do
- * (and does it with a click).
+ * The player's Discord in the game (Discord Overlay): the Discord app's own window on this PC, live in a very round
+ * window over the game (WindowFeed), where it works as on the desktop: the mouse where you point, and once you click
+ * into it the keys too (Ctrl+V pastes), Discord's own mute and call buttons included. A Discord banner's click opens it,
+ * with that message in Discord. Escape gives the keys back to the game, a second one closes it. Only on Windows is
+ * there a picture; elsewhere, or while Discord is closed or minimized, it says what to do (and does it with a click).
  */
 public final class DiscordScreen extends Screen {
 	private static final float BAR = 34f;
@@ -61,11 +57,8 @@ public final class DiscordScreen extends Screen {
 	/** A picture shown instead of Discord's (previews and the game tests, on any system). */
 	private static boolean previewing;
 
-	private static final int MUTE = 0;
-	private static final int DEAFEN = 1;
-	private static final int LEAVE = 2;
-	private static final int SETTINGS = 3;
-	private static final int CLOSE = 4;
+	private static final int SETTINGS = 0;
+	private static final int CLOSE = 1;
 
 	@Nullable
 	private final Screen parent;
@@ -73,9 +66,9 @@ public final class DiscordScreen extends Screen {
 	private boolean closing;
 	private boolean started;
 	private final Anim typing = new Anim(0f, 14f);
-	private final Anim[] lit = new Anim[5];
-	private final float[] knobX = new float[5];
-	private final boolean[] knobShown = new boolean[5];
+	private final Anim[] lit = new Anim[2];
+	private final float[] knobX = new float[2];
+	private final boolean[] knobShown = new boolean[2];
 	private float knobY;
 	/** The window and its picture as laid out this frame. */
 	private float winX;
@@ -106,24 +99,18 @@ public final class DiscordScreen extends Screen {
 		for (int i = 0; i < lit.length; i++) lit[i] = new Anim(0f, 20f);
 	}
 
-	/** Opens it over the screen open now; with a conversation's channel, Discord goes to that conversation first. */
-	public static void open(@Nullable Screen parent, @Nullable String channelId) {
+	/** Opens it over the screen open now (a banner's click, the module's key). */
+	public static void open(@Nullable Screen parent) {
 		MinecraftClient client = MinecraftClient.getInstance();
-		if (channelId != null && !channelId.isEmpty()) DiscordLink.openChannel(channelId);
 		MessageBanners.clearDiscord();
 		if (client.currentScreen instanceof DiscordScreen) return;
 		client.setScreen(new DiscordScreen(parent instanceof DiscordScreen screen ? screen.parent : parent));
 	}
 
-	/** The Discord icon's click (the main menu, the module's key): the window once linked, else the setup guide. */
-	public static void openOrSetUp(@Nullable Screen parent) {
-		MessageBanners.clearDiscord();
-		MinecraftClient.getInstance().setScreen(entry(parent));
-	}
-
-	/** What the Discord icon opens: Discord's window once linked, else the guide that links it. */
+	/** What the Discord icon opens (the click GUI's corner, the main menu): Discord's window, its banners seen. */
 	public static Screen entry(@Nullable Screen parent) {
-		return DiscordConfig.authorized() || DiscordLink.connected() ? new DiscordScreen(parent) : new DiscordSetupScreen(parent);
+		MessageBanners.clearDiscord();
+		return new DiscordScreen(parent);
 	}
 
 	/** Shows this picture as Discord's window from now on, without looking for Discord (previews, the game tests). */
@@ -249,111 +236,58 @@ public final class DiscordScreen extends Screen {
 		return pw > 0 && ph > 0 ? Math.max(0.35f, Math.min(1.2f, (float) ph / pw)) : ASPECT;
 	}
 
-	/** Who is linked (their picture, name and call), and Discord's buttons on the right. */
+	/** Discord's badge with how its messages come (a dot), what Discord shows now, and the window's buttons. */
 	private void bar(DrawContext ctx, int mouseX, int mouseY) {
 		float cy = winY + BAR / 2f + 1f;
 		float avatar = 22f;
 		float ax = winX + PAD + 4f;
 		float ay = cy - avatar / 2f;
-		boolean linked = DiscordLink.connected();
-		byte[] png = linked ? DiscordPictures.get(DiscordLink.avatarUrl()) : null;
-		TextureSetup face = png != null ? Faces.picture(png) : null;
-		if (face != null) {
-			Render2D.image(ctx, face, ax, ay, avatar, avatar, avatar / 2f, 0xFFFFFFFF);
-		} else {
-			Render2D.circle(ctx, ax + avatar / 2f, cy, avatar / 2f, DiscordWords.BLURPLE);
-			Render2D.icon(ctx, Icons.DISCORD, ax + avatar / 2f, cy, 12f, 0xFFFFFFFF);
-		}
-		// Linked (green), on its way (amber), or not (grey), on the picture's corner.
-		int dot = switch (DiscordLink.state()) {
-			case CONNECTED -> DiscordWords.GREEN;
-			case SEARCHING, CONNECTING, AUTHORIZING -> DiscordWords.AMBER;
-			case FAILED -> DiscordWords.RED;
-			default -> 0xFF80848E;
-		};
+		Render2D.circle(ctx, ax + avatar / 2f, cy, avatar / 2f, DiscordWords.BLURPLE);
+		Render2D.icon(ctx, Icons.DISCORD, ax + avatar / 2f, cy, 12f, 0xFFFFFFFF);
+		// Messages come (green), wait on something (amber), cannot (red), or it is off (grey), on the badge's corner.
 		Render2D.circle(ctx, ax + avatar - 2f, ay + avatar - 2f, 4.6f, 0xFF15171C);
-		Render2D.circle(ctx, ax + avatar - 2f, ay + avatar - 2f, 3.2f, dot);
+		Render2D.circle(ctx, ax + avatar - 2f, ay + avatar - 2f, 3.2f, DiscordWords.dot());
 
-		// The buttons, right to left: close, settings, then (linked) leave the call, deafen, mute.
+		// The buttons, right to left: close, then the guide.
 		knobY = cy - KNOB / 2f;
 		float x = winX + winW - PAD - 3f - KNOB;
-		knobShown[CLOSE] = true;
-		knobShown[SETTINGS] = true;
-		knobShown[LEAVE] = linked && DiscordLink.inVoice();
-		knobShown[DEAFEN] = true;
-		knobShown[MUTE] = true;
-		int[] order = {CLOSE, SETTINGS, LEAVE, DEAFEN, MUTE};
-		for (int i = 0; i < order.length; i++) {
-			int knob = order[i];
-			if (!knobShown[knob]) continue;
+		int[] order = {CLOSE, SETTINGS};
+		for (int knob : order) {
+			knobShown[knob] = true;
 			knobX[knob] = x;
-			knob(ctx, knob, x, knobY, mouseX, mouseY, linked);
+			knob(ctx, knob, x, knobY, mouseX, mouseY);
 			x -= KNOB + 5f;
-			// A gap between the window's buttons and Discord's.
-			if (knob == SETTINGS) x -= 6f;
 		}
 		float textEnd = x + KNOB - 6f;
 
 		SdfFont bold = Fonts.semibold();
 		SdfFont font = Fonts.medium();
 		float tx = ax + avatar + 8f;
-		String title = linked && !DiscordLink.userName().isEmpty() ? DiscordLink.userName() : "Discord";
-		Render2D.textMiddle(ctx, bold, bold.trim(title, 8f, textEnd - tx), tx, cy - 4.6f, 8f, Theme.text());
-		String sub;
-		int subColor = Theme.textDim();
-		if (linked && DiscordLink.inVoice()) {
-			sub = DiscordWords.t("Na kanale głosowym", "In a voice channel") + (DiscordLink.voiceChannel().isEmpty() ? "" : ": " + DiscordLink.voiceChannel());
-			subColor = DiscordWords.GREEN;
-		} else if (linked) {
-			sub = FEED.title().isBlank() ? DiscordWords.t("Połączono z Discordem", "Linked to Discord") : FEED.title();
-		} else if (DiscordLink.state() == DiscordLink.State.FAILED) {
-			sub = DiscordWords.problem();
-			subColor = DiscordWords.RED;
-		} else {
-			sub = DiscordWords.state() + " · " + DiscordWords.t("połącz w ustawieniach obok", "link it in the settings beside");
-		}
+		Render2D.textMiddle(ctx, bold, "Discord", tx, cy - 4.6f, 8f, Theme.text());
+		// What Discord's window shows (its title), else how its messages come.
+		String sub = FEED.found() && !FEED.title().isBlank() ? FEED.title() : DiscordWords.state();
+		int subColor = DiscordNotes.state() == DiscordNotes.State.FAILED || DiscordNotes.state() == DiscordNotes.State.BLOCKED
+			? DiscordWords.RED : Theme.textDim();
 		float subSize = 6f;
 		Render2D.textMiddle(ctx, font, font.trim(sub, subSize, textEnd - tx), tx, cy + 5f, subSize, subColor);
 	}
 
-	/** One round button of the bar: its icon, lit under the mouse, red while it is on (muted, deafened) or ends a call. */
-	private void knob(DrawContext ctx, int knob, float x, float y, int mouseX, int mouseY, boolean linked) {
-		boolean usable = knob == CLOSE || knob == SETTINGS || linked;
-		boolean over = usable && Ui.inside(mouseX, mouseY, x, y, KNOB, KNOB);
+	/** One round button of the bar: its icon, lit under the mouse. */
+	private void knob(DrawContext ctx, int knob, float x, float y, int mouseX, int mouseY) {
+		boolean over = Ui.inside(mouseX, mouseY, x, y, KNOB, KNOB);
 		float h = lit[knob].target(over ? 1f : 0f).get();
-		boolean on = knob == MUTE && DiscordLink.muted() || knob == DEAFEN && DiscordLink.deafened();
-		int fill;
-		if (knob == LEAVE) fill = ColorUtil.withAlpha(DiscordWords.RED, Math.round(190f + 50f * h));
-		else if (on) fill = ColorUtil.withAlpha(DiscordWords.RED, Math.round(70f + 60f * h));
-		else fill = ColorUtil.withAlpha(0xFFFFFF, Math.round(18f + 30f * h));
 		float r = KNOB / 2f;
-		Render2D.circle(ctx, x + r, y + r, r, fill);
+		Render2D.circle(ctx, x + r, y + r, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(18f + 30f * h)));
 		if (h > 0.01f) Render2D.ring(ctx, x + r, y + r, r - 0.5f, 1f, ColorUtil.withAlpha(0xFFFFFF, Math.round(70f * h)));
-		int icon = switch (knob) {
-			case MUTE -> DiscordLink.muted() ? Icons.MIC_OFF : Icons.MIC;
-			case DEAFEN -> DiscordLink.deafened() ? Icons.HEADPHONE_OFF : Icons.HEADPHONES;
-			case LEAVE -> Icons.PHONE_OFF;
-			case SETTINGS -> Icons.SETTINGS;
-			default -> Icons.X;
-		};
-		int color = !usable ? Theme.textFaint() : on ? 0xFFFFB3B5 : knob == LEAVE ? 0xFFFFFFFF : ColorUtil.lerp(Theme.textDim(), 0xFFFFFFFF, h);
-		Render2D.icon(ctx, icon, x + r, y + r, 10f, color);
+		Render2D.icon(ctx, knob == SETTINGS ? Icons.SETTINGS : Icons.X, x + r, y + r, 10f, ColorUtil.lerp(Theme.textDim(), 0xFFFFFFFF, h));
 	}
 
 	/** What a button under the mouse does, in a small label under it. */
 	private void tooltip(DrawContext ctx, int mouseX, int mouseY) {
-		boolean linked = DiscordLink.connected();
 		for (int knob = 0; knob < knobX.length; knob++) {
 			if (!knobShown[knob] || !Ui.inside(mouseX, mouseY, knobX[knob], knobY, KNOB, KNOB)) continue;
-			String words = switch (knob) {
-				case MUTE -> !linked ? DiscordWords.t("Połącz Discorda w ustawieniach, aby sterować mikrofonem", "Link Discord in the settings to control the mic")
-					: DiscordLink.muted() ? DiscordWords.t("Włącz mikrofon", "Unmute") : DiscordWords.t("Wycisz mikrofon", "Mute");
-				case DEAFEN -> !linked ? DiscordWords.t("Połącz Discorda w ustawieniach, aby sterować dźwiękiem", "Link Discord in the settings to control the sound")
-					: DiscordLink.deafened() ? DiscordWords.t("Włącz dźwięk", "Undeafen") : DiscordWords.t("Wycisz dźwięk", "Deafen");
-				case LEAVE -> DiscordWords.t("Rozłącz z kanałem głosowym", "Leave the voice channel");
-				case SETTINGS -> DiscordWords.t("Połączenie i poradnik", "Link and guide");
-				default -> DiscordWords.t("Zamknij (Esc)", "Close (Esc)");
-			};
+			String words = knob == SETTINGS ? DiscordWords.t("Poradnik: gdy wiadomości nie przychodzą", "Guide: when no messages come")
+				: DiscordWords.t("Zamknij (Esc)", "Close (Esc)");
 			SdfFont font = Fonts.medium();
 			float size = 6f;
 			float w = font.width(words, size) + 12f;
@@ -410,11 +344,9 @@ public final class DiscordScreen extends Screen {
 		Runnable does = null;
 		String button = "";
 		if (!WindowLookup.supported() && !previewing) {
-			headline = DiscordWords.t("Okno Discorda działa na Windowsie", "Discord's window works on Windows");
-			line = DiscordLink.connected()
-				? DiscordWords.t("Powiadomienia i przyciski głosu u góry działają też tutaj.", "Notifications and the voice buttons above work here too.")
-				: DiscordWords.t("Powiadomienia z Discorda działają też tutaj, gdy go połączysz w ustawieniach.",
-					"Discord's notifications work here too once you link it in the settings.");
+			headline = DiscordWords.t("Discord w grze działa na Windowsie", "Discord in the game works on Windows");
+			line = DiscordWords.t("Okno Discorda i jego wiadomości w grze bierze z aplikacji Discord na Windowsie 10 i 11.",
+				"Discord's window and its messages in the game come from the Discord app on Windows 10 and 11.");
 		} else if (!FEED.found()) {
 			headline = DiscordWords.t("Nie widzę okna Discorda", "Discord's window is not open");
 			line = DiscordWords.t("Otwórz aplikację Discord na tym komputerze (nie tylko ikonę w zasobniku).",
@@ -523,17 +455,8 @@ public final class DiscordScreen extends Screen {
 	}
 
 	private void press(int knob) {
-		switch (knob) {
-			case MUTE -> {
-				if (DiscordLink.connected()) DiscordLink.setMuted(!DiscordLink.muted());
-			}
-			case DEAFEN -> {
-				if (DiscordLink.connected()) DiscordLink.setDeafened(!DiscordLink.deafened());
-			}
-			case LEAVE -> DiscordLink.leaveVoice();
-			case SETTINGS -> client.setScreen(new DiscordSetupScreen(this));
-			default -> close();
-		}
+		if (knob == SETTINGS) client.setScreen(new DiscordGuideScreen(this));
+		else close();
 	}
 
 	@Override

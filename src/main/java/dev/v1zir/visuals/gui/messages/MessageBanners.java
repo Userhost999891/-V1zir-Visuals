@@ -31,8 +31,8 @@ import java.util.Locale;
  * the message, and a second message from them updates their banner instead of stacking another. They slide in, stay a
  * few seconds (longer while the mouse is on one) and slide out. With a screen open a click opens the conversation at
  * that message; in game the Open key does (it shows on the banner). Discord's notifications come as banners too, with
- * Discord's badge: from the Discord link (DiscordLink) they open that conversation in Discord's window in the game,
- * from the browser's Discord page (DiscordAlerts) they open Discord in the browser.
+ * Discord's badge: from the Discord app (Discord Overlay, DiscordNotes) they open Discord's window in the game, from the
+ * browser's Discord page (DiscordAlerts) they open Discord in the browser.
  */
 public final class MessageBanners {
 	private static final float W = 200f;
@@ -52,8 +52,8 @@ public final class MessageBanners {
 		private final String discordTitle;
 		private String discordBody;
 		private volatile byte[] picture;
-		/** The conversation's channel, for a notification from the Discord link ("" for the browser's). */
-		private volatile String discordChannel = "";
+		/** Whether it came from the Discord app on this PC (Discord Overlay), not the browser's page. */
+		private volatile boolean fromDiscordApp;
 		/** The notification's number in the page that sent it, and whether that was the hidden page (DiscordAlerts). */
 		private int discordId;
 		private boolean discordFromHidden;
@@ -97,13 +97,9 @@ public final class MessageBanners {
 			return discordId;
 		}
 
-		/** The conversation's channel of a notification from the Discord link. */
-		public void discordChannel(String channelId) {
-			discordChannel = channelId == null ? "" : channelId;
-		}
-
-		public String discordChannel() {
-			return discordChannel;
+		/** Marks it as one of the Discord app's (a click opens Discord's window in the game). */
+		public void fromDiscordApp() {
+			fromDiscordApp = true;
 		}
 
 		public boolean discordFromHidden() {
@@ -141,7 +137,7 @@ public final class MessageBanners {
 	}
 
 	/**
-	 * A Discord notification (DiscordAlerts): who wrote (and where, for a server) and the text. A second one with the
+	 * A Discord notification (Discord Overlay, DiscordAlerts): who wrote (and where, for a server) and the text. A second one with the
 	 * same title updates its banner. Returns the banner, which gets the sender's picture when it has come.
 	 */
 	public static Banner pushDiscord(String title, String body) {
@@ -282,13 +278,13 @@ public final class MessageBanners {
 	}
 
 	/**
-	 * A Discord banner opened: from the Discord link, Discord goes to its conversation and its window opens in the game;
-	 * from the browser's Discord page, Discord opens in the browser there.
+	 * A Discord banner opened: from the Discord app, its window opens in the game (the message is on it); from the
+	 * browser's Discord page, Discord opens in the browser there.
 	 */
 	public static void openDiscord(Banner banner) {
 		banner.leaving = true;
-		if (!banner.discordChannel.isEmpty()) {
-			DiscordScreen.open(MinecraftClient.getInstance().currentScreen, banner.discordChannel);
+		if (banner.fromDiscordApp) {
+			DiscordScreen.open(MinecraftClient.getInstance().currentScreen);
 			return;
 		}
 		BrowserModule.openDiscord();

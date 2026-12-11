@@ -4,7 +4,7 @@ import dev.v1zir.visuals.render.winter.WinterGui;
 import com.google.gson.JsonObject;
 import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.controller.Targets;
-import dev.v1zir.visuals.discord.DiscordLink;
+import dev.v1zir.visuals.discord.DiscordNotes;
 import dev.v1zir.visuals.gui.discord.DiscordScreen;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
 import dev.v1zir.visuals.gui.UiSounds;
@@ -427,7 +427,10 @@ public final class ClickGuiScreen extends Screen {
 		float after = contentX + titleWidth.width(font, title, TITLE) + 7f;
 		double hx = mouseFree ? mx : -1000;
 		double hy = mouseFree ? my : -1000;
-		float right = renderDiscord(ctx, contentX + contentW, mid, hx, hy) - 6f;
+		// Discord's button while Discord Overlay is on (none, and nothing to click, while it is off).
+		discordX = -10000f;
+		discordY = -10000f;
+		float right = DiscordModule.on() ? renderDiscord(ctx, contentX + contentW, mid, hx, hy) - 6f : contentX + contentW;
 		if (category() == Category.SETTINGS && !searching()) {
 			drawCount(ctx, after, mid, -1, right);
 			return;
@@ -467,8 +470,8 @@ public final class ClickGuiScreen extends Screen {
 
 	/**
 	 * Discord's button, ending at right, on every tab (the main menu has the same one in its corner): Discord's window
-	 * once linked, the guide before. A green dot on its corner while Discord is linked, and over it the count of
-	 * Discord's messages not seen yet. Returns its left edge.
+	 * in the game. A green dot on its corner while Discord's messages come into the game, and over it the count of
+	 * those not seen yet. Returns its left edge.
 	 */
 	private float renderDiscord(DrawContext ctx, float right, float mid, double hx, double hy) {
 		float r = DISCORD_D / 2f;
@@ -481,7 +484,7 @@ public final class ClickGuiScreen extends Screen {
 			ColorUtil.withAlpha(0x000000, Math.round(55 + 35 * hv)));
 		Render2D.circle(ctx, cx, mid, rr, ColorUtil.lerp(DISCORD, 0xFFFFFFFF, 0.14f * hv));
 		Render2D.icon(ctx, Icons.DISCORD, cx, mid, rr * 1.1f, 0xFFFFFFFF);
-		if (DiscordLink.connected()) {
+		if (DiscordNotes.working()) {
 			float dx = cx + r * 0.72f;
 			float dy = mid + r * 0.72f;
 			Render2D.circle(ctx, dx, dy, 3.2f, 0xFF15171C);
@@ -737,7 +740,7 @@ public final class ClickGuiScreen extends Screen {
 			return true;
 		}
 		if (Ui.inside(mx, my, discordX, discordY, DISCORD_D, DISCORD_D)) {
-			// Discord's window (or the guide); closing it comes back here.
+			// Discord's window; closing it comes back here.
 			if (client != null) client.setScreen(DiscordScreen.entry(this));
 			return true;
 		}
