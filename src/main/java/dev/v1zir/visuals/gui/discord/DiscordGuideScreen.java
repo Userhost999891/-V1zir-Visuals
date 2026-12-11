@@ -256,12 +256,12 @@ public final class DiscordGuideScreen extends Screen {
 		DiscordNotes.State notes = DiscordNotes.state();
 		if (running && (notes == DiscordNotes.State.NO_LIST || notes == DiscordNotes.State.WAITING
 			|| notes == DiscordNotes.State.BLOCKED || notes == DiscordNotes.State.FAILED)) {
-			return DiscordWords.state();
+			return DiscordWords.notesHint();
 		}
 		DiscordPresence.State presence = DiscordPresence.state();
 		if (presence == DiscordPresence.State.REFUSED || presence == DiscordPresence.State.FAILED
 			|| presence == DiscordPresence.State.NO_APP && running) {
-			return DiscordWords.presence();
+			return DiscordWords.presenceHint();
 		}
 		return "";
 	}

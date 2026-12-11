@@ -300,7 +300,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	private static void discordHint(ClientGameTestContext context) {
 		MessageBanners.Banner hint = context.computeOnClient(client -> {
 			MessageBanners.Banner banner = MessageBanners.pushDiscord("Discord Overlay",
-				"No Discord application ID: put it in discord-presence.properties (guide)");
+				"Profile status: no application ID – click for the guide");
 			banner.opensGuide();
 			return banner;
 		});

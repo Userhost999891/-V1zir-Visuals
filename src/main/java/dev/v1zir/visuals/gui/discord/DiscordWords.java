@@ -70,14 +70,37 @@ final class DiscordWords {
 		String why = detail.isBlank() ? "" : ": " + detail;
 		return switch (DiscordPresence.state()) {
 			case OFF -> t("Status na profilu (Rich Presence) jest wyłączony", "The profile status (Rich Presence) is off");
-			case NO_APP -> t("Brak ID aplikacji Discord: wpisz je w discord-presence.properties (poradnik)",
-				"No Discord application ID: put it in discord-presence.properties (guide)") + why;
+			case NO_APP -> t("Brak ID aplikacji Discord w discord-presence.properties", "No Discord application ID in discord-presence.properties") + why;
 			case NO_DISCORD -> t("Włącz aplikację Discord, a status pojawi się na profilu", "Start the Discord app and the status shows on your profile");
 			case CONNECTING -> t("Łączę się z Discordem…", "Connecting to Discord…");
 			case SHOWING -> DiscordPresence.user().isEmpty() ? t("Status widać na twoim profilu Discord", "Your status shows on your Discord profile")
 				: t("Status widać na profilu Discord: ", "Your status shows on the Discord profile of ") + DiscordPresence.user();
-			case REFUSED -> t("Discord odrzucił ID aplikacji (sprawdź je w poradniku)", "Discord refused the application ID (check it in the guide)") + why;
+			case REFUSED -> t("Discord odrzucił ID aplikacji", "Discord refused the application ID") + why;
 			case FAILED -> t("Status na profilu nie działa", "The profile status does not work") + why;
+		};
+	}
+
+	/**
+	 * The one-time hint about the messages, short enough for a banner's line: what to switch on, and that a click opens
+	 * the guide ("" when nothing is to be done).
+	 */
+	static String notesHint() {
+		return switch (DiscordNotes.state()) {
+			case NO_LIST -> t("Włącz powiadomienia w Windowsie – kliknij po poradnik", "Turn on Windows notifications – click for the guide");
+			case WAITING -> t("Włącz powiadomienia w Discordzie – kliknij po poradnik", "Turn on notifications in Discord – click for the guide");
+			case BLOCKED -> t("Windows blokuje powiadomienia Discorda – kliknij", "Windows blocks Discord's notifications – click for help");
+			case FAILED -> t("Nie mogę odczytać powiadomień – kliknij po poradnik", "Cannot read the notifications – click for the guide");
+			default -> "";
+		};
+	}
+
+	/** The one-time hint about the profile status, short enough for a banner's line ("" when nothing is to be done). */
+	static String presenceHint() {
+		return switch (DiscordPresence.state()) {
+			case NO_APP -> t("Status na profilu: brak ID aplikacji – kliknij", "Profile status: no application ID – click for the guide");
+			case REFUSED -> t("Discord odrzucił ID aplikacji – kliknij po poradnik", "Discord refused the application ID – click for the guide");
+			case FAILED -> t("Status na profilu nie działa – kliknij po poradnik", "The profile status does not work – click for the guide");
+			default -> "";
 		};
 	}
 
