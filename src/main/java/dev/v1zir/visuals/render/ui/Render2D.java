@@ -618,6 +618,18 @@ public final class Render2D {
 		emitText(ctx, font, Icons.str(codepoint), cx - gx, cy - gy - font.ascent(size), size, style);
 	}
 
+	/**
+	 * Draws one piece of an icon made of pieces (the Icons PIECE glyphs): those keep the 24-unit grid of Lucide's SVGs
+	 * instead of being centred on their own, so the pieces of an icon drawn for the same (cx, cy) and size line up, the
+	 * grid's middle (12, 12) on (cx, cy).
+	 */
+	public static void iconPiece(DrawContext ctx, int codepoint, float cx, float cy, float size, TextStyle style) {
+		SdfFont font = Fonts.icons();
+		float unit = size / 24f;
+		// The glyph's origin is the grid's bottom-left corner (0, 24): 12 units left of and 12 units below the middle.
+		emitText(ctx, font, Icons.str(codepoint), cx - 12f * unit, cy + 12f * unit - font.ascent(size), size, style);
+	}
+
 	private static float emitText(DrawContext ctx, SdfFont font, String text, float x, float y, float size, TextStyle style) {
 		float k = font.k(size);
 		float baseline = y + font.ascent(size);

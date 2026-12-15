@@ -2,6 +2,7 @@ package dev.v1zir.visuals.gui.clickgui;
 
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.client.ClickGuiModule;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
@@ -258,6 +259,8 @@ final class ModuleGrid {
 		ctx.enableScissor((int) Math.floor(x - 6f), (int) Math.floor(y), (int) Math.ceil(x + w + 6f), (int) Math.ceil(y + h));
 		long now = System.nanoTime();
 		float alpha = Render2D.alpha();
+		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
+		boolean lively = gui == null || gui.animations.on();
 		for (int i = 0; i < visible.size(); i++) {
 			ModuleCard card = visible.get(i);
 			Slot slot = slots.get(card);
@@ -275,6 +278,7 @@ final class ModuleGrid {
 			Render2D.setAlpha(alpha * a * Ui.edgeFade(cy + rise, cy + rise + Ui.CARD_HEIGHT, y, y + h));
 			card.focused = card == focus;
 			card.highlight = query;
+			card.lively = lively;
 			card.render(ctx, cx, cy + rise, cardW, cmx, cmy, card.module == drawerModule);
 		}
 		Render2D.setAlpha(alpha);

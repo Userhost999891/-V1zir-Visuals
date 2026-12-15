@@ -25,8 +25,9 @@ import java.util.List;
 /**
  * Left column of the window, below its bar (which holds the logo and the name): the search field at the top, then
  * the tabs in two groups (Modules and Library, labelled when there is room) with Settings pinned at the bottom above
- * the profile footer. A flat plate glides (spring) to the selected tab, whose icon takes the accent; the others
- * lighten on hover. Each tab shows how many of its modules are on as a plain number. On short windows the rows get a
+ * the profile footer. A flat plate glides (spring) to the selected tab, whose icon takes the accent and plays its
+ * motion (TabIcons); the others lighten on hover, their icons playing a lighter motion as the pointer comes over them.
+ * Each tab shows how many of its modules are on as a plain number. On short windows the rows get a
  * little lower so that every tab always fits, never overlapping. The footer (player and config profile) opens the
  * {@link ProfileMenu}.
  */
@@ -90,9 +91,13 @@ final class Sidebar {
 	private float y;
 	private float w;
 	private float h;
-	/** The tab whose icon plays its motion, and since when (TabIcons). */
+	/** The tab chosen last, whose icon played its motion (TabIcons). */
 	private int animated;
-	private long animatedSince;
+	/** Each tab icon's motion: since when it plays (System.nanoTime, 0 for none) and whether it is the light one. */
+	private final long[] motionSince = new long[TABS.length];
+	private final boolean[] motionLight = new boolean[TABS.length];
+	/** Whether the pointer was over each tab last frame, so that coming over a tab starts its light motion. */
+	private final boolean[] pointed = new boolean[TABS.length];
 	/** Whether the footer was drawn (only in a world). */
 	private boolean footer;
 	/** Whether the selection plate stands on a tab yet (it is put there without gliding on the first frame). */
@@ -182,7 +187,7 @@ final class Sidebar {
 		long now = System.nanoTime();
 		if (selected != animated) {
 			animated = selected;
-			animatedSince = now;
+			if (lively) startMotion(selected, false, now);
 		}
 		SdfFont font = Fonts.medium();
 		float textSize = rowH >= 14f ? 6.3f : 6f;
@@ -192,16 +197,31 @@ final class Sidebar {
 			boolean active = i == selected && !searching;
 			// A tab takes the selection's colours as the plate glides over it.
 			float near = Math.max(0f, 1f - Math.abs(slide - tabTop[i]) / (rowH + 1f)) * fade;
-			float hv = hover[i].target(!active && Ui.inside(mx, my, tx, ry, tw, rowH) ? 1f : 0f).get();
+			boolean over = Ui.inside(mx, my, tx, ry, tw, rowH);
+			if (over && !pointed[i] && lively) startMotion(i, true, now);
+			pointed[i] = over;
+			float hv = hover[i].target(!active && over ? 1f : 0f).get();
 			if (hv > 0.01f) Render2D.round(ctx, tx, ry, tw, rowH, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(9 * hv)));
 			int ink = ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(near, hv));
-			float since = lively && active ? (now - animatedSince) / 1.0e9f : -1f;
-			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 9f, mid, Ui.ICON, ColorUtil.lerp(ink, Theme.accent(), near), since);
+			float since = lively && motionSince[i] != 0L ? (now - motionSince[i]) / 1.0e9f : -1f;
+			TabIcons.draw(ctx, TABS[i], TABS[i].icon(), tx + 9f, mid, Ui.ICON, ColorUtil.lerp(ink, Theme.accent(), near), since,
+				motionLight[i]);
 			Render2D.textMiddle(ctx, font, TABS[i].title(), tx + 19f, mid, textSize, ink);
 			if (i != SETTINGS) renderCount(ctx, i, tx + tw - 6f, mid, near);
 		}
 		if (footer) renderFooter(ctx, x, y + h - FOOTER, w, mx, my);
 		else Render2D.textMiddle(ctx, Fonts.regular(), version, x + 9f, y + h - 9f, 5f, Theme.textFaint());
+	}
+
+	/**
+	 * Starts a tab icon's motion: the full one when the tab is chosen, the light one when the pointer comes over it (that
+	 * one lets a motion already playing finish).
+	 */
+	private void startMotion(int tab, boolean light, long now) {
+		float playing = motionSince[tab] == 0L ? Float.MAX_VALUE : (now - motionSince[tab]) / 1.0e9f;
+		if (light && playing < (motionLight[tab] ? TabIcons.HOVERED : TabIcons.CHOSEN)) return;
+		motionSince[tab] = now;
+		motionLight[tab] = light;
 	}
 
 	/** The search field under the name: typing anywhere in the window searches too. */

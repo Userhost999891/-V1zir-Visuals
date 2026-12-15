@@ -49,7 +49,16 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
 - Wygląd: płasko i spokojnie, bez poświat, gradientów i błysków. Okno to miękka czerń (#1A1A1C) z cienką ramką i
   jednym delikatnym cieniem, pasek boczny i karty to kolejne, odrobinę jaśniejsze warstwy, a rogi są płynne (krzywizna
   narasta od prostej krawędzi). Ikony to zwykłe, cienkie ikony liniowe w jednym kolorze: na kartach szare, a gdy moduł
-  jest włączony – w kolorze akcentu; ikona wybranej zakładki też w akcencie (przy wyborze robi jeden krótki ruch).
+  jest włączony – w kolorze akcentu; ikona wybranej zakładki też w akcencie.
+- Animowane ikony: ikony zakładek są złożone z części, które ruszają się osobno. Przy wyborze zakładki oko mruga
+  i się rozgląda, miecze unoszą się i uderzają o siebie, promienie słońca błyskają po kolei, kafelki HUD podskakują
+  jeden po drugim, nóż tnie i błyska na czubku, koszulka kołysze się na wieszaku, ludzik skacze z rękami w górze,
+  łapa stempluje i rozkłada palce, buźka puszcza oko i się uśmiecha, górna warstwa unosi się i opada na stos, a
+  zębatka obraca się o trzecią część obrotu. Po najechaniu kursorem ikony robią lżejszy ruch (spojrzenie, machnięcie
+  ręką, drgnięcie palców). Każdy ruch zaczyna się i kończy w spoczynku, więc nic nie przeskakuje. Ikony na kartach
+  modułów lekko się unoszą i kołyszą po najechaniu, po włączeniu modułu podskakują z rozchodzącym się pierścieniem,
+  a po wyłączeniu lekko się kurczą; gałka przełącznika rozciąga się w trakcie przesuwania. Wyłączenie animacji
+  w ustawieniach Click GUI wyłącza też te ruchy.
   Akcent oznacza tylko stan: wybraną zakładkę, włączone moduły (wypełniony przełącznik z białą gałką), zaznaczenie i
   fokus (cienka ramka). Liczba włączonych modułów przy zakładce to zwykła, wyciszona cyfra, a w wyszukiwarce pasujące
   litery nazw są delikatnie zaznaczone.

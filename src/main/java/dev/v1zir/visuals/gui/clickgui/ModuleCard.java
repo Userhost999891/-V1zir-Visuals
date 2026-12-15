@@ -10,6 +10,7 @@ import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.KeyNames;
 import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
+import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
@@ -18,7 +19,9 @@ import java.util.Locale;
  * One module as a card of the grid, flat and quiet: the module's icon, its name, a one-line description, a switch and
  * a key chip when it has a key. The switch and the icon take the accent while the module is on; hovering only lightens
  * the card. A search marks the matching letters of the name. A star beside the switch (shown on hover, in the accent
- * once starred) makes the module a favourite; keyboard focus draws a thin accent ring.
+ * once starred) makes the module a favourite; keyboard focus draws a thin accent ring. The icon comes alive a little:
+ * it lifts and wiggles as the pointer comes over the card, pops with a ring spreading from it when the module is
+ * switched on, and gives a small shrug when it is switched off.
  */
 final class ModuleCard {
 	private static final float NAME = 6.8f;
@@ -27,6 +30,18 @@ final class ModuleCard {
 	/** Centre of the icon from the card's left edge, and where the name starts. */
 	private static final float ICON_X = 13f;
 	private static final float TEXT_X = 25f;
+	private static final float DEG = (float) (Math.PI / 180.0);
+	// The icon's motions as key frames (TabIcons.curve): its turn, degrees, as the pointer comes over the card, and
+	// its size when the module is switched on and off.
+	private static final float[] HOVER_TURN = {0f, 0f, 0.08f, -12f, 0.2f, 7f, 0.32f, -3f, 0.44f, 0f};
+	private static final float[] ON_POP = {0f, 1f, 0.07f, 0.78f, 0.2f, 1.25f, 0.34f, 0.96f, 0.46f, 1f};
+	private static final float[] OFF_POP = {0f, 1f, 0.08f, 0.8f, 0.22f, 1.05f, 0.34f, 1f};
+	/** Seconds the longest motion lasts, and the ring spreading from the icon when the module is switched on. */
+	private static final float MOTION = 0.5f;
+	private static final float RIPPLE = 0.45f;
+	private static final int HOVER = 0;
+	private static final int ON = 1;
+	private static final int OFF = 2;
 
 	final Module module;
 	/** Staggered appearance when the grid is shown. */
@@ -45,6 +60,16 @@ final class ModuleCard {
 	boolean focused;
 	/** The search the grid is showing ("" outside a search), set by the grid before drawing. */
 	String highlight = "";
+	/** Whether the GUI's animations are on, set by the grid before drawing. */
+	boolean lively = true;
+	/** The icon's motion playing (HOVER, ON or OFF) and since when (System.nanoTime, 0 for none). */
+	private int motion;
+	private long motionSince;
+	/** How far the icon is lifted towards the pointer while the card is hovered. */
+	private final Anim iconLift = new Anim(0f, 20f);
+	/** Whether the module was on and the card hovered last frame, so that a change starts a motion. */
+	private boolean wasOn;
+	private boolean wasHovered;
 	private final int icon;
 	/** Where the search match sits in the name, measured again only when the search or the name changes. */
 	private String matchFor = "";
@@ -76,6 +101,7 @@ final class ModuleCard {
 		this.enabled = new Anim(module.isEnabled() ? 1f : 0f, 17f);
 		this.star = new Anim(module.isFavourite() ? 1f : 0f, 16f);
 		this.icon = ModuleIcons.of(module);
+		this.wasOn = module.isEnabled() && module.canToggle();
 	}
 
 	boolean isBinding() {
@@ -116,7 +142,8 @@ final class ModuleCard {
 		else Render2D.rim(ctx, x, y, w, ch, r, Theme.outline(), 0);
 
 		float top = y + ch * 0.36f;
-		Render2D.icon(ctx, icon, x + ICON_X, y + ch / 2f, 8.5f, ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), h), accent, e));
+		int iconColor = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), h), accent, e);
+		renderIcon(ctx, x + ICON_X, y + ch / 2f, on && module.canToggle(), iconColor, accent);
 		float left = x + TEXT_X;
 		float right = x + w - PAD;
 		if (module.canToggle()) Ui.toggle(ctx, right - Ui.SWITCH_W, top - Ui.SWITCH_H / 2f, e, h);
@@ -148,6 +175,56 @@ final class ModuleCard {
 			Render2D.icon(ctx, Icons.CHEVRON_RIGHT, right - 3f, descY, 6.5f, chevron);
 		}
 		if (scaled) ctx.getMatrices().popMatrix();
+	}
+
+	/**
+	 * The module's icon at (cx, cy): lifted a little while the card is hovered, and playing its motion when the pointer
+	 * comes over the card or the module is switched (by a click, its key or anything else).
+	 */
+	private void renderIcon(DrawContext ctx, float cx, float cy, boolean switchedOn, int color, int accent) {
+		long now = System.nanoTime();
+		if (switchedOn != wasOn) {
+			wasOn = switchedOn;
+			if (lively) startMotion(switchedOn ? ON : OFF, now);
+		}
+		if (hovered && !wasHovered && lively && motionTime(now) < 0f) startMotion(HOVER, now);
+		wasHovered = hovered;
+		float t = motionTime(now);
+		if (motion == ON && t >= 0f && t < RIPPLE) {
+			// A ring spreads from the icon and fades.
+			float p = t / RIPPLE;
+			float ease = 1f - (1f - p) * (1f - p);
+			Render2D.ring(ctx, cx, cy, 5f + 7.5f * ease, 1.6f - 1.1f * p, ColorUtil.withAlpha(accent, Math.round(150 * (1f - p) * (1f - p))));
+		}
+		float turn = motion == HOVER ? TabIcons.curve(HOVER_TURN, t) : 0f;
+		float pop = motion == ON ? TabIcons.curve(ON_POP, t) : motion == OFF ? TabIcons.curve(OFF_POP, t) : 1f;
+		float scale = pop * (1f + 0.08f * iconLift.target(hovered && lively ? 1f : 0f).get());
+		if (turn == 0f && scale == 1f) {
+			Render2D.icon(ctx, icon, cx, cy, 8.5f, color);
+			return;
+		}
+		Matrix3x2fStack m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate(cx, cy);
+		if (turn != 0f) m.rotate(turn * DEG);
+		m.scale(scale, scale);
+		m.translate(-cx, -cy);
+		Render2D.icon(ctx, icon, cx, cy, 8.5f, color);
+		m.popMatrix();
+	}
+
+	private void startMotion(int kind, long now) {
+		motion = kind;
+		motionSince = now;
+	}
+
+	/** Seconds into the icon's motion, or -1 when none plays. */
+	private float motionTime(long now) {
+		if (motionSince == 0L) return -1f;
+		float t = (now - motionSince) / 1.0e9f;
+		if (t < MOTION) return t;
+		motionSince = 0L;
+		return -1f;
 	}
 
 	/**

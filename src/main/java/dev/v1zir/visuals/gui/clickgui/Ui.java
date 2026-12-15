@@ -94,13 +94,19 @@ public final class Ui {
 		Render2D.outline(ctx, x, y, w, h, CELL_RADIUS, 1f, rim);
 	}
 
-	/** Toggle switch: a grey track that fills with the accent as t goes from 0 (off) to 1 (on), a white knob sliding over. */
+	/**
+	 * Toggle switch: a grey track that fills with the accent as t goes from 0 (off) to 1 (on), a white knob sliding over
+	 * and stretching a little on its way, as if pulled across.
+	 */
 	static void toggle(DrawContext ctx, float x, float y, float t, float hover) {
 		float r = SWITCH_H / 2f;
 		int off = ColorUtil.withAlpha(0xFFFFFF, Math.round(52 + 16 * hover));
 		Render2D.round(ctx, x, y, SWITCH_W, SWITCH_H, r, ColorUtil.lerp(off, Theme.accent(), t));
 		float kx = x + r + t * (SWITCH_W - SWITCH_H);
-		Render2D.circle(ctx, kx, y + r, r - 1.25f, 0xFFFFFFFF);
+		float kr = r - 1.25f;
+		float stretch = 12f * t * (1f - t);
+		if (stretch < 0.05f) Render2D.circle(ctx, kx, y + r, kr, 0xFFFFFFFF);
+		else Render2D.round(ctx, kx - kr - stretch / 2f, y + r - kr, 2f * kr + stretch, 2f * kr, kr, 0xFFFFFFFF);
 	}
 
 	/** Small key chip ("RShift") on a quiet plate; returns its width. */

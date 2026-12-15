@@ -213,6 +213,47 @@ public final class Icons {
 	public static final int KEY_ROUND = 0xe4a3;
 	public static final int CLIPBOARD_PASTE = 0xe3e8;
 
+	// Pieces of the click GUI's tab icons (TabIcons), so each can move on its own. Stroked from Lucide's SVGs into the
+	// font beside the whole icons; unlike those they keep the SVG's 24-unit grid: draw them with Render2D.iconPiece.
+	public static final int EYE_LID = 0xf200;
+	public static final int EYE_PUPIL = 0xf201;
+	/** The sword whose tip points up to the left. */
+	public static final int SWORDS_LEFT = 0xf202;
+	/** The sword behind it, its blade broken off where the other one crosses... */
+	public static final int SWORDS_RIGHT = 0xf203;
+	/** ...and the rest of that blade, shown while the swords are apart. */
+	public static final int SWORDS_RIGHT_MIDDLE = 0xf204;
+	public static final int CLOUD_SUN_RAY_NW = 0xf205;
+	public static final int CLOUD_SUN_RAY_N = 0xf206;
+	public static final int CLOUD_SUN_RAY_NE = 0xf207;
+	public static final int CLOUD_SUN_RAY_E = 0xf208;
+	public static final int CLOUD_SUN_SUN = 0xf209;
+	public static final int CLOUD_SUN_CLOUD = 0xf20a;
+	public static final int DASHBOARD_TOP_LEFT = 0xf20b;
+	public static final int DASHBOARD_TOP_RIGHT = 0xf20c;
+	public static final int DASHBOARD_BOTTOM_RIGHT = 0xf20d;
+	public static final int DASHBOARD_BOTTOM_LEFT = 0xf20e;
+	public static final int SWORD_WHOLE = 0xf20f;
+	public static final int SHIRT_WHOLE = 0xf210;
+	public static final int PERSON_HEAD = 0xf211;
+	public static final int PERSON_ARM_LEFT = 0xf212;
+	public static final int PERSON_ARM_RIGHT = 0xf213;
+	public static final int PERSON_BODY = 0xf214;
+	public static final int PERSON_LEGS = 0xf215;
+	public static final int PAW_TOE_1 = 0xf216;
+	public static final int PAW_TOE_2 = 0xf217;
+	public static final int PAW_TOE_3 = 0xf218;
+	public static final int PAW_PAD = 0xf219;
+	public static final int SMILE_FACE = 0xf21a;
+	public static final int SMILE_EYE_LEFT = 0xf21b;
+	public static final int SMILE_EYE_RIGHT = 0xf21c;
+	public static final int SMILE_MOUTH = 0xf21d;
+	public static final int LAYERS_TOP = 0xf21e;
+	public static final int LAYERS_MIDDLE = 0xf21f;
+	public static final int LAYERS_BOTTOM = 0xf220;
+	public static final int SETTINGS_GEAR = 0xf221;
+	public static final int SETTINGS_HUB = 0xf222;
+
 	private static final Int2ObjectOpenHashMap<String> STRINGS = new Int2ObjectOpenHashMap<>();
 
 	private Icons() {
