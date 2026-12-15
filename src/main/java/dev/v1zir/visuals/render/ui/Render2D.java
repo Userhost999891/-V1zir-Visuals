@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.render.ui;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.V1zirPipelines;
 import dev.v1zir.visuals.render.font.AtlasTexture;
@@ -291,6 +292,37 @@ public final class Render2D {
 	public static void pane(DrawContext ctx, float x, float y, float w, float h, float radius, int faceTint, int edgeTint) {
 		glass(ctx, x, y, w, h, radius, 0, ShapeElement.PANE, faceTint, 0f);
 		if (BackdropBlur.available()) glass(ctx, x, y, w, h, radius, 0, ShapeElement.PANE_EDGE, edgeTint, 0f);
+	}
+
+	/**
+	 * Liquid glass of one widget as LiquidGlassMC (ReGlass) draws it, the Glass style's buttons, sliders, fields and
+	 * inventories: the world behind, only softened, bent in along a rounded edge with its colours split there, its rim
+	 * catching the light. hover (0 to 1) lights it up, most along the rim, and grows it a little, as focus does; tint
+	 * lies over it as ReGlass's does (its alpha the strength); corners (CORNER_*) rounds only those (0: all). False
+	 * without the world behind it to show (the Normal style, a menu without a wallpaper): nothing is drawn then, the
+	 * caller draws a surface of its own.
+	 */
+	public static boolean reglass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int tint, float hover,
+								  float focus) {
+		if (!BackdropBlur.available()) return false;
+		if (w <= 0 || h <= 0 || alpha <= 0.01f) return true;
+		Matrix3x2f pose = pose(ctx);
+		ScreenRect scissor = scissor(ctx);
+		float pad = ShapeElement.REGLASS_PAD;
+		ScreenRect bounds = bounds(x - pad, y - pad, w + pad * 2, h + pad * 2, pose, scissor);
+		if (bounds == null) return true;
+		// The edge bends in the world from up to 9 % of the screen's height further in (past a small widget's far side,
+		// with the dispersion), so the blur must be ready that far around it.
+		float reach = pad + 0.09f * V1zir.mc().getWindow().getScaledHeight();
+		ScreenRect sampled = bounds(x - reach, y - reach, w + reach * 2, h + reach * 2, pose, null);
+		BackdropBlur.request(sampled != null ? sampled : bounds);
+		// Hover travels in the softness channel and focus in the mode byte, both in hundredths; the fade of the whole
+		// screen in the thickness channel, as glass() sends it.
+		float softness = 100f * Math.max(0f, Math.min(1f, hover));
+		int mode = Math.round(100f * Math.max(0f, Math.min(1f, focus)));
+		submit(ctx, new ShapeElement(V1zirPipelines.REGLASS, BackdropBlur.softSetup(), pose, scissor, bounds,
+			x, y, w, h, radius, softness, GLASS_FADE * alpha, mode, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
+		return true;
 	}
 
 	/** glass() with the softness channel given: the tab's or the pill's width of a melted shape (ShapeElement.tabMask). */

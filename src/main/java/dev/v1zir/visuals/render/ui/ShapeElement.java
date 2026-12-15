@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.render.ui;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import dev.v1zir.visuals.render.V1zirPipelines;
 import dev.v1zir.visuals.util.ColorUtil;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
@@ -80,6 +81,12 @@ public record ShapeElement(
 		return 80 + Math.max(0, Math.min(46, Math.round(merge * 4f)));
 	}
 
+	/**
+	 * How far the quad of a REGLASS shape (Render2D.reglass) reaches past it: hover and focus grow the glass by up to four
+	 * framebuffer pixels, and its edge is anti-aliased over one more.
+	 */
+	public static final float REGLASS_PAD = 5f;
+
 	/** How far the quad reaches past the shape: a shadow fades out exactly at its softness, edges need room to anti-alias. */
 	public static float padding(int mode, float softness) {
 		return (mode & 7) == SHADOW ? Math.max(softness, 0.5f) + 0.25f : 2f;
@@ -87,7 +94,8 @@ public record ShapeElement(
 
 	@Override
 	public void setupVertices(VertexConsumer vertices) {
-		float pad = padding(mode, softness);
+		// REGLASS carries hover and focus where the other shapes have their softness and mode.
+		float pad = pipeline == V1zirPipelines.REGLASS ? REGLASS_PAD : padding(mode, softness);
 		float hw = width * 0.5f;
 		float hh = height * 0.5f;
 		float cx = x + hw;

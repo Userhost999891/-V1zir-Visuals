@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.gui.messages;
 
 import dev.v1zir.visuals.chat.Messages;
+import dev.v1zir.visuals.gui.custom.CustomUi;
 import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
@@ -90,6 +91,9 @@ public final class MessagesUi {
 		return dx * dx + dy * dy <= r * r;
 	}
 
+	/** The round button's name on liquid glass: white, with a soft shadow over the world. */
+	private static final Render2D.TextStyle PAUSE_LABEL = Render2D.TextStyle.of(0xFFFFFFFF).shadow(0x70000000);
+
 	/** A round frosted button like the main menu's, with its name under it and the unread count on its corner. */
 	private static void renderPauseButton(DrawContext ctx, Screen screen, int mouseX, int mouseY) {
 		if (Messages.service() == null) return;
@@ -99,6 +103,16 @@ public final class MessagesUi {
 		ButtonWidget key = pauseKey.get();
 		boolean focused = key != null && key.isFocused();
 		float h = HOVER.target(overPauseButton(screen, mouseX, mouseY) || focused ? 1f : 0f).get();
+		if (CustomUi.liquidGlass() && CustomUi.buttons()) {
+			// In the Glass style a round button of LiquidGlassMC's liquid glass, as the pause menu's other buttons are.
+			float d0 = r0 * 2f;
+			Render2D.reglass(ctx, cx - r0, cy - r0, d0, d0, r0, 0, 0, h, focused ? 1f : 0f);
+			Render2D.icon(ctx, Icons.MESSAGE_CIRCLE, cx, cy, r0 * 0.95f, 0xFFFFFFFF);
+			badge(ctx, cx + r0 * 0.72f, cy - r0 * 0.72f, Messages.unread());
+			SdfFont font = Fonts.medium();
+			Render2D.textCentered(ctx, font, "Messages", cx, Render2D.middle(font, cy + r0 + 8f, 6.2f), 6.2f, PAUSE_LABEL);
+			return;
+		}
 		float r = r0 * (1f + 0.05f * h);
 		float d = r * 2f;
 		Render2D.shadow(ctx, cx - r, cy - r + 1.5f + h, d, d, r, r * 0.8f, ColorUtil.withAlpha(0x000000, Math.round(80 + 25 * h)));

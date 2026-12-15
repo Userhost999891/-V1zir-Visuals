@@ -16,6 +16,7 @@ import dev.v1zir.visuals.controller.Controller;
 import dev.v1zir.visuals.gui.hud.ScoreboardHud;
 import dev.v1zir.visuals.gui.EntityPicture;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.custom.CustomUi;
 import dev.v1zir.visuals.gui.menu.AddAccountScreen;
 import dev.v1zir.visuals.gui.menu.BootScreen;
 import dev.v1zir.visuals.gui.loading.LoadingScreen;
@@ -134,6 +135,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.screen.CreditsScreen;
@@ -153,6 +155,7 @@ import net.minecraft.text.Text;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
 import net.minecraft.client.input.MouseInput;
@@ -1514,6 +1517,42 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			crop(shot, "effects", at[0], at[1], 150f * at[2], 90f * at[2]);
 		}
 		context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(Theme.Style.GLASS.title()));
+		// The Glass style's inventory is LiquidGlassMC's: the pointer on a slot lights its cell of glass up.
+		context.waitTicks(2);
+		float[] slot = context.computeOnClient(client -> {
+			HandledScreenAccessor panel = (HandledScreenAccessor) client.currentScreen;
+			Slot first = ((HandledScreen<?>) client.currentScreen).getScreenHandler().slots.get(36);
+			float scale = (float) client.getWindow().getScaleFactor();
+			return new float[]{(panel.v1zir$x() + first.x + 8) * scale, (panel.v1zir$y() + first.y + 8) * scale};
+		});
+		context.getInput().setCursorPos(slot[0], slot[1]);
+		context.waitTicks(10);
+		context.takeScreenshot("custom-inventory-glass-hover");
+		context.setScreen(() -> null);
+
+		// The pause menu in the Glass style: LiquidGlassMC's buttons over the world, which is neither blurred nor
+		// darkened; the pointer on the first button lights it up.
+		context.waitTicks(2);
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitTicks(10);
+		context.takeScreenshot("pause-glass");
+		float[] button = context.computeOnClient(client -> {
+			float scale = (float) client.getWindow().getScaleFactor();
+			if (client.currentScreen != null) {
+				for (Element element : client.currentScreen.children()) {
+					if (element instanceof ButtonWidget b && b.visible) {
+						return new float[]{(b.getX() + b.getWidth() / 2f) * scale, (b.getY() + b.getHeight() / 2f) * scale};
+					}
+				}
+			}
+			return new float[]{640f, 200f};
+		});
+		context.getInput().setCursorPos(button[0], button[1]);
+		context.waitTicks(10);
+		context.takeScreenshot("pause-glass-hover");
+		String pause = context.computeOnClient(client -> client.currentScreen == null ? "no screen"
+			: client.currentScreen.getClass().getSimpleName() + ", world clear: " + CustomUi.clearsBackground(client.currentScreen));
+		System.out.println("V1ZIR-GLASS pause menu: " + pause);
 		context.setScreen(() -> null);
 	}
 

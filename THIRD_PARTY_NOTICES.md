@@ -100,3 +100,16 @@ are left out. They wave on this mod's own cape chain (CapeChain), written to mov
 bkclient's Gravity setting as Cape gravity); keeping the cape from folding and swaying it sideways apart from the rest,
 settling on its own, are this mod's own. bkclient's cape code itself is not used (it is the WaveyCapes mod's, by tr7zw, whose licence does not allow putting it in another mod). The characters depict internet meme characters; their names
 are shown as they are commonly known.
+
+## Code adapted from LiquidGlassMC
+
+The Glass style's liquid glass widgets are adapted from **LiquidGlassMC** (ReGlass) 1.0.0 by **RedxAx and Okil6**,
+used under the **MIT licence**, whose text ships as `LICENSE-LiquidGlassMC.txt`, in this repository and in the mod's
+jar. (Its own licence file leaves the copyright line as the template's placeholder; the holders are named as the mod
+names its authors.)
+
+| Part of Aesthetic Visuals | Adapted from LiquidGlassMC's | Changes |
+| --- | --- | --- |
+| The liquid glass of one widget (`shaders/core/gui_reglass.fsh`, `Render2D.reglass`) | `liquid_glass_gui.fsh` (the rounded box's distance and normal, the refraction through a rounded edge with its dispersion, the Fresnel and glare along the rim, the hover light and the growth on hover and focus) with its default settings (`ReGlassConfig`) | One widget per quad in the game's GUI renderer instead of every widget of a screen in one full-screen pass (no melting of neighbouring widgets, no shadows, which it leaves off by default); blended over what is under it; the world behind is this mod's backdrop blur (its quarter-size step) instead of its 12 pixel Gaussian. |
+| Hover and focus easing (`render/ui/GlassFade`) | `LiquidGlassUniforms` (each widget's hover and focus eased by its box over 0.12 and 0.18 seconds) | Boxes not drawn for a second are forgotten. |
+| The Glass style's buttons, sliders, text fields, inventory panel, slots, slot highlight, and the pause menu and inventories leaving the world clear (`gui/custom/CustomUi`, `ScreenMixin`) | `DrawContextMixin`, `SliderWidgetMixin`, `EditBoxMixin`, `SearchBarGlass`, `AbstractContainerScreenMixin`, `ContainerGlass` and `ScreenMixin` (the shapes, sizes, radii and tints of each, the slider's knob cutting its track) | Drawn through this mod's Custom UI with its SDF labels; the slider's track cut in two pieces with square ends instead of a subtracted distance field; the slot highlight fades on this mod's spring; only the pause menu and the inventories this mod restyles leave the world clear; no creative tabs, recipe book, chat, hotbar or loading screen glass. |

@@ -17,7 +17,7 @@ import net.minecraft.client.render.VertexFormats;
  * GUI pipelines go through vanilla's GuiRenderer (so they sort and layer like vanilla
  * elements); per-element parameters travel in vertex attributes:
  * <pre>
- *   SHAPE / GLASS (entity vertex format)
+ *   SHAPE / GLASS / REGLASS (entity vertex format)
  *     UV0    float2  position relative to the shape centre (GUI px)
  *     UV1    short2  half size * 8
  *     UV2    short2  corner radius * 8, softness * 8
@@ -57,6 +57,20 @@ public final class V1zirPipelines {
 		.withLocation(V1zir.id("pipeline/gui_glass"))
 		.withVertexShader(V1zir.id("core/gui_shape"))
 		.withFragmentShader(V1zir.id("core/gui_glass"))
+		.withVertexFormat(VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS)
+		.withSampler("Sampler0")
+		.withUniform("V1zirGui", UniformType.UNIFORM_BUFFER)
+		.withCull(false)
+		.build();
+
+	/**
+	 * Liquid glass of one widget in the Glass style, adapted from LiquidGlassMC (Render2D.reglass); the SHAPE layout
+	 * with softness carrying hover * 100 and the mode byte focus * 100.
+	 */
+	public static final RenderPipeline REGLASS = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+		.withLocation(V1zir.id("pipeline/gui_reglass"))
+		.withVertexShader(V1zir.id("core/gui_shape"))
+		.withFragmentShader(V1zir.id("core/gui_reglass"))
 		.withVertexFormat(VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS)
 		.withSampler("Sampler0")
 		.withUniform("V1zirGui", UniformType.UNIFORM_BUFFER)
@@ -582,6 +596,7 @@ public final class V1zirPipelines {
 		registered = true;
 		RenderPipelines.register(SHAPE);
 		RenderPipelines.register(GLASS);
+		RenderPipelines.register(REGLASS);
 		RenderPipelines.register(IMAGE);
 		RenderPipelines.register(TEXT);
 		RenderPipelines.register(TEXT_LIQUID);

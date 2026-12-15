@@ -66,8 +66,13 @@ jobs:
           sig() { javap -p -cp "$jar" "$@" 2>&1 || true; }
           code() { javap -c -p -cp "$jar" "$1" 2>&1 | awk -v m="$2" 'index($0, " " m "(") && /\(/ {p=1} p {print} p && /^$/ {p=0}'; }
           classes() { unzip -Z1 "$jar" | grep -E "$1" | grep '\.class$' | sed 's/\.class$//; s#/#.#g'; }
-          # Add sig/code/classes lines here when a change needs the game's own signatures; none is needed now.
+          # Add sig/code/classes lines here when a change needs the game's own signatures.
           sig net.minecraft.client.MinecraftClient | head -5
+          # Where the game draws a screen's blur and darkening over the world (the Glass style leaves it clear).
+          sig net.minecraft.client.gui.screen.Screen | grep -i "background\|blur\|darken"
+          code net.minecraft.client.gui.screen.Screen renderBackground
+          code net.minecraft.client.gui.screen.ingame.HandledScreen renderBackground
+          code net.minecraft.client.gui.screen.GameMenuScreen renderBackground
 
   production:
     name: Production client

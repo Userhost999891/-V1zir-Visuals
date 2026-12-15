@@ -22,7 +22,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Custom UI inventory: the vanilla container texture is replaced by a Theme-style panel with
- * rounded slot frames. Only screens whose background is nothing but the texture (plus the player
+ * rounded slot frames (in the Glass style LiquidGlassMC's: a pane of liquid glass with a glass cell under every slot,
+ * over the world, which is not darkened). Only screens whose background is nothing but the texture (plus the player
  * model in the survival inventory) are restyled, so no vanilla element is lost.
  */
 public final class CustomInventory {
@@ -51,9 +52,17 @@ public final class CustomInventory {
 		String s = text.getString();
 		SdfFont font = Fonts.semibold();
 		if (!GameToasts.covers(font, s)) return false;
-		Render2D.textMiddle(ctx, font, s, x, y + 3.5f, 8f, labelColor());
+		if (CustomUi.liquidGlass()) {
+			// Over liquid glass, which shows the world as it is, a soft shadow keeps the label readable on a bright sky.
+			GLASS_LABEL.color = labelColor();
+			Render2D.textMiddle(ctx, font, s, x, y + 3.5f, 8f, GLASS_LABEL);
+		} else {
+			Render2D.textMiddle(ctx, font, s, x, y + 3.5f, 8f, labelColor());
+		}
 		return true;
 	}
+
+	private static final Render2D.TextStyle GLASS_LABEL = new Render2D.TextStyle().shadow(0x70000000);
 
 	/** Replaces drawBackground: panel, slot frames and, in the survival inventory, the player model. */
 	public static void drawBackground(DrawContext ctx, Screen screen, ScreenHandler handler, int x, int y, int width, int height,

@@ -68,9 +68,12 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   jak soczewka załamuje świat za nią i odbija niebo u góry; panele HUD i menu z oszronionego szkła: świat za nimi
   rozproszony szronem, mleczna mgiełka i cienki odcień dla czytelności, a zaokrąglona krawędź tafli lekko załamuje
   światło i łapie blask; okrągłe przyciski menu i powiadomienia ekranu blokady z płynnego szkła (liquid glass) – gruba,
-  przezroczysta soczewka; domyślny) albo Normal (pełna, matowa czerń bez prześwitu), edytor motywu, animacje
-  otwierania (Normal, 3D) i zamykania (Fade out, **3D Frost** – okno pęka jak szkło),
-  skala interfejsu, karty Main Menu i Custom UI oraz sekcja **Performance**.
+  przezroczysta soczewka; przyciski, suwaki, pola tekstowe, ekwipunek (tafla szkła z komórką szkła pod każdym slotem)
+  i menu pauzy (Esc) z liquid glass z **LiquidGlassMC** – świat za nimi bez przyciemnienia, krawędź załamuje go
+  z rozszczepieniem kolorów, a najechanie rozświetla szkło; domyślny) albo Normal (pełna, matowa czerń bez prześwitu),
+  edytor motywu, animacje otwierania (Normal, **3D window** – okno jak fizyczna tafla przylatuje w świecie, pływa
+  i da się je klikać już w locie) i zamykania (Fade out, Shatter – okno pęka jak szkło, 3D window – odlatuje; Esc
+  i prawy Shift zamykają z tą animacją), skala interfejsu, karty Main Menu i Custom UI oraz sekcja **Performance**.
 
 ### Visuals
 View Model, Swing Animations, Hand Chams (zabarwienie albo świecący obrys), Zoom (C), Free Look (Left Alt), Camera Tweaks
@@ -374,4 +377,7 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
   Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember, Emotes
   (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient, Characters, pety z modelami i kosmetyki
   z bkclient (z jego modelami, teksturami i animacjami postaci, petów i kosmetyków).
+- **LiquidGlassMC** (ReGlass) autorstwa **RedxAx i Okil6**, licencja MIT (`LICENSE-LiquidGlassMC.txt`): liquid glass
+  przycisków, suwaków, pól tekstowych, ekwipunku i menu pauzy w stylu Glass jest zaadaptowany z jego shadera
+  i ustawień, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`).
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.mixin;
 
 import dev.v1zir.visuals.controller.Targets;
+import dev.v1zir.visuals.gui.custom.CustomUi;
 import dev.v1zir.visuals.gui.loading.Backdrop;
 import dev.v1zir.visuals.gui.menu.ScreenTransition;
 import dev.v1zir.visuals.module.ModuleManager;
@@ -26,7 +27,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Menus opened outside a world (options, world list, server list...) show the home screen's wallpaper instead of the
  * vanilla rotating panorama (the PS5 style's backdrop with that style theme), and a screen opened from the main menu
- * comes in out of a dark veil from a slight zoom ({@link ScreenTransition}).
+ * comes in out of a dark veil from a slight zoom ({@link ScreenTransition}). In the Glass style the pause menu and the
+ * inventories leave the world behind them clear.
  */
 @Mixin(Screen.class)
 public abstract class ScreenMixin {
@@ -79,6 +81,21 @@ public abstract class ScreenMixin {
 		v1zir$entering = false;
 		context.getMatrices().popMatrix();
 		Render2D.rect(context, 0f, 0f, width, height, ColorUtil.withAlpha(0x000000, Math.round(200f * v1zir$veil)));
+	}
+
+	/**
+	 * The Glass style over a world: the pause menu and the restyled inventories leave the world as it is, neither blurred
+	 * nor darkened, as LiquidGlassMC's screens do, so their liquid glass shows it (CustomUi.clearsBackground).
+	 */
+	@Inject(method = "renderBackground(Lnet/minecraft/client/gui/DrawContext;IIF)V", at = @At("HEAD"), cancellable = true)
+	private void v1zir$clearBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
+		if (CustomUi.clearsBackground((Screen) (Object) this)) ci.cancel();
+	}
+
+	/** The darkening an inventory may draw on its own over the world (where the game has it apart from renderBackground). */
+	@Inject(method = "renderInGameBackground(Lnet/minecraft/client/gui/DrawContext;)V", at = @At("HEAD"), cancellable = true, require = 0)
+	private void v1zir$clearInGameBackground(DrawContext context, CallbackInfo ci) {
+		if (CustomUi.clearsBackground((Screen) (Object) this)) ci.cancel();
 	}
 
 	@Inject(method = "renderPanoramaBackground", at = @At("HEAD"), cancellable = true)

@@ -96,10 +96,6 @@ public final class BackdropBlur {
 	public static void request(ScreenRect bounds) {
 		requested = true;
 		if (fullFrame) return;
-		if (regionCount == MAX_REGIONS) {
-			fullFrame = true;
-			return;
-		}
 		Window window = V1zir.mc().getWindow();
 		int scale = window.getScaleFactor();
 		int height = window.getFramebufferHeight();
@@ -107,6 +103,10 @@ public final class BackdropBlur {
 		int y0 = height - bounds.getBottom() * scale;
 		int x1 = bounds.getRight() * scale;
 		int y1 = height - bounds.getTop() * scale;
+		// Inside an area already asked for (an inventory's slots in its panel): nothing more to blur.
+		for (int i = 0; i < regionCount * 4; i += 4) {
+			if (x0 >= regions[i] && y0 >= regions[i + 1] && x1 <= regions[i + 2] && y1 <= regions[i + 3]) return;
+		}
 		if (regionCount == MAX_REGIONS) {
 			// Full: the panel joins the region that grows least by it (never the whole frame for one panel more).
 			int best = 0;
