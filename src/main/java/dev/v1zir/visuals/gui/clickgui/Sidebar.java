@@ -23,12 +23,12 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Left column of the window, its full height as in bkclient's dark window: the logo and name at the top, the search
- * field under them, then the tabs in two groups (Modules and Library, labelled when there is room) with Settings
- * pinned at the bottom above the profile footer. A flat plate glides (spring) to the selected tab, whose icon takes
- * the accent; the others lighten on hover. Each tab shows how many of its modules are on as a plain number. On short
- * windows the rows get a little lower so that every tab always fits, never overlapping. The footer (player and config
- * profile) opens the {@link ProfileMenu}.
+ * Left column of the window, below its bar (which holds the logo and the name): the search field at the top, then
+ * the tabs in two groups (Modules and Library, labelled when there is room) with Settings pinned at the bottom above
+ * the profile footer. A flat plate glides (spring) to the selected tab, whose icon takes the accent; the others
+ * lighten on hover. Each tab shows how many of its modules are on as a plain number. On short windows the rows get a
+ * little lower so that every tab always fits, never overlapping. The footer (player and config profile) opens the
+ * {@link ProfileMenu}.
  */
 final class Sidebar {
 	private static final Category[] TABS = Category.values();
@@ -37,7 +37,8 @@ final class Sidebar {
 	private static final int SETTINGS = Category.SETTINGS.ordinal();
 	/** Tabs listed from the top (all but the pinned Settings). */
 	private static final int LISTED = TABS.length - 1;
-	private static final float BRAND_H = 20f;
+	/** Room above the search field. */
+	private static final float BRAND_H = 3f;
 	private static final float SEARCH_H = 15f;
 	/** Top of the first tab (or of the first group label) below the search field. */
 	private static final float TABS_TOP = BRAND_H + SEARCH_H + 7f;
@@ -50,7 +51,6 @@ final class Sidebar {
 	private static final float FOOTER = 24f;
 	private static final String PLACEHOLDER = "Search";
 	private static final String SHORTCUT = "Ctrl F";
-	private static final String BRAND = "Aesthetic Visuals";
 
 	/** Top of the selection plate relative to the sidebar, so it can glide to the pinned Settings tab too. */
 	private final Anim plate = new Anim(0f, 16f);
@@ -152,7 +152,6 @@ final class Sidebar {
 		layout(h, footer);
 		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Ui.glass() ? 0x0CFFFFFF : 0x08FFFFFF);
 
-		renderBrand(ctx);
 		renderSearch(ctx, mx, my, search, searchFocused);
 
 		float tx = x + 5f;
@@ -203,14 +202,6 @@ final class Sidebar {
 		}
 		if (footer) renderFooter(ctx, x, y + h - FOOTER, w, mx, my);
 		else Render2D.textMiddle(ctx, Fonts.regular(), version, x + 9f, y + h - 9f, 5f, Theme.textFaint());
-	}
-
-	/** The logo and the client's name. */
-	private void renderBrand(DrawContext ctx) {
-		float mid = y + 4f + (BRAND_H - 4f) / 2f;
-		float logo = 11f;
-		Logo.drawGui(ctx, x + 8f, mid - logo / 2f, logo);
-		Render2D.textMiddle(ctx, Fonts.semibold(), BRAND, x + 23f, mid, 6.3f, Theme.text());
 	}
 
 	/** The search field under the name: typing anywhere in the window searches too. */

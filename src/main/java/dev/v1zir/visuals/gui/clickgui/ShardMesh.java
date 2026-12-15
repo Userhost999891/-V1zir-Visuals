@@ -8,7 +8,7 @@ import java.nio.ByteBuffer;
 import java.util.Random;
 
 /**
- * Splits the window into glass shards for the 3D Frost close: a spider-web crack pattern around the impact
+ * Splits the window into glass shards for the Shatter close: a spider-web crack pattern around the impact
  * point (jittered spokes crossed by jittered rings), each cell clipped to the window and fanned into
  * triangles from its centre. Built once per close into one GPU buffer; gui_shards.vsh animates it.
  * Vertex layout (POSITION_TEXTURE_COLOR, 24 bytes): position xy and rim weight, the shard centre, four random bytes.

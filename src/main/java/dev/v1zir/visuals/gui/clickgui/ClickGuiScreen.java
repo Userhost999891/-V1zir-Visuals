@@ -2,6 +2,7 @@ package dev.v1zir.visuals.gui.clickgui;
 
 import dev.v1zir.visuals.render.winter.WinterGui;
 import com.google.gson.JsonObject;
+import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.controller.Targets;
 import dev.v1zir.visuals.discord.DiscordNotes;
@@ -24,6 +25,7 @@ import dev.v1zir.visuals.render.FrameUniforms;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
+import dev.v1zir.visuals.render.ui.Logo;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
@@ -44,10 +46,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The click GUI: one compact black window over the world, in the manner of bkclient's dark one. The sidebar runs
- * its full height (logo, search, the tabs, the profile); the selected tab's title and filters head the content, its
- * modules below as a grid of cards. A card's settings slide in as a column on the right. The Settings tab holds the
- * theme editor and the GUI's own options, and the HUD editor is reached from the Hud tab.
+ * The click GUI: one compact black window over the world, in the manner of bkclient's dark one. Its bar holds the
+ * logo, the client's name and the page, and the buttons that close it; dragging the bar moves the window (a double
+ * click puts it back in the middle). The sidebar runs down its left (search, the tabs, the profile); the selected
+ * tab's title and filters head the content, its modules below as a grid of cards. A card's settings slide in as a
+ * column on the right. The Settings tab holds the theme editor and the GUI's own options, and the HUD editor is
+ * reached from the Hud tab.
+ * <p>
+ * With the 3D window (ClickGuiModule) the window is a pane of glass floating in the world in front of you
+ * ({@link FloatingWindow}, drawn by {@link WindowTransition}): it flies in, hovers, swings as it is dragged and flies
+ * off as the GUI closes. The pointer is taken onto the pane wherever it is, so all of it stays clickable as it moves.
  * <p>
  * Switching tabs slides the content in from the side the new tab lies on. Resting on a card brings up
  * a tooltip; its star makes it a favourite. The sidebar footer opens the config profiles. Keys: arrows
@@ -56,11 +64,15 @@ import java.util.Map;
  */
 public final class ClickGuiScreen extends Screen {
 	private static final Category[] TABS = Category.values();
-	/** Height of the content's header row (title, count, filters), and the margin above it. */
+	/** Height of the content's header row (title, count, filters). */
 	private static final float HEADER = 20f;
-	private static final float TOP = 8f;
 	/** Size of the content's title. */
 	private static final float TITLE = 9f;
+	/** Height of the window's bar, and of its buttons, their width and the close button's red. */
+	private static final float BAR = 17f;
+	private static final float BUTTON_W = 15f;
+	private static final float BUTTON_H = 11f;
+	private static final int CLOSE_RED = 0xE5484D;
 	/** Height of the Edit layout button in the Hud tab's header. */
 	private static final float EDIT_H = 16f;
 	/** Size of the Discord button at the header's right end, and Discord's colour. */
@@ -79,6 +91,9 @@ public final class ClickGuiScreen extends Screen {
 	private static final Map<Category, String> SUBS = new EnumMap<>(Category.class);
 	/** Selected tab (Category ordinal); static so it is remembered between openings. */
 	private static int tab;
+	/** Where the window was dragged to, from the middle (window space); kept between openings and saved. */
+	private static float offsetX;
+	private static float offsetY;
 
 	private final List<ModuleCard> cards = new ArrayList<>();
 	private final ModuleGrid[] grids = new ModuleGrid[TABS.length];
@@ -97,6 +112,25 @@ public final class ClickGuiScreen extends Screen {
 	private final Anim editButtonHover = new Anim(0f, 22f);
 	private final Anim doneHover = new Anim(0f, 22f);
 	private final Anim discordHover = new Anim(0f, 22f);
+	private final Anim closeHover = new Anim(0f, 22f);
+	private final Anim minimiseHover = new Anim(0f, 22f);
+	/** The window as a pane floating in the world (the 3D window), and whether this frame drew it so. */
+	private final FloatingWindow body = new FloatingWindow();
+	private boolean floatingNow;
+	/** The pointer taken onto the window (screen GUI coordinates), and that in window space for an input event. */
+	private double pointerX;
+	private double pointerY;
+	private double eventX;
+	private double eventY;
+	private final double[] point = new double[2];
+	private final float[] rect = new float[5];
+	/** Dragging the window by its bar: where the drag began (screen) and the offset then; when the bar was last pressed. */
+	private boolean draggingBar;
+	private double grabX;
+	private double grabY;
+	private float grabOffsetX;
+	private float grabOffsetY;
+	private long barPressedAt;
 	/** 1 or -1 right after a tab switch (the side the new tab lies on), springing to 0: the content slides in. */
 	private final Anim tabSlide = new Anim(0f, 12f);
 	private final CardTooltip tooltip = new CardTooltip();
@@ -148,6 +182,10 @@ public final class ClickGuiScreen extends Screen {
 	private float sideW;
 	private float editX;
 	private float editW;
+	/** The bar's buttons: their top, and the left of each. */
+	private float buttonY;
+	private float closeX;
+	private float minimiseX;
 	/** The Discord button's top left corner. */
 	private float discordX;
 	private float discordY;
@@ -241,17 +279,22 @@ public final class ClickGuiScreen extends Screen {
 		float sw = spaceW();
 		float sh = spaceH();
 		winW = Math.min(sw - 16f, Math.max(400f, Math.min(620f, sw * 0.6f)));
-		winH = Math.min(sh - 16f, Math.max(256f, Math.min(380f, sh * 0.7f)));
-		winX = Math.round((sw - winW) / 2f);
-		winY = Math.round((sh - winH) / 2f);
+		winH = Math.min(sh - 16f, Math.max(270f, Math.min(396f, sh * 0.72f)));
+		float baseX = (sw - winW) / 2f;
+		float baseY = (sh - winH) / 2f;
+		// Where its bar dragged it, never so far that the bar leaves the screen.
+		offsetX = Math.max(-(baseX + winW - 80f), Math.min(sw - 80f - baseX, offsetX));
+		offsetY = Math.max(-baseY, Math.min(sh - BAR - 6f - baseY, offsetY));
+		winX = Math.round(baseX + offsetX);
+		winY = Math.round(baseY + offsetY);
 		sideW = Sidebar.width(winW);
 		contentX = winX + INSET + sideW + 10f;
-		contentY = winY + TOP;
+		contentY = winY + BAR + 1f;
 		contentW = winX + winW - 10f - contentX;
-		contentH = winH - TOP - 8f;
+		contentH = winY + winH - 8f - contentY;
 	}
 
-	/** Window rectangle in screen GUI coordinates (x, y, w, h), for the transitions. */
+	/** Window rectangle in screen GUI coordinates (x, y, w, h) and the window's scale, for the transitions. */
 	void windowRect(float[] out) {
 		layout();
 		float s = baseScale();
@@ -259,6 +302,42 @@ public final class ClickGuiScreen extends Screen {
 		out[1] = height / 2f + (winY - spaceH() / 2f) * s;
 		out[2] = winW * s;
 		out[3] = winH * s;
+		out[4] = s;
+	}
+
+	/** The window as a pane in the world (the 3D window). */
+	FloatingWindow body() {
+		return body;
+	}
+
+	/** Whether the GUI's window is the 3D window (and it can be drawn so). */
+	private static boolean window3d(@Nullable ClickGuiModule gui) {
+		return gui != null && gui.animations.on() && gui.openAnimation.is(ClickGuiModule.OPEN_WINDOW) && WindowTransition.available();
+	}
+
+	/**
+	 * Takes the pointer (screen GUI coordinates) onto the window: the place on the window under it as the window is
+	 * drawn now (the 3D window may be anywhere and turned), into pointerX and pointerY.
+	 */
+	private void pointer(double mx, double my) {
+		pointerX = mx;
+		pointerY = my;
+		if (!floatingNow || client == null) return;
+		double sf = client.getWindow().getScaleFactor();
+		if (body.unproject(mx * sf, my * sf, point)) {
+			pointerX = point[0] / sf;
+			pointerY = point[1] / sf;
+		} else {
+			pointerX = -10000.0;
+			pointerY = -10000.0;
+		}
+	}
+
+	/** An input event's pointer taken onto the window, in window space (eventX, eventY). */
+	private void at(double mx, double my) {
+		pointer(mx, my);
+		eventX = toSpaceX(pointerX);
+		eventY = toSpaceY(pointerY);
 	}
 
 	// ------------------------------------------------------------------ rendering
@@ -271,8 +350,13 @@ public final class ClickGuiScreen extends Screen {
 		// How smoothly its frames come while it is open goes to the log as it closes (HitchMonitor).
 		HitchMonitor.sessionStart(hudEditor ? "HUD editor" : "Click GUI");
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-		if (!hudEditor && gui != null && gui.animations.on() && gui.openAnimation.is(ClickGuiModule.OPEN_3D)) WindowTransition.open(gui.speed());
-		else WindowTransition.finish();
+		if (!hudEditor && window3d(gui)) {
+			// The 3D window flies in; if the last one is still flying off, it comes back from where that one is.
+			FloatingWindow flying = WindowTransition.flying();
+			if (flying != null) body.continueFrom(flying);
+			else body.launch();
+		}
+		WindowTransition.finish();
 	}
 
 	@Override
@@ -301,7 +385,20 @@ public final class ClickGuiScreen extends Screen {
 		}
 		lastMouseX = mouseX;
 		lastMouseY = mouseY;
-		if (edit < 0.999f) FrameUniforms.cursor(mouseX, mouseY);
+		// The 3D window moves on before anything is drawn, so the pointer is found on it where it is now.
+		boolean threeD = window3d(gui);
+		boolean floating = threeD && gui.floating.on() && !hudEditor;
+		if (threeD && edit < 0.999f && client != null) {
+			windowRect(rect);
+			float sf = (float) client.getWindow().getScaleFactor();
+			body.alpha = 1f - edit;
+			body.update(rect[0] * sf, rect[1] * sf, rect[2] * sf, rect[3] * sf, mouseX * sf, mouseY * sf, floating, draggingBar, gui.speed());
+		}
+		// It is drawn as the pane while it hovers or moves (or fades for the HUD editor), and as it is once it stands still.
+		boolean pane = threeD && edit < 0.999f && (floating || edit > 0.001f || !body.still());
+		floatingNow = pane;
+		pointer(mouseX, mouseY);
+		if (edit < 0.999f) FrameUniforms.cursor(pointerX, pointerY);
 
 		// The blurred world behind the window, only lightly dimmed; the HUD editor shows the plain game.
 		if (gui == null || gui.dimBackground.on()) {
@@ -316,13 +413,16 @@ public final class ClickGuiScreen extends Screen {
 		Render2D.setAlpha(t * (1f - edit));
 		WinterGui.snow(ctx, width, height, 1f);
 		if (edit < 0.999f) {
-			DrawContext swing = edit < 0.001f ? WindowTransition.openTarget(mouseX, mouseY) : null;
-			if (swing != null) {
-				drawWindow(swing, mouseX, mouseY, 1f, 1f, 0f);
+			DrawContext target = pane ? WindowTransition.floatTarget(body, mouseX, mouseY) : null;
+			floatingNow = target != null;
+			if (target != null) {
+				drawWindow(target, mouseX, mouseY, 1f, 1f, 0f, false);
+			} else if (threeD) {
+				drawWindow(ctx, mouseX, mouseY, 1f - edit, 1f, 0f, true);
 			} else {
 				// Normal open: the window grows from 94 % and rises into place while it fades in.
 				float k = (0.94f + 0.06f * t) * (1f - 0.05f * edit);
-				drawWindow(ctx, mouseX, mouseY, t * (1f - edit), k, (1f - t) * 10f);
+				drawWindow(ctx, mouseX, mouseY, t * (1f - edit), k, (1f - t) * 10f, true);
 			}
 		}
 		if (edit > 0.001f) {
@@ -333,16 +433,18 @@ public final class ClickGuiScreen extends Screen {
 	}
 
 	/**
-	 * Draws the window in its own transform: scale around the screen centre and a vertical offset.
-	 * Mouse coordinates are screen coordinates.
+	 * Draws the window in its own transform: scale around the screen centre and a vertical offset. Mouse coordinates
+	 * are screen coordinates (taken onto the 3D window when it is one). shadow draws the window's own soft shadow (the
+	 * 3D window's pane casts its own).
 	 */
-	void drawWindow(DrawContext ctx, int mouseX, int mouseY, float alpha, float scale, float rise) {
+	void drawWindow(DrawContext ctx, int mouseX, int mouseY, float alpha, float scale, float rise, boolean shadow) {
 		layout();
 		float s = baseScale();
 		float sw = spaceW();
 		float sh = spaceH();
-		double mx = toSpaceX(mouseX);
-		double my = toSpaceY(mouseY);
+		pointer(mouseX, mouseY);
+		double mx = toSpaceX(pointerX);
+		double my = toSpaceY(pointerY);
 		// The window's places, for a controller's D-pad, in the screen's coordinates.
 		Targets.scale(s);
 		ctx.getMatrices().pushMatrix();
@@ -358,10 +460,11 @@ public final class ClickGuiScreen extends Screen {
 		}
 
 		// One soft shadow and the flat black window with a thin rim: no glow, no sheen.
-		Ui.panelShadow(ctx, winX, winY, winW, winH, Ui.RADIUS);
+		if (shadow) Ui.panelShadow(ctx, winX, winY, winW, winH, Ui.RADIUS);
 		Ui.panel(ctx, winX, winY, winW, winH, Ui.RADIUS);
 		WinterGui.cap(ctx, winX, winY, winW, Ui.RADIUS);
-		sidebar.render(ctx, winX + INSET, winY + INSET, sideW, winH - INSET * 2f, tab, searching(), search, searchFocused, mx, my);
+		renderBar(ctx, mx, my);
+		sidebar.render(ctx, winX + INSET, winY + BAR, sideW, winH - BAR - INSET, tab, searching(), search, searchFocused, mx, my);
 
 		boolean mouseFree = !drawer.over(mx, my);
 		renderHeader(ctx, mx, my, mouseFree);
@@ -395,6 +498,39 @@ public final class ClickGuiScreen extends Screen {
 		Render2D.setIconWeight(0f);
 		ctx.getMatrices().popMatrix();
 		Targets.scale(1f);
+	}
+
+	/**
+	 * The window's bar, as a window of the desktop has: the logo, the client's name and the page; at its right end the
+	 * buttons that send the window away (both close the GUI, with its close animation). Dragging the bar moves the
+	 * window, a double click puts it back in the middle.
+	 */
+	private void renderBar(DrawContext ctx, double mx, double my) {
+		float mid = winY + BAR / 2f + 0.5f;
+		float logo = 10f;
+		Logo.drawGui(ctx, winX + 10f, mid - logo / 2f, logo);
+		float x = winX + 25f;
+		x += Render2D.textMiddle(ctx, Fonts.semibold(), V1zir.NAME, x, mid, 6.3f, Theme.text()) + 5f;
+		Render2D.icon(ctx, Icons.CHEVRON_RIGHT, x + 2.5f, mid, 5.5f, Theme.textFaint());
+		Render2D.textMiddle(ctx, Fonts.medium(), searching() ? "Search" : category().title(), x + 8f, mid, 6f, Theme.textDim());
+		buttonY = mid - BUTTON_H / 2f;
+		closeX = winX + winW - 7f - BUTTON_W;
+		minimiseX = closeX - 2f - BUTTON_W;
+		float hc = closeHover.target(Ui.inside(mx, my, closeX, buttonY, BUTTON_W, BUTTON_H) ? 1f : 0f).get();
+		float hm = minimiseHover.target(Ui.inside(mx, my, minimiseX, buttonY, BUTTON_W, BUTTON_H) ? 1f : 0f).get();
+		if (hm > 0.01f) Render2D.round(ctx, minimiseX, buttonY, BUTTON_W, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(24 * hm)));
+		Render2D.icon(ctx, Icons.MINUS, minimiseX + BUTTON_W / 2f, mid, 6.5f, ColorUtil.lerp(Theme.textDim(), Theme.text(), hm));
+		if (hc > 0.01f) Render2D.round(ctx, closeX, buttonY, BUTTON_W, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(CLOSE_RED, Math.round(235 * hc)));
+		Render2D.icon(ctx, Icons.X, closeX + BUTTON_W / 2f, mid, 6.5f, ColorUtil.lerp(Theme.textDim(), 0xFFFFFFFF, hc));
+	}
+
+	/** Whether the point is on the bar (its buttons included). */
+	private boolean overBar(double mx, double my) {
+		return mx >= winX && mx <= winX + winW && my >= winY && my <= winY + BAR;
+	}
+
+	private static boolean over(double mx, double my, float x, float y, float w, float h) {
+		return mx >= x && mx <= x + w && my >= y && my <= y + h;
 	}
 
 	/** The grid of cards being shown (the search results or the tab's), null on the Settings tab. */
@@ -716,10 +852,33 @@ public final class ClickGuiScreen extends Screen {
 	public boolean mouseClicked(Click click, boolean doubled) {
 		int button = click.button();
 		if (hudEditor) return hudEditorClicked(click.x(), click.y(), button);
-		double mx = toSpaceX(click.x());
-		double my = toSpaceY(click.y());
+		at(click.x(), click.y());
+		double mx = eventX;
+		double my = eventY;
 		if (sidebar.menuClicked(mx, my, button)) return true;
 		searchFocused = false;
+		if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && (over(mx, my, closeX, buttonY, BUTTON_W, BUTTON_H)
+			|| over(mx, my, minimiseX, buttonY, BUTTON_W, BUTTON_H))) {
+			close();
+			return true;
+		}
+		if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && overBar(mx, my)) {
+			long now = System.currentTimeMillis();
+			if (now - barPressedAt < 320L) {
+				// A double click on the bar puts the window back in the middle (the 3D window glides there).
+				barPressedAt = 0L;
+				offsetX = 0f;
+				offsetY = 0f;
+				return true;
+			}
+			barPressedAt = now;
+			draggingBar = true;
+			grabX = click.x();
+			grabY = click.y();
+			grabOffsetX = offsetX;
+			grabOffsetY = offsetY;
+			return true;
+		}
 		if (!Ui.inside(mx, my, winX, winY, winW, winH)) {
 			drawer.close();
 			return false;
@@ -807,14 +966,22 @@ public final class ClickGuiScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
 		if (draggingHud != null) {
 			// It follows the pointer, snapping to the screen's lines and the other elements (HudDrag).
 			HudDrag.follow(click.x(), click.y(), width, height);
 			return true;
 		}
-		double mx = toSpaceX(click.x());
-		double my = toSpaceY(click.y());
+		if (draggingBar) {
+			// The window follows the pointer on the screen (layout keeps its bar on the screen).
+			float s = baseScale();
+			offsetX = grabOffsetX + (float) ((click.x() - grabX) / s);
+			offsetY = grabOffsetY + (float) ((click.y() - grabY) / s);
+			return true;
+		}
+		at(click.x(), click.y());
+		double mx = eventX;
+		double my = eventY;
 		drawer.mouseDragged(mx, my);
 		if (category() == Category.SETTINGS) settingsPage.mouseDragged(mx, my);
 		if (category() == Category.KNIVES) knivesPage.mouseDragged(mx, my);
@@ -827,8 +994,10 @@ public final class ClickGuiScreen extends Screen {
 	public boolean mouseReleased(Click click) {
 		draggingHud = null;
 		HudDrag.release();
-		double mx = toSpaceX(click.x());
-		double my = toSpaceY(click.y());
+		draggingBar = false;
+		at(click.x(), click.y());
+		double mx = eventX;
+		double my = eventY;
 		if (pressedCard != null) {
 			ModuleCard card = pressedCard;
 			pressedCard = null;
@@ -851,8 +1020,9 @@ public final class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		if (hudEditor) return false;
-		double mx = toSpaceX(mouseX);
-		double my = toSpaceY(mouseY);
+		at(mouseX, mouseY);
+		double mx = eventX;
+		double my = eventY;
 		if (drawer.mouseScrolled(mx, my, verticalAmount)) return true;
 		if (searching()) searchGrid.scroll(verticalAmount);
 		else if (category() == Category.SETTINGS) settingsPage.scroll(verticalAmount);
@@ -1018,6 +1188,8 @@ public final class ClickGuiScreen extends Screen {
 	public static JsonObject saveLayout() {
 		JsonObject json = new JsonObject();
 		json.addProperty("page", TABS[tab].name());
+		json.addProperty("x", offsetX);
+		json.addProperty("y", offsetY);
 		JsonObject subs = new JsonObject();
 		for (Map.Entry<Category, String> entry : SUBS.entrySet()) subs.addProperty(entry.getKey().name(), entry.getValue());
 		json.add("subs", subs);
@@ -1029,6 +1201,10 @@ public final class ClickGuiScreen extends Screen {
 		if (json.has("page")) {
 			String page = json.get("page").getAsString();
 			for (Category category : TABS) if (category.name().equals(page)) tab = category.ordinal();
+		}
+		if (json.has("x") && json.has("y")) {
+			offsetX = json.get("x").getAsFloat();
+			offsetY = json.get("y").getAsFloat();
 		}
 		if (json.has("subs")) {
 			JsonObject subs = json.getAsJsonObject("subs");

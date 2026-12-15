@@ -133,6 +133,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.screen.CreditsScreen;
@@ -154,6 +155,7 @@ import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
+import net.minecraft.client.input.MouseInput;
 import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.GameOptions;
@@ -4378,23 +4380,146 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 	}
 
-	/** Frames in the middle of the open and close animations, played at half speed so a frame lands inside them. */
+	/**
+	 * The 3D window: frames in the middle of its flight in and off (played at half speed so a frame lands inside them)
+	 * and of the Shatter close, a tab clicked where it is drawn while it still flies in, and its bar dragging it.
+	 */
 	private static void animations(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-			gui.openAnimation.set(ClickGuiModule.OPEN_3D);
-			gui.closeAnimation.set(ClickGuiModule.CLOSE_SHATTER);
+			gui.openAnimation.set(ClickGuiModule.OPEN_WINDOW);
+			gui.closeAnimation.set(ClickGuiModule.CLOSE_WINDOW);
 			gui.animationSpeed.set(0.5);
+			setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal());
 		});
 		context.setScreen(ClickGuiScreen::new);
 		context.waitTicks(2);
 		context.takeScreenshot("clickgui-open-3d");
+		clickInFlight(context);
+		context.waitTicks(40);
+		context.takeScreenshot("clickgui-floating");
+		// Escape closes it as its key does: it tips back and flies off.
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitTicks(3);
+		context.takeScreenshot("clickgui-close-3d");
 		context.waitTicks(30);
+
+		context.runOnClient(client -> {
+			ModuleManager.get(ClickGuiModule.class).closeAnimation.set(ClickGuiModule.CLOSE_SHATTER);
+			setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal());
+		});
+		context.setScreen(ClickGuiScreen::new);
+		context.waitTicks(40);
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.waitTicks(6);
-		context.takeScreenshot("clickgui-close-3d-frost");
+		context.takeScreenshot("clickgui-close-shatter");
 		context.waitTicks(50);
-		context.runOnClient(client -> ModuleManager.get(ClickGuiModule.class).animationSpeed.set(1.0));
+		context.runOnClient(client -> {
+			ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
+			gui.closeAnimation.set(ClickGuiModule.CLOSE_WINDOW);
+			gui.animationSpeed.set(1.0);
+		});
+		dragWindow(context);
+	}
+
+	/**
+	 * While the 3D window still flies in, a click where its Combat tab is drawn at that moment picks the tab: the pointer
+	 * is taken onto the pane wherever it is and however it is turned.
+	 */
+	private static void clickInFlight(ClientGameTestContext context) {
+		String result = context.computeOnClient(client -> {
+			if (!(client.currentScreen instanceof ClickGuiScreen screen)) return "no click GUI";
+			if (!(boolean) field(screen, ClickGuiScreen.class, "floatingNow")) return "not drawn as the 3D window";
+			Object body = field(screen, ClickGuiScreen.class, "body");
+			Object sidebar = field(screen, ClickGuiScreen.class, "sidebar");
+			Class<?> type = clickGuiClass("Sidebar");
+			float x = (float) field(sidebar, type, "x");
+			float y = (float) field(sidebar, type, "y");
+			float w = (float) field(sidebar, type, "w");
+			float rowH = (float) field(sidebar, type, "rowH");
+			float top = ((float[]) field(sidebar, type, "tabTop"))[Category.COMBAT.ordinal()];
+			// The window's space is the screen's divided by the GUI's own scale and centred on it, so its point lands on the
+			// screen at its own coordinates times that scale; the pane is projected in the framebuffer's pixels.
+			double sf = client.getWindow().getScaleFactor();
+			double s = ModuleManager.get(ClickGuiModule.class).scale.f() * sf;
+			double restX = (x + w / 2f) * s;
+			double restY = (y + top + rowH / 2f) * s;
+			double[] drawn = new double[2];
+			try {
+				Method project = body.getClass().getDeclaredMethod("project", double.class, double.class, double[].class);
+				project.setAccessible(true);
+				if (!(boolean) project.invoke(body, restX, restY, drawn)) return "the tab is behind the eye";
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError("Cannot project the 3D window", e);
+			}
+			Click click = new Click(drawn[0] / sf, drawn[1] / sf, new MouseInput(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+			screen.mouseClicked(click, false);
+			screen.mouseReleased(click);
+			int tab = (int) field(null, ClickGuiScreen.class, "tab");
+			return String.format(Locale.ROOT, "tab %s, the Combat tab drawn %.0f px from its place", Category.values()[tab].name(),
+				Math.hypot(drawn[0] - restX, drawn[1] - restY));
+		});
+		System.out.println("V1ZIR-FLOAT click in flight: " + result);
+		if (!result.startsWith("tab COMBAT")) throw new AssertionError("A click on the Combat tab of the 3D window flying in should pick it: " + result);
+	}
+
+	/**
+	 * The 3D window dragged by its bar: lifted towards you and swinging with the motion (a frame mid-drag), then where
+	 * it settles; a double click on the bar brings it back to the middle.
+	 */
+	private static void dragWindow(ClientGameTestContext context) {
+		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
+		context.setScreen(ClickGuiScreen::new);
+		context.waitTicks(40);
+		double[] bar = barPoint(context);
+		if (bar.length < 2) throw new AssertionError("The click GUI did not open for the drag");
+		context.getInput().setCursorPos(bar[0], bar[1]);
+		context.waitTicks(2);
+		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		for (int i = 0; i < 6; i++) {
+			context.getInput().moveCursor(-36.0, 12.0);
+			context.waitTicks(1);
+		}
+		context.takeScreenshot("clickgui-drag");
+		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		float[] offset = context.computeOnClient(client -> new float[]{(float) field(null, ClickGuiScreen.class, "offsetX"),
+			(float) field(null, ClickGuiScreen.class, "offsetY")});
+		System.out.printf(Locale.ROOT, "V1ZIR-FLOAT dragged by its bar to %.0f, %.0f%n", offset[0], offset[1]);
+		if (offset[0] > -20f || offset[1] < 6f) {
+			throw new AssertionError("The bar should have dragged the window left and down, it is at " + offset[0] + ", " + offset[1]);
+		}
+		context.waitTicks(30);
+		windowCrops(context, context.takeScreenshot("clickgui-dragged"));
+		// A double click on the bar: the window glides back to the middle.
+		bar = barPoint(context);
+		context.getInput().setCursorPos(bar[0], bar[1]);
+		context.waitTicks(2);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		float[] back = context.computeOnClient(client -> new float[]{(float) field(null, ClickGuiScreen.class, "offsetX"),
+			(float) field(null, ClickGuiScreen.class, "offsetY")});
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			setFloat(null, ClickGuiScreen.class, "offsetX", 0f);
+			setFloat(null, ClickGuiScreen.class, "offsetY", 0f);
+		});
+		if (back[0] != 0f || back[1] != 0f) {
+			throw new AssertionError("A double click on the bar should bring the window back to the middle, it is at " + back[0] + ", " + back[1]);
+		}
+		context.waitTicks(10);
+	}
+
+	/** A point on the click GUI's bar, beside the page title (window pixels), or nothing if the GUI is not open. */
+	private static double[] barPoint(ClientGameTestContext context) {
+		return context.computeOnClient(client -> {
+			if (!(client.currentScreen instanceof ClickGuiScreen screen)) return new double[0];
+			double s = ModuleManager.get(ClickGuiModule.class).scale.f() * client.getWindow().getScaleFactor();
+			float x = (float) field(screen, ClickGuiScreen.class, "winX");
+			float y = (float) field(screen, ClickGuiScreen.class, "winY");
+			float w = (float) field(screen, ClickGuiScreen.class, "winW");
+			return new double[]{(x + w * 0.62f) * s, (y + 8f) * s};
+		});
 	}
 
 	/**
@@ -4445,6 +4570,15 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			field.setFloat(target, value);
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError("Cannot write " + owner.getSimpleName() + "." + name, e);
+		}
+	}
+
+	/** One of the click GUI's package private classes, by its simple name. */
+	private static Class<?> clickGuiClass(String name) {
+		try {
+			return Class.forName("dev.v1zir.visuals.gui.clickgui." + name);
+		} catch (ClassNotFoundException e) {
+			throw new AssertionError(e);
 		}
 	}
 

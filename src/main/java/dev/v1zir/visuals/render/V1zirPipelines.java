@@ -323,7 +323,7 @@ public final class V1zirPipelines {
 		.withCull(false)
 		.build();
 
-	/** Shards of the shattering click GUI (3D Frost close), textured with its captured window. */
+	/** Shards of the shattering click GUI (Shatter close), textured with its captured window. */
 	public static final RenderPipeline GUI_SHARDS = RenderPipeline.builder()
 		.withLocation(V1zir.id("pipeline/gui_shards"))
 		.withVertexShader(V1zir.id("core/gui_shards"))
