@@ -9,7 +9,6 @@ import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
-import dev.v1zir.visuals.render.ui.ShapeElement;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
 import dev.v1zir.visuals.util.Tween;
@@ -271,8 +270,7 @@ public final class BkChat {
 					// Glass fades as a whole: a thinner tint would only turn it into lighter, clearer glass.
 					float was = Render2D.alpha();
 					Render2D.setAlpha(was * fade);
-					Render2D.glass(ctx, bx, by, bubbleW, h, RADIUS, 0, ShapeElement.FILL | ShapeElement.MATTE | ShapeElement.FROSTED,
-						b.own ? ColorUtil.withAlpha(Theme.accent(), 200) : Theme.frostTint());
+					Render2D.reglass(ctx, bx, by, bubbleW, h, RADIUS, 0, b.own ? ColorUtil.withAlpha(Theme.accent(), 190) : Theme.smoke(), 0f, 0f, 1f);
 					Render2D.setAlpha(was);
 				} else Render2D.round(ctx, bx, by, bubbleW, h, RADIUS, bg);
 				mx.popMatrix();

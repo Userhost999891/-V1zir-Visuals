@@ -40,7 +40,7 @@ public final class SliderComponent extends SettingComponent<NumberSetting> {
 			shownValue = setting.get();
 			shownText = setting.display();
 		}
-		SdfFont valueFont = Fonts.semibold();
+		SdfFont valueFont = Fonts.medium();
 		float vw = valueWidth.width(valueFont, shownText, Ui.LABEL);
 		int accent = Theme.accent();
 		Render2D.text(ctx, valueFont, shownText, x + width - vw, y + 1.5f, Ui.LABEL, ColorUtil.lerp(Theme.textDim(), Theme.text(), h));
@@ -53,7 +53,7 @@ public final class SliderComponent extends SettingComponent<NumberSetting> {
 		float kx = x + width * f;
 		float ky = ty + TRACK / 2f;
 		float kr = 3.5f + 0.5f * (dragging ? 1f : h);
-		Render2D.circle(ctx, kx, ky, kr + 0.5f, 0x40000000);
+		Render2D.shadow(ctx, kx - kr, ky - kr + 0.7f, 2f * kr, 2f * kr, kr, 2.5f, 0x55000000);
 		Render2D.circle(ctx, kx, ky, kr, 0xFFFFFFFF);
 		// A controller's D-pad lands on the knob, so pressing it keeps the value and holding it drags it.
 		Targets.anchor(x, y, width, HEIGHT, kx, ky);

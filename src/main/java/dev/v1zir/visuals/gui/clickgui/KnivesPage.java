@@ -33,7 +33,6 @@ import java.util.function.Consumer;
 final class KnivesPage {
 	private static final KnifeType[] TYPES = KnifeType.values();
 	private static final KnifeFinish[] FINISHES = KnifeFinish.values();
-	private static final String SUBTITLE = TYPES.length + " knives, " + FINISHES.length + " finishes";
 	private static final float GAP = 10f;
 	private static final float PAD = 12f;
 	private static final float CARD_H = 66f;
@@ -41,9 +40,6 @@ final class KnivesPage {
 	private static final float SWATCH = 12f;
 	private static final float SWATCH_GAP = 5f;
 	private static final float BUTTON_H = 18f;
-	private static final float GEAR = 16f;
-	/** Height of the Enabled switch button in the header. */
-	private static final float POWER_H = 16f;
 	/** Previews render at this times the pixels they cover, so the GUI's filtering smooths their edges. */
 	private static final float SUPERSAMPLE = 2f;
 	/** Resting view of the knives: a little turned and tilted towards the viewer. */
@@ -75,15 +71,13 @@ final class KnivesPage {
 	private final Anim[] cardHover = new Anim[TYPES.length];
 	private final Anim[] cardSelect = new Anim[TYPES.length];
 	private final Anim[] swatchHover = new Anim[FINISHES.length];
-	private final Anim power = new Anim(0f, 18f);
-	private final Anim powerHover = new Anim(0f, 22f);
-	private final Anim gearHover = new Anim(0f, 22f);
+	private final PageControls controls;
 	private final Anim playHover = new Anim(0f, 22f);
 	/** 1 while the preview sways on its own; eases out while it is dragged or plays the inspect. */
 	private final Anim idle = new Anim(1f, 4f);
-	private final Label stateWidth = new Label();
 	private final Label keyWidth = new Label();
 	private final Label playWidth = new Label();
+	private final SwapText finishName = new SwapText(16f);
 	// Layout of the last frame.
 	private float viewX;
 	private float viewY;
@@ -107,11 +101,6 @@ final class KnivesPage {
 	private float playX;
 	private float playY;
 	private float playW;
-	private float powerX;
-	private float powerY;
-	private float powerW;
-	private float gearX;
-	private float gearY;
 	// Turning the preview.
 	private boolean dragging;
 	private double dragX;
@@ -125,6 +114,7 @@ final class KnivesPage {
 
 	KnivesPage(Consumer<Module> openSettings) {
 		this.openSettings = openSettings;
+		controls = new PageControls(openSettings);
 		for (int i = 0; i < TYPES.length; i++) {
 			cardHover[i] = new Anim(0f, 20f);
 			cardSelect[i] = new Anim(0f, 14f);
@@ -132,7 +122,6 @@ final class KnivesPage {
 		for (int i = 0; i < FINISHES.length; i++) swatchHover[i] = new Anim(0f, 22f);
 		KnivesModule module = ModuleManager.get(KnivesModule.class);
 		if (module != null) {
-			power.snap(module.isEnabled() ? 1f : 0f);
 			for (int i = 0; i < TYPES.length; i++) cardSelect[i].snap(module.type() == TYPES[i] ? 1f : 0f);
 		}
 	}
@@ -143,26 +132,9 @@ final class KnivesPage {
 
 	// ------------------------------------------------------------------ header
 
-	/** The subtitle next to the tab title, and on the right the module's switch and its settings button. */
-	void renderHeader(DrawContext ctx, float subtitleX, float right, float mid, double mx, double my) {
-		Render2D.textMiddle(ctx, Fonts.medium(), SUBTITLE, subtitleX, mid + 1f, Ui.TINY, Theme.textFaint());
-		KnivesModule module = ModuleManager.get(KnivesModule.class);
-		if (module == null) return;
-		gearX = right - GEAR;
-		gearY = mid - GEAR / 2f;
-		float gh = gearHover.target(Ui.inside(mx, my, gearX, gearY, GEAR, GEAR) ? 1f : 0f).get();
-		Ui.iconButton(ctx, gearX, gearY, GEAR, Icons.SETTINGS, gh, 0f);
-		boolean on = module.isEnabled();
-		String state = on ? "Enabled" : "Disabled";
-		float textW = stateWidth.width(Fonts.medium(), state, Ui.SMALL);
-		powerW = textW + 8f + Ui.SWITCH_W + 16f;
-		powerX = gearX - 8f - powerW;
-		powerY = mid - POWER_H / 2f;
-		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, POWER_H) ? 1f : 0f).get();
-		float t = power.target(on ? 1f : 0f).get();
-		Render2D.round(ctx, powerX, powerY, powerW, POWER_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * ph)));
-		Render2D.textMiddle(ctx, Fonts.medium(), state, powerX + 8f, mid, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), t));
-		Ui.toggle(ctx, powerX + powerW - 8f - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2f, t, ph);
+	/** The module's switch and settings button, ending at right; returns their left end. */
+	float renderHeader(DrawContext ctx, float right, float mid, double mx, double my) {
+		return controls.render(ctx, ModuleManager.get(KnivesModule.class), right, mid, mx, my);
 	}
 
 	// ------------------------------------------------------------------ page
@@ -195,10 +167,13 @@ final class KnivesPage {
 							   float pixels) {
 		KnifeType type = module.type();
 		KnifeFinish finish = module.finish();
-		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
-		Render2D.textMiddle(ctx, Fonts.bold(), type.title(), x + PAD, y + PAD + 4f, 10f, Theme.text());
-		Render2D.gradientH(ctx, x + PAD, y + PAD + 13f, 22f, 2f, 1f, finish.light(), finish.dark());
-		Render2D.textMiddle(ctx, Fonts.medium(), finish.title(), x + PAD + 27f, y + PAD + 14f, Ui.SMALL, Theme.textDim());
+		Ui.cell(ctx, x, y, w, h, Ui.PANEL_RADIUS, 0f);
+		Render2D.textMiddle(ctx, Fonts.semibold(), type.title(), x + PAD, y + PAD + 4f, 9f, Theme.text());
+		// The finish under the pointer, else the chosen one.
+		KnifeFinish named = finish;
+		for (int i = 0; i < FINISHES.length; i++) if (swatchHover[i].target() > 0.5f) named = FINISHES[i];
+		finishName.set(named.title());
+		finishName.draw(ctx, Fonts.medium(), x + PAD, y + PAD + 14.5f, Ui.SMALL, Theme.textDim());
 
 		// Swatches at the bottom, Play inspect above them, the view fills the rest.
 		swatchCols = Math.max(1, (int) ((w - PAD * 2f + SWATCH_GAP) / (SWATCH + SWATCH_GAP)));
@@ -235,24 +210,20 @@ final class KnivesPage {
 		// The knife's soft shadow below it.
 		float cx = previewX + previewW / 2f;
 		float cy = previewY + previewH / 2f;
-		Render2D.shadow(ctx, cx - previewW * 0.26f, previewY + previewH * 0.84f, previewW * 0.52f, 3f, 1.5f, 10f, 0x55000000);
+		Ui.ground(ctx, cx, previewY + previewH * 0.86f, previewW * 0.6f);
 		TextureSetup image = BIG.render(type, finish, Math.round(previewW * pixels), Math.round(previewH * pixels), 0.8f, yaw, pitch, motion, parts);
 		if (image != null) Render2D.image(ctx, image, previewX, previewY, previewW, previewH, 0f, 0xFFFFFFFF, 0f, 1f, 1f, 0f, 0);
 		else Render2D.icon(ctx, Icons.SWORD, cx, cy, 22f, Theme.textFaint());
-		if (Ui.inside(mx, my, previewX, previewY, previewW, previewH) && !dragging) {
-			Render2D.icon(ctx, Icons.ROTATE_CCW, previewX + previewW - 10f, previewY + 8f, 7f, ColorUtil.withAlpha(Theme.textDim(), 160));
-		}
 
 		// Play inspect, with the in-game key beside it.
 		String label = inspecting ? "Inspecting" : "Play inspect";
-		float labelW = playWidth.width(Fonts.semibold(), label, Ui.SMALL);
+		float labelW = playWidth.width(Fonts.medium(), label, Ui.SMALL);
 		playW = labelW + 30f;
 		playX = x + PAD;
 		float hv = playHover.target(Ui.inside(mx, my, playX, playY, playW, BUTTON_H) ? 1f : 0f).get();
-		Render2D.round(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)));
-		if (inspecting) Render2D.outline(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(Theme.accent(), 170));
+		Ui.cell(ctx, playX, playY, playW, BUTTON_H, BUTTON_H / 2f, 0.3f + 0.8f * hv);
 		Render2D.icon(ctx, Icons.PLAY, playX + 11f, playY + BUTTON_H / 2f, 6.5f, inspecting ? Theme.accent() : Theme.text());
-		Render2D.textMiddle(ctx, Fonts.semibold(), label, playX + 20f, playY + BUTTON_H / 2f, Ui.SMALL, Theme.text());
+		Render2D.textMiddle(ctx, Fonts.medium(), label, playX + 20f, playY + BUTTON_H / 2f, Ui.SMALL, Theme.text());
 		if (module.inspectKey.isSet()) {
 			Ui.keyChip(ctx, keyWidth, KeyNames.name(module.inspectKey.key()), playX + playW + 6f, playY + BUTTON_H / 2f, Theme.textDim());
 		}
@@ -266,12 +237,7 @@ final class KnivesPage {
 			float sh = swatchHover[i].target(Ui.inside(mx, my, sx, sy, SWATCH, SWATCH) ? 1f : 0f).get();
 			float grow = sh * 1f;
 			Render2D.gradientV(ctx, sx - grow, sy - grow, SWATCH + grow * 2f, SWATCH + grow * 2f, SWATCH / 2f + grow, f.light(), f.dark());
-			if (chosen) Render2D.ring(ctx, sx + SWATCH / 2f, sy + SWATCH / 2f, SWATCH / 2f + 2.5f, 1.2f, Theme.accent());
-			else Render2D.ring(ctx, sx + SWATCH / 2f, sy + SWATCH / 2f, SWATCH / 2f + grow, 1f, ColorUtil.withAlpha(0xFFFFFF, Math.round(30 + 50 * sh)));
-			if (sh > 0.5f && !chosen) {
-				// The hovered finish's name where the selected one's is.
-				Render2D.textMiddle(ctx, Fonts.medium(), f.title(), x + PAD + 27f, y + PAD + 24f, Ui.TINY, ColorUtil.withAlpha(Theme.textDim(), Math.round(255 * sh)));
-			}
+			if (chosen) Render2D.ring(ctx, sx + SWATCH / 2f, sy + SWATCH / 2f, SWATCH / 2f + 2.2f, 1.2f, 0xEBFFFFFF);
 		}
 	}
 
@@ -298,17 +264,14 @@ final class KnivesPage {
 			if (cy + CARD_H < gridY || cy > gridY + gridH) continue;
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + CARD_H, gridY, gridY + gridH));
 			float top = cy;
-			Render2D.matte(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(Theme.raised(), Theme.raisedLit(), Math.max(hv, sel * 0.6f)), Ui.LIT);
-			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 220), sel), Ui.LIT);
+			Ui.card(ctx, cx, top, cardW, CARD_H, hv, sel);
 			float iw = cardW - 8f;
 			float ih = CARD_H - 22f;
 			TextureSetup image = cardImage(i, finish, iw, ih, hv, pixels);
 			if (image != null) Render2D.image(ctx, image, cx + 4f, top + 4f, iw, ih, 0f, 0xFFFFFFFF, 0f, 1f, 1f, 0f, 0);
 			else Render2D.icon(ctx, Icons.SWORD, cx + cardW / 2f, top + 4f + ih / 2f, 12f, Theme.textFaint());
-			Render2D.textMiddle(ctx, Fonts.semibold(), TYPES[i].title(), cx + 8f, top + CARD_H - 10f, Ui.SMALL,
+			Render2D.textMiddle(ctx, Fonts.medium(), TYPES[i].title(), cx + 8f, top + CARD_H - 10f, Ui.SMALL,
 				ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(hv, sel)));
-			if (sel > 0.01f) Render2D.icon(ctx, Icons.CHECK, cx + cardW - 10f, top + CARD_H - 10f, 6.5f, ColorUtil.fade(Theme.accent(), sel));
 		}
 		Render2D.setAlpha(alpha);
 		ctx.disableScissor();
@@ -356,14 +319,7 @@ final class KnivesPage {
 	boolean mouseClicked(double mx, double my, int button) {
 		KnivesModule module = ModuleManager.get(KnivesModule.class);
 		if (module == null) return false;
-		if (Ui.inside(mx, my, powerX, powerY, powerW, POWER_H)) {
-			module.toggle();
-			return true;
-		}
-		if (Ui.inside(mx, my, gearX, gearY, GEAR, GEAR)) {
-			openSettings.accept(module);
-			return true;
-		}
+		if (controls.mouseClicked(module, mx, my)) return true;
 		if (!Ui.inside(mx, my, viewX, viewY, viewW, viewH)) return false;
 		if (Ui.inside(mx, my, playX, playY, playW, BUTTON_H)) {
 			playInspect(module.type());

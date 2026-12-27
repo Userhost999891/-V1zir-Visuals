@@ -44,7 +44,7 @@ void main() {
 
 	// Perspective from in front of the screen centre; w carries the depth so the texture stays perspective-correct.
 	vec2 s = Screen.xy * 0.5;
-	float w = max((Shape.y + world.z) / Shape.y, 0.2);
+	float w = max((Shape.x + world.z) / Shape.x, 0.2);
 	vec2 screen = s + (world.xy - s) / w;
 	gl_Position = vec4((screen.x * Screen.z * 2.0 - 1.0) * w, (1.0 - screen.y * Screen.w * 2.0) * w, 0.0, w);
 

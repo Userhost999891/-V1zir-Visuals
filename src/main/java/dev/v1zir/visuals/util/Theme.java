@@ -186,6 +186,14 @@ public final class Theme {
 		return ColorUtil.withAlpha(black(), Math.round(255 * Math.min(0.8f, Math.max(0.2f, panelOpacity() * 0.62f))));
 	}
 
+	/**
+	 * The tint of liquid glass with text on it (Render2D.panel, the click GUI's window): a smoke as strong as the panel
+	 * opacity says, so what is on it reads over any world.
+	 */
+	public static int smoke() {
+		return ColorUtil.withAlpha(0x08080B, Math.round(255 * Math.max(0.12f, Math.min(0.78f, panelOpacity() * 0.6f))));
+	}
+
 	/** Whether panels are glass (the Glass style): their cards and rims are drawn lighter on it. */
 	private static boolean glass() {
 		return style() == Style.GLASS;
@@ -225,14 +233,14 @@ public final class Theme {
 		return 0xFFEFEFF1;
 	}
 
-	/** Secondary text: descriptions, labels, idle icons (a step lighter on glass, which is lighter than the black). */
+	/** Secondary text: descriptions, labels, idle icons (lighter on glass, behind which the world is). */
 	public static int textDim() {
-		return glass() ? 0xFFB2B4BA : 0xFFA3A5AB;
+		return glass() ? 0xFFCBCED6 : 0xFFA3A5AB;
 	}
 
-	/** Tertiary text: hints, placeholders, counts (a step lighter on glass, as textDim). */
+	/** Tertiary text: hints, placeholders, counts (lighter on glass, as textDim). */
 	public static int textFaint() {
-		return glass() ? 0xFF8C8E94 : 0xFF76787E;
+		return glass() ? 0xFFB0B3BC : 0xFF76787E;
 	}
 
 	public static int shadow() {

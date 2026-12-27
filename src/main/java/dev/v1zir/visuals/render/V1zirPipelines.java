@@ -64,8 +64,9 @@ public final class V1zirPipelines {
 		.build();
 
 	/**
-	 * Liquid glass of one widget in the Glass style, adapted from LiquidGlassMC (Render2D.reglass); the SHAPE layout
-	 * with softness carrying hover * 100 and the mode byte focus * 100.
+	 * Liquid glass of one widget or pane in the Glass style, adapted from LiquidGlassMC (Render2D.reglass); the SHAPE
+	 * layout with softness carrying hover * 100, the mode byte focus * 100 and the corner mask, above its four bits, how
+	 * frosted the glass is (0 to 7). The world behind it softened and blurred (BackdropBlur.glassSetup).
 	 */
 	public static final RenderPipeline REGLASS = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
 		.withLocation(V1zir.id("pipeline/gui_reglass"))
@@ -73,6 +74,7 @@ public final class V1zirPipelines {
 		.withFragmentShader(V1zir.id("core/gui_reglass"))
 		.withVertexFormat(VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS)
 		.withSampler("Sampler0")
+		.withSampler("Sampler1")
 		.withUniform("V1zirGui", UniformType.UNIFORM_BUFFER)
 		.withCull(false)
 		.build();
@@ -329,7 +331,6 @@ public final class V1zirPipelines {
 		.withFragmentShader(V1zir.id("core/gui_transition"))
 		.withVertexFormat(VertexFormats.POSITION, VertexFormat.DrawMode.TRIANGLES)
 		.withSampler("Sampler0")
-		.withSampler("Sampler1")
 		.withUniform("TransitionParams", UniformType.UNIFORM_BUFFER)
 		.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
 		.withDepthWrite(false)

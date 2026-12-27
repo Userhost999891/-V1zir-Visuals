@@ -40,14 +40,8 @@ public final class BkHud {
 	public static final int EXPIRING = 0xFFF56950;
 	/** bkclient's dark theme: the panels' fill. */
 	private static final int BACKGROUND = 0x0C0C0C;
-	/** Over glass the fill is half there (bkclient: 0.8 - 0.3 x glass, with glass at 1). */
-	private static final int GLASS_FILL = 0x80000000 | BACKGROUND;
 	/** Without glass it is nearly solid (bkclient's dark theme: 0.85). */
 	private static final int SOLID_FILL = 0xD9000000 | BACKGROUND;
-	/** The rim of the glass, lit from the top left. */
-	private static final int RIM_LIT = 0x54FFFFFF;
-	private static final int RIM_SIDE = 0x2CFFFFFF;
-	private static final int RIM_SHADE = 0x10FFFFFF;
 
 	private static ThemeModule theme;
 
@@ -84,13 +78,10 @@ public final class BkHud {
 		panel(ctx, x, y, w, h, RADIUS, true);
 	}
 
-	/** A panel (HudTheme.drawPanel): glass under the dark fill in the Glass style, the fill alone otherwise. */
+	/** A panel (HudTheme.drawPanel): liquid glass in the Glass style, the dark fill otherwise. */
 	public static void panel(DrawContext ctx, float x, float y, float w, float h, float radius, boolean accentGlow) {
 		if (w <= 0f || h <= 0f) return;
-		if (glass()) {
-			Render2D.glass(ctx, x, y, w, h, radius, 0, ShapeElement.FILL | ShapeElement.MATTE | ShapeElement.FROSTED, GLASS_FILL);
-			Render2D.outline(ctx, x, y, w, h, radius, 1f, RIM_LIT, RIM_SIDE, RIM_SHADE, RIM_SIDE);
-		} else {
+		if (!glass() || !Render2D.reglass(ctx, x, y, w, h, radius, 0, Theme.smoke(), 0f, 0f, 1f)) {
 			Render2D.round(ctx, x, y, w, h, radius, SOLID_FILL);
 		}
 		if (accentGlow) accentGlow(ctx, x, y, w, h, radius);
@@ -107,10 +98,7 @@ public final class BkHud {
 			return;
 		}
 		int mask = ShapeElement.tabMask(TAB);
-		if (glass()) {
-			Render2D.meltedGlass(ctx, x, y, w, h, RADIUS, mask, tabWidth, GLASS_FILL);
-			Render2D.meltedRim(ctx, x, y, w, h, RADIUS, mask, tabWidth, RIM_LIT, RIM_SIDE, RIM_SHADE, RIM_SIDE);
-		} else {
+		if (!glass() || !Render2D.meltedGlass(ctx, x, y, w, h, RADIUS, mask, tabWidth, Theme.smoke())) {
 			Render2D.melted(ctx, x, y, w, h, RADIUS, mask, tabWidth, SOLID_FILL);
 		}
 		accentGlow(ctx, x, y + JOINED_TOP, w, h - JOINED_TOP, RADIUS);
@@ -123,10 +111,7 @@ public final class BkHud {
 	public static void bubble(DrawContext ctx, float x, float y, float w, float h, float pillWidth, float merge, boolean accentGlow) {
 		if (w <= 0f || h <= 0f) return;
 		int mask = ShapeElement.bubbleMask(merge);
-		if (glass()) {
-			Render2D.meltedGlass(ctx, x, y, w, h, RADIUS, mask, pillWidth, GLASS_FILL);
-			Render2D.meltedRim(ctx, x, y, w, h, RADIUS, mask, pillWidth, RIM_LIT, RIM_SIDE, RIM_SHADE, RIM_SIDE);
-		} else {
+		if (!glass() || !Render2D.meltedGlass(ctx, x, y, w, h, RADIUS, mask, pillWidth, Theme.smoke())) {
 			Render2D.melted(ctx, x, y, w, h, RADIUS, mask, pillWidth, SOLID_FILL);
 		}
 		if (accentGlow) accentGlow(ctx, x, y, pillWidth, h, RADIUS);

@@ -29,7 +29,7 @@ import java.util.OptionalInt;
  * Gaussian blur of the world behind the GUI: the frame is taken down to a quarter of its size in two smooth steps,
  * blurred there by a separable Gaussian (across, then down) whose width follows the theme's blur strength, and
  * brought back up to half size with a tent filter for the glass to sample. The quarter size step before the Gaussian
- * is kept as well (softSetup): the world only softened, what a pane's polished edge bends like a lens. No level
+ * is kept as well (glassSetup): the world only softened, what liquid glass bends like a lens along its edge. No level
  * smaller than a quarter is used, so nothing goes blocky or crawls as the view moves. GUI code only requests it; the
  * passes run right before vanilla's GuiRenderer draws (see GuiRendererMixin), so glass panels sample the freshly
  * rendered frame. Glass panels request the area they cover: every pass is then scissored to those areas plus the
@@ -51,7 +51,7 @@ public final class BackdropBlur {
 	private static GpuTexture soft;
 	private static GpuTextureView softView;
 	private static TextureSetup setup;
-	private static TextureSetup softSetup;
+	private static TextureSetup glassSetup;
 	private static int sourceWidth = -1;
 	private static int sourceHeight = -1;
 	private static boolean requested;
@@ -157,11 +157,11 @@ public final class BackdropBlur {
 		return setup;
 	}
 
-	/** What a pane's edge samples: the world behind the GUI only softened (no fine detail to crawl in the lens). */
-	public static TextureSetup softSetup() {
+	/** What liquid glass samples (Render2D.reglass): the softened world, and the blurred one for how frosted it is. */
+	public static TextureSetup glassSetup() {
 		Framebuffer fb = V1zir.mc().getFramebuffer();
 		ensureTextures(fb.textureWidth, fb.textureHeight);
-		return softSetup;
+		return glassSetup;
 	}
 
 	private static void ensureTextures(int width, int height) {
@@ -185,7 +185,8 @@ public final class BackdropBlur {
 		sourceWidth = width;
 		sourceHeight = height;
 		setup = TextureSetup.of(views[0], RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
-		softSetup = TextureSetup.of(softView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+		glassSetup = TextureSetup.of(softView, RenderSystem.getSamplerCache().get(FilterMode.LINEAR),
+			views[0], RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
 	}
 
 	/** Asks for this frame's copy of what lies behind the GUI: a clear glass panel is being drawn. */

@@ -34,7 +34,7 @@ public final class ThemeModule extends Module {
 	/** Set once Glass, which took the place of Blur, Matte glass and Glassmorphism, was turned on for this config; Normal can be chosen again after. */
 	private final BoolSetting glassGiven = add(new BoolSetting("Glass given", false).visibleIf(() -> false));
 	/** The soft light of the accent colour from the left edge of the HUD's panels (bkclient's design, gui/hud/bk). */
-	public final BoolSetting hudGlow = add(new BoolSetting("HUD accent glow", true));
+	public final BoolSetting hudGlow = add(new BoolSetting("HUD glow", false));
 	public final ModeSetting font = add(new ModeSetting("Font", "Inter", "Inter", "Montserrat", "Rubik", "Nunito", "Comfortaa"));
 	public final BoolSetting textShadow = add(new BoolSetting("Text shadow", true));
 	/** The game's loading screen (at start and when the resource packs reload) in the client's style instead of Mojang's. */

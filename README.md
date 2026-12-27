@@ -1,7 +1,7 @@
 # Aesthetic Visuals
 
 Wizualny mod kliencki dla **Minecraft 1.21.11 (Fabric)**: shaderowe niebo z presetami, własne
-animowane menu główne, Click GUI w stylu CatLean / Nursultan, HUD i efekty PvP. Cały interfejs
+animowane menu główne, Click GUI z liquid glass, HUD i efekty PvP. Cały interfejs
 jest rysowany przez własny renderer: zaokrąglone kształty liczone jako SDF (idealnie gładkie
 krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty renderowane jako
 **signed distance field** – ostre przy każdym rozmiarze.
@@ -38,51 +38,27 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   każde późniejsze ładowanie ma zwykły, spokojny ekran.
 
 ### Click GUI (Right Shift)
-- Kompaktowe, czarne okno w stylu ciemnego motywu bkclient: pasek boczny na całą wysokość (logo i nazwa, pod nimi
-  wyszukiwarka – Ctrl+F albo po prostu pisz – dalej zakładki w dwóch grupach: **Modules** – Visuals, Combat,
-  Shaders, HUD – i **Library** – Knives, Cosmetics, Characters, Pets, Emotes, Packs – a **Settings** przypięte na dole
-  nad stopką z profilem). Na mniejszych oknach wiersze zakładek robią się trochę niższe, ale zawsze mieszczą się
-  wszystkie i nic na siebie nie wchodzi; podpisy grup pojawiają się, gdy jest na nie miejsce.
-- Moduły jako karty z własną ikonką, opisem i przełącznikiem; LPM włącza, PPM (lub strzałka) wysuwa panel
-  ustawień z prawej, ŚPM przypisuje klawisz. Tytuł zakładki, liczba modułów i filtry podkategorii nad listą; na
-  zakładce HUD obok filtrów jest przycisk **Edit layout**, który otwiera edytor HUD.
-- Wygląd: płasko i spokojnie, bez poświat, gradientów i błysków. Okno to miękka czerń (#1A1A1C) z cienką ramką i
-  jednym delikatnym cieniem, pasek boczny i karty to kolejne, odrobinę jaśniejsze warstwy, a rogi są płynne (krzywizna
-  narasta od prostej krawędzi). Ikony to zwykłe, cienkie ikony liniowe w jednym kolorze: na kartach szare, a gdy moduł
-  jest włączony – w kolorze akcentu; ikona wybranej zakładki też w akcencie.
-- Animowane ikony: ikony zakładek są złożone z części, które ruszają się osobno. Przy wyborze zakładki oko mruga
-  i się rozgląda, miecze unoszą się i uderzają o siebie, promienie słońca błyskają po kolei, kafelki HUD podskakują
-  jeden po drugim, nóż tnie i błyska na czubku, koszulka kołysze się na wieszaku, ludzik skacze z rękami w górze,
-  łapa stempluje i rozkłada palce, buźka puszcza oko i się uśmiecha, górna warstwa unosi się i opada na stos, a
-  zębatka obraca się o trzecią część obrotu. Po najechaniu kursorem ikony robią lżejszy ruch (spojrzenie, machnięcie
-  ręką, drgnięcie palców). Każdy ruch zaczyna się i kończy w spoczynku, więc nic nie przeskakuje. Ikony na kartach
-  modułów lekko się unoszą i kołyszą po najechaniu, po włączeniu modułu podskakują z rozchodzącym się pierścieniem,
-  a po wyłączeniu lekko się kurczą; gałka przełącznika rozciąga się w trakcie przesuwania. Wyłączenie animacji
-  w ustawieniach Click GUI wyłącza też te ruchy.
-  Akcent oznacza tylko stan: wybraną zakładkę, włączone moduły (wypełniony przełącznik z białą gałką), zaznaczenie i
-  fokus (cienka ramka). Liczba włączonych modułów przy zakładce to zwykła, wyciszona cyfra, a w wyszukiwarce pasujące
-  litery nazw są delikatnie zaznaczone.
-- Gwiazdka na karcie dodaje moduł do **ulubionych** (filtr z gwiazdką nad listą każdej zakładki,
-  w wyszukiwarce ulubione są pierwsze). Po chwili na karcie pojawia się podpowiedź (pełny opis,
-  klawisz), zakładki zmieniają się płynnym przejściem, a klawiatura działa wszędzie: strzałki,
-  Enter (włącz/wyłącz), Shift+Enter (ustawienia), Tab (zakładki). Przy wpisywaniu dalej w wyszukiwarce
-  albo zmianie filtra karty, które zostają, płyną na nowe miejsca, a nowe wchodzą po kolei – lista nie
-  zaczyna się od nowa.
-- **Profile konfiguracji** w stopce paska bocznego: przełączanie, nowy profil (kopia obecnych
-  ustawień), zmiana nazwy i usuwanie; zapisywane w `config/v1zir/configs`.
-- **Settings**: motywy (domyślny Aesthetic – bursztyn w koral; także Midnight, Sakura, Ocean, Aurora, Sunset i inne –
-  każdy to dwa bliskie sobie kolory na ciemnym tle w ich odcieniu, więc panele, poświaty i akcenty tworzą jedną całość), styl paneli GUI i HUD – **Glass**
-  (w Click GUI okno to prawdziwa tafla szkła: przez oszronioną powierzchnię widać rozmyty świat w jego własnych
-  kolorach pod lekkim, przydymionym odcieniem – Panel opacity ustawia, jak mocnym – a gładka, przezroczysta krawędź
-  jak soczewka załamuje świat za nią i odbija niebo u góry; panele HUD i menu z oszronionego szkła: świat za nimi
-  rozproszony szronem, mleczna mgiełka i cienki odcień dla czytelności, a zaokrąglona krawędź tafli lekko załamuje
-  światło i łapie blask; okrągłe przyciski menu i powiadomienia ekranu blokady z płynnego szkła (liquid glass) – gruba,
-  przezroczysta soczewka; przyciski, suwaki, pola tekstowe, ekwipunek (tafla szkła z komórką szkła pod każdym slotem)
-  i menu pauzy (Esc) z liquid glass z **LiquidGlassMC** – świat za nimi bez przyciemnienia, krawędź załamuje go
-  z rozszczepieniem kolorów, a najechanie rozświetla szkło; domyślny) albo Normal (pełna, matowa czerń bez prześwitu),
-  edytor motywu, animacje otwierania (Normal, **3D window** – okno jak fizyczna tafla przylatuje w świecie, pływa
-  i da się je klikać już w locie) i zamykania (Fade out, Shatter – okno pęka jak szkło, 3D window – odlatuje; Esc
-  i prawy Shift zamykają z tą animacją), skala interfejsu, karty Main Menu i Custom UI oraz sekcja **Performance**.
+- Jedno czyste okno i dok pod nim: jedenaście zakładek z ikoną i podpisem (Visuals, Combat, Shaders, HUD, Knives,
+  Cosmetics, Characters, Pets, Emotes, Packs, Settings), a pod wybraną zakładką kropla szkła, która płynnie przepływa
+  z miejsca na miejsce i rozciąga się po drodze. Strony wjeżdżają od strony, w którą idziesz.
+- Moduły to proste wiersze w dwóch kolumnach, w grupach: nazwa i przełącznik. **Lewy przycisk** włącza i wyłącza,
+  **prawy** wysuwa ustawienia modułu na miejscu, w tym samym wierszu (reszta listy płynnie się rozsuwa), a **środkowy**
+  przypisuje klawisz (jest też jako **Bind** w ustawieniach). Opis modułu pokazuje się w nagłówku, gdy na niego
+  najedziesz.
+- Wyszukiwarka w nagłówku: Ctrl+F albo po prostu pisz, wyniki są ze wszystkich zakładek naraz, z zaznaczonymi literami.
+  Wszystko działa też z klawiatury (strzałki, Enter włącza, Shift+Enter otwiera ustawienia, Tab zmienia zakładkę)
+  i z pada. Okno przesuwa się za nagłówek, podwójne kliknięcie w nagłówek stawia je z powrotem na środku.
+- **Dwa wyglądy**: **Liquid Glass** (domyślny) – okno, dok i wiersze to prawdziwe szkło: świat za nimi jest zmiękczony
+  i lekko przydymiony, krawędź załamuje go jak soczewka i łapie światło – oraz **Dark**, zwykły, ciemny i matowy. Przełącza
+  się je na górze zakładki Settings, a obok nich 14 motywów kolorów (domyślny Aesthetic; także Midnight, Sakura, Ocean,
+  Aurora, Sunset i inne, a Custom to twoje własne dwa kolory). Ten sam wygląd ma wszystko inne: hotbar (zaznaczony slot
+  to kropla szkła, która płynie między slotami), ekwipunek i jego sloty, przyciski, suwaki, pola tekstowe, dymki, menu
+  pauzy, HUD, czat i powiadomienia. Siłę odcienia ustawia Panel opacity, a rozmycie Blur strength.
+- Animacje liczą się na sprężynach, więc nic nie przeskakuje, nawet przerwane w połowie: wiersze wchodzą po kolei,
+  przełącznik rozciąga się w ruchu, ikony doka ruszają się częściami (oko mruga, miecze się zderzają, zębatka się obraca).
+  Zamykanie (Esc albo prawy Shift): **Smooth** – okno lekko odpływa i znika – albo **Shatter** – pęka jak tafla szkła.
+- **Profile konfiguracji** (nagłówek zakładki Settings): przełączanie, nowy profil (kopia obecnych ustawień), zmiana
+  nazwy i usuwanie; zapisywane w `config/v1zir/configs`. **Edit layout** na zakładce HUD otwiera edytor HUD.
 
 ### Visuals
 View Model, Swing Animations, Hand Chams (zabarwienie albo świecący obrys), Zoom (C), Free Look (Left Alt), Camera Tweaks
@@ -319,13 +295,13 @@ W Karaoke śpiewana linijka pokazuje się na **Dynamic Island** (jak w bkclient)
 wypełnieniem tam, gdzie już zaśpiewana, poprzednia ucieka w górę, a dłuższa przewija się w trakcie. Tekst nad
 hotbarem jest domyślnie wyłączony (ustawienie Text over hotbar).
 
-### Optymalizacje (wbudowane, nie moduły)
-Ukrywanie bytów i bloków z zawartością schowanych za ścianami, odcinanie z dystansu tekstu na
-znakach, wzorów banerów, przedmiotów w ramkach i stojaków, limit nowych cząsteczek, 30 FPS gdy
-okno jest w tle i brak renderowania po zminimalizowaniu, rozłożone wgrywanie chunków (bez
-przycięć przy ładowaniu), a przy wchodzeniu do świata (ekran ładowania i pierwsze sekundy) chunki wgrywają się
-cztery razy szybciej, bo nikt jeszcze nie gra, więc teren pokazuje się od razu. Każdą można wyłączyć w Settings → Performance; przy Sodium, Entity
-Culling, More Culling czy Dynamic FPS odpowiednie optymalizacje same się wyłączają.
+### FPS Booster (Settings, domyślnie włączony)
+Więcej FPS bez żadnej zmiany w wyglądzie gry. Ukrywanie bytów i bloków z zawartością schowanych za ścianami, odcinanie
+z dystansu tekstu na znakach, wzorów banerów, przedmiotów w ramkach i stojaków, limit nowych cząsteczek, 30 FPS gdy
+okno jest w tle i brak renderowania po zminimalizowaniu, rozłożone wgrywanie chunków (bez przycięć przy ładowaniu),
+a przy wchodzeniu do świata (ekran ładowania i pierwsze sekundy) chunki wgrywają się cztery razy szybciej, bo nikt
+jeszcze nie gra, więc teren pokazuje się od razu. Każdą część można wyłączyć osobno w ustawieniach modułu; przy Sodium,
+Entity Culling, More Culling czy Dynamic FPS odpowiednie części same się wyłączają.
 
 ### Anti Crash (Settings → Client, domyślnie włączony)
 Gra nie pada, gdy serwer wyśle coś, co by ją zawiesiło albo wywaliło: zalew cząsteczek (np. dwa miliardy
@@ -364,10 +340,10 @@ render/              renderer: pipeline'y, SDF kształty i tekst, rozmycie tła,
   sky/               Shader Sky + tło menu
   world/             efekty 3D (Target ESP, kółka, kapelusz, smugi, cząsteczki)
 gui/menu/            menu główne i ekran blokady
-gui/clickgui/        Click GUI, edytor motywu, edytor HUD
+gui/clickgui/        Click GUI i edytor HUD
 gui/hud/             renderowanie HUD i powiadomienia
 module/              moduły i ustawienia
-optimize/            wbudowane optymalizacje
+optimize/            to, z czego składa się FPS Booster
 mixin/               podpięcia do Minecrafta
 assets/v1zir/shaders GLSL: sky_lib.glsl (wszystkie presety nieba), kształty SDF, tekst SDF, blur
 ```
@@ -387,6 +363,6 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
   (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient, Characters, pety z modelami i kosmetyki
   z bkclient (z jego modelami, teksturami i animacjami postaci, petów i kosmetyków).
 - **LiquidGlassMC** (ReGlass) autorstwa **RedxAx i Okil6**, licencja MIT (`LICENSE-LiquidGlassMC.txt`): liquid glass
-  przycisków, suwaków, pól tekstowych, ekwipunku i menu pauzy w stylu Glass jest zaadaptowany z jego shadera
-  i ustawień, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`).
+  w stylu Glass (Click GUI, hotbar, ekwipunek, przyciski, suwaki, pola tekstowe, HUD, czat i menu pauzy) jest
+  zaadaptowany z jego shadera i ustawień, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`).
 - Szczegóły i licencje: `THIRD_PARTY_NOTICES.md`.

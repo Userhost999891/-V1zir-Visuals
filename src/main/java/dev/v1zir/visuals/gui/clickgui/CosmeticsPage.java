@@ -56,16 +56,12 @@ final class CosmeticsPage {
 		}
 	}
 
-	private static final String SUBTITLE = ALL.size() + " items, all client side";
 	private static final float DEG = (float) (Math.PI / 180.0);
 	private static final float GAP = 10f;
 	private static final float PAD = 12f;
-	private static final float CHIP_H = 18f;
+	private static final float CHIP_H = 16f;
 	private static final float CARD_H = 74f;
 	private static final float CARD_GAP = 8f;
-	private static final float GEAR = 16f;
-	/** Height of the Enabled switch button in the header. */
-	private static final float POWER_H = 16f;
 	private static final float SUPERSAMPLE = 2f;
 
 	// Shared by every screen instance, so GPU targets are made once.
@@ -86,12 +82,9 @@ final class CosmeticsPage {
 	// Per card, by its item: your own capes come in after the page was made (CustomCapes), so made when first drawn.
 	private final Map<Object, Anim> cardHover = new IdentityHashMap<>();
 	private final Map<Object, Anim> cardOn = new IdentityHashMap<>();
-	private final Anim power = new Anim(0f, 18f);
-	private final Anim powerHover = new Anim(0f, 22f);
-	private final Anim gearHover = new Anim(0f, 22f);
+	private final PageControls controls;
 	private final Anim idle = new Anim(1f, 4f);
 	private final Appear appear = new Appear();
-	private final Label stateWidth = new Label();
 	private final Label[] chipWidth = new Label[SLOTS.length];
 	/** The shelf shown, kept while the GUI is closed and opened again. */
 	private static int shelf;
@@ -125,11 +118,6 @@ final class CosmeticsPage {
 	private boolean chipsLaidOut;
 	private double mouseX;
 	private double mouseY;
-	private float powerX;
-	private float powerY;
-	private float powerW;
-	private float gearX;
-	private float gearY;
 	private boolean dragging;
 	private double dragX;
 	private double dragY;
@@ -142,14 +130,12 @@ final class CosmeticsPage {
 		// Your own capes: the folder looked at again each time the click GUI opens.
 		CustomCapes.refresh();
 		this.openSettings = openSettings;
+		controls = new PageControls(openSettings);
 		for (int i = 0; i < SLOTS.length; i++) {
 			chipHover[i] = new Anim(0f, 22f);
 			chipActive[i] = new Anim(i == slot.ordinal() ? 1f : 0f, 16f);
 			chipWidth[i] = new Label();
 		}
-
-		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
-		if (module != null) power.snap(module.isEnabled() ? 1f : 0f);
 	}
 
 	void reset() {
@@ -159,25 +145,9 @@ final class CosmeticsPage {
 
 	// ------------------------------------------------------------------ header
 
-	void renderHeader(DrawContext ctx, float subtitleX, float right, float mid, double mx, double my) {
-		Render2D.textMiddle(ctx, Fonts.medium(), SUBTITLE, subtitleX, mid + 1f, Ui.TINY, Theme.textFaint());
-		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
-		if (module == null) return;
-		gearX = right - GEAR;
-		gearY = mid - GEAR / 2f;
-		float gh = gearHover.target(Ui.inside(mx, my, gearX, gearY, GEAR, GEAR) ? 1f : 0f).get();
-		Ui.iconButton(ctx, gearX, gearY, GEAR, Icons.SETTINGS, gh, 0f);
-		boolean on = module.isEnabled();
-		String state = on ? "Enabled" : "Disabled";
-		float textW = stateWidth.width(Fonts.medium(), state, Ui.SMALL);
-		powerW = textW + 8f + Ui.SWITCH_W + 16f;
-		powerX = gearX - 8f - powerW;
-		powerY = mid - POWER_H / 2f;
-		float ph = powerHover.target(Ui.inside(mx, my, powerX, powerY, powerW, POWER_H) ? 1f : 0f).get();
-		float t = power.target(on ? 1f : 0f).get();
-		Render2D.round(ctx, powerX, powerY, powerW, POWER_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * ph)));
-		Render2D.textMiddle(ctx, Fonts.medium(), state, powerX + 8f, mid, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), t));
-		Ui.toggle(ctx, powerX + powerW - 8f - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2f, t, ph);
+	/** The module's switch and settings button, ending at right; returns their left end. */
+	float renderHeader(DrawContext ctx, float right, float mid, double mx, double my) {
+		return controls.render(ctx, ModuleManager.get(CosmeticsModule.class), right, mid, mx, my);
 	}
 
 	// ------------------------------------------------------------------ page
@@ -204,26 +174,23 @@ final class CosmeticsPage {
 		mouseY = my;
 		renderChips(ctx, module, rx, y, rw, hx, hy, dt);
 		gridX = rx;
-		gridY = y + CHIP_H + 10f;
+		gridY = y + CHIP_H + 8f;
 		gridW = rw;
-		gridH = h - CHIP_H - 10f;
+		gridH = h - CHIP_H - 8f;
 		renderGrid(ctx, module, hx, hy, pixelScale() * SUPERSAMPLE);
 	}
 
 	/** Your player wearing the selection, with a soft shadow at its feet; what is worn listed under it. */
 	private void renderPlayer(DrawContext ctx, CosmeticsModule module, float x, float y, float w, float h, double mx, double my) {
-		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
+		Ui.cell(ctx, x, y, w, h, Ui.PANEL_RADIUS, 0f);
 		previewX = x + 6f;
 		previewY = y + 8f;
 		previewW = w - 12f;
 		previewH = h - 52f;
 		float cx = previewX + previewW / 2f;
-		Render2D.shadow(ctx, cx - previewW * 0.24f, previewY + previewH * 0.86f, previewW * 0.48f, 3f, 1.5f, 10f, 0x55000000);
+		Ui.ground(ctx, cx, previewY + previewH * 0.86f + 1.5f, previewW * 0.52f);
 		float sway = idle.target(dragging ? 0f : 1f).get();
 		drawPlayer(ctx, previewX, previewY, previewW, previewH, userYaw + 14f * (float) Math.sin(clock * 0.5f) * sway, userPitch);
-		if (Ui.inside(mx, my, previewX, previewY, previewW, previewH) && !dragging) {
-			Render2D.icon(ctx, Icons.ROTATE_CCW, previewX + previewW - 10f, previewY + 8f, 7f, ColorUtil.withAlpha(Theme.textDim(), 160));
-		}
 		// What is worn: up to three shelves, and how many more.
 		float ly = y + h - 38f;
 		int shown = 0;
@@ -285,9 +252,9 @@ final class CosmeticsPage {
 		chipsW = width;
 		float total = 0f;
 		for (int i = 0; i < SLOTS.length; i++) {
-			float tw = chipWidth[i].width(Fonts.semibold(), SLOTS[i].title, Ui.SMALL);
-			chipW[i] = tw + (SLOTS[i].worn(module) != null ? 30f : 22f);
-			total += chipW[i] + (i > 0 ? 6f : 0f);
+			float tw = chipWidth[i].width(Fonts.medium(), SLOTS[i].title, Ui.SMALL);
+			chipW[i] = tw + (SLOTS[i].worn(module) != null ? 27f : 20f);
+			total += chipW[i] + (i > 0 ? 4f : 0f);
 		}
 		chipsTotal = total;
 		float max = Math.max(0f, total - width);
@@ -307,14 +274,12 @@ final class CosmeticsPage {
 			Render2D.setAlpha(alpha * (max > 0f ? Ui.edgeFade(cx, cx + chipW[i], x, x + width) : 1f));
 			float hv = chipHover[i].target(inRow && Ui.inside(mx, my, cx, rowY, chipW[i], CHIP_H) ? 1f : 0f).get();
 			float on = chipActive[i].target(s == slot ? 1f : 0f).get();
-			Render2D.round(ctx, cx, rowY, chipW[i], CHIP_H, Ui.CELL_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 56), on));
-			if (on > 0.01f) Render2D.outline(ctx, cx, rowY, chipW[i], CHIP_H, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(Theme.accent(), Math.round(170 * on)));
-			Render2D.textMiddle(ctx, Fonts.semibold(), label, cx + 11f, rowY + CHIP_H / 2f, Ui.SMALL,
-				ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(on, hv)));
+			Render2D.round(ctx, cx, rowY, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(Ui.cell(0.35f + 0.9f * hv), Theme.accent(), on));
+			Render2D.textMiddle(ctx, Fonts.medium(), label, cx + 10f, rowY + CHIP_H / 2f, Ui.SMALL,
+				ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hv), Ui.onAccent(), on));
 			// A dot when something of this shelf is worn.
-			if (worn) Render2D.circle(ctx, cx + chipW[i] - 11f, rowY + CHIP_H / 2f, 2.2f, Theme.accent());
-			cx += chipW[i] + 6f;
+			if (worn) Render2D.circle(ctx, cx + chipW[i] - 9f, rowY + CHIP_H / 2f, 1.8f, ColorUtil.lerp(Theme.accent(), Ui.onAccent(), on));
+			cx += chipW[i] + 4f;
 		}
 		Render2D.setAlpha(alpha);
 		ctx.disableScissor();
@@ -360,9 +325,7 @@ final class CosmeticsPage {
 			if (cy + CARD_H < gridY || cy > gridY + gridH) continue;
 			Render2D.setAlpha(alpha * Ui.edgeFade(cy, cy + CARD_H, gridY, gridY + gridH));
 			float top = cy;
-			Render2D.matte(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(Theme.raised(), Theme.raisedLit(), Math.max(hv, on * 0.6f)), Ui.LIT);
-			Render2D.rim(ctx, cx, top, cardW, CARD_H, Ui.CARD_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(20 * hv)),
-				ColorUtil.withAlpha(Theme.accent(), 220), on), Ui.LIT);
+			Ui.card(ctx, cx, top, cardW, CARD_H, hv, on);
 			float iw = cardW - 8f;
 			float ih = CARD_H - 22f;
 			float turn = (float) Math.sin(clock * 0.8f + i) * (10f + 14f * hv);
@@ -415,9 +378,8 @@ final class CosmeticsPage {
 			}
 			if (!drawn) Render2D.icon(ctx, Icons.SHIRT, cx + cardW / 2f, top + 4f + ih / 2f, 12f, Theme.textFaint());
 			else if (in < 1f) Render2D.icon(ctx, Icons.SHIRT, cx + cardW / 2f, top + 4f + ih / 2f, 12f, ColorUtil.fade(Theme.textFaint(), 1f - in));
-			Render2D.textMiddle(ctx, Fonts.semibold(), fit(title, cardW - 26f), cx + 8f, top + CARD_H - 10f, Ui.SMALL,
+			Render2D.textMiddle(ctx, Fonts.medium(), fit(title, cardW - 14f), cx + 8f, top + CARD_H - 10f, Ui.SMALL,
 				ColorUtil.lerp(Theme.textDim(), Theme.text(), Math.max(hv, on)));
-			if (on > 0.01f) Render2D.icon(ctx, Icons.CHECK, cx + cardW - 10f, top + CARD_H - 10f, 6.5f, ColorUtil.fade(Theme.accent(), on));
 		}
 		Render2D.setAlpha(alpha);
 		ctx.disableScissor();
@@ -426,9 +388,9 @@ final class CosmeticsPage {
 
 	/** The name cut to fit the card, with an ellipsis. */
 	private static String fit(String text, float width) {
-		if (Fonts.semibold().width(text, Ui.SMALL) <= width) return text;
+		if (Fonts.medium().width(text, Ui.SMALL) <= width) return text;
 		String cut = text;
-		while (cut.length() > 1 && Fonts.semibold().width(cut + "…", Ui.SMALL) > width) cut = cut.substring(0, cut.length() - 1);
+		while (cut.length() > 1 && Fonts.medium().width(cut + "…", Ui.SMALL) > width) cut = cut.substring(0, cut.length() - 1);
 		return cut.stripTrailing() + "…";
 	}
 
@@ -443,14 +405,7 @@ final class CosmeticsPage {
 	boolean mouseClicked(double mx, double my, int button) {
 		CosmeticsModule module = ModuleManager.get(CosmeticsModule.class);
 		if (module == null) return false;
-		if (Ui.inside(mx, my, powerX, powerY, powerW, POWER_H)) {
-			module.toggle();
-			return true;
-		}
-		if (Ui.inside(mx, my, gearX, gearY, GEAR, GEAR)) {
-			openSettings.accept(module);
-			return true;
-		}
+		if (controls.mouseClicked(module, mx, my)) return true;
 		if (!Ui.inside(mx, my, viewX, viewY, viewW, viewH)) return false;
 		if (Ui.inside(mx, my, chipsX, chipY, chipsW, CHIP_H)) {
 			for (int i = 0; i < SLOTS.length; i++) {

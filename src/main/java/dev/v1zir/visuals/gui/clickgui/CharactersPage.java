@@ -38,11 +38,6 @@ final class CharactersPage extends LibraryPage {
 	}
 
 	@Override
-	String subtitle() {
-		return Characters.ALL.size() + " characters to turn into";
-	}
-
-	@Override
 	int count() {
 		return Characters.ALL.size();
 	}

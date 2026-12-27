@@ -16,14 +16,13 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 /**
- * The config profiles, opened from the sidebar footer: a small menu rises over it listing them, the active one
- * checked. A click switches to a profile, the pencil renames it in place (Enter keeps the name, Escape drops it),
- * the bin deletes it after a second click and "New profile" saves a copy of the current settings and names it.
- * The files live in config/v1zir/configs (ConfigManager).
+ * The config profiles, under their button in the Settings tab's header: a small menu slides down from it and lists
+ * them, the active one checked. A click switches to a profile, the pencil renames it in place (Enter keeps the name,
+ * Escape drops it), the bin deletes it after a second click and "New profile" saves a copy of the current settings and
+ * names it. The files live in config/v1zir/configs (ConfigManager).
  */
 final class ProfileMenu {
 	private static final float ROW = 18f;
-	private static final float LABEL = 14f;
 	private static final float PAD = 4f;
 	private static final long CONFIRM_NANOS = 2_500_000_000L;
 	private static final int DANGER = 0xFFFF5C6C;
@@ -62,20 +61,18 @@ final class ProfileMenu {
 		for (int i = 0; i < hover.length; i++) hover[i] = new Anim(0f, 22f);
 	}
 
-	/** Draws the menu rising from the footer: its bottom edge at bottom, left edge at left. */
-	void render(DrawContext ctx, float left, float bottom, float width, double mx, double my) {
+	/** Draws the menu sliding down: its top edge at top, its right edge at right. */
+	void render(DrawContext ctx, float right, float under, float width, double mx, double my) {
 		float t = open.target(shown ? 1f : 0f).get();
 		if (t < 0.01f) return;
 		w = width;
-		h = PAD * 2f + LABEL + ROW * (names.size() + 1);
-		x = left;
-		y = bottom - h - 4f;
+		h = PAD * 2f + ROW * (names.size() + 1);
+		x = right - w;
+		y = under;
 		float alpha = Render2D.alpha();
 		Render2D.setAlpha(alpha * t);
-		float rise = (1f - t) * 6f;
-		float top = y + rise;
+		float top = y - (1f - t) * 6f;
 		Ui.popup(ctx, x, top, w, h, Ui.PANEL_RADIUS);
-		Render2D.textMiddle(ctx, Fonts.semibold(), "PROFILES", x + 10f, top + PAD + LABEL / 2f, 5.5f, Theme.textFaint());
 
 		SdfFont font = Fonts.medium();
 		String active = ConfigManager.profile();
@@ -83,11 +80,11 @@ final class ProfileMenu {
 		long now = System.nanoTime();
 		if (confirming >= 0 && now > confirmUntil) confirming = -1;
 		for (int i = 0; i <= names.size(); i++) {
-			float ry = top + PAD + LABEL + i * ROW;
+			float ry = top + PAD + i * ROW;
 			float mid = ry + ROW / 2f;
 			boolean over = inside && Ui.inside(mx, my, x + 4f, ry, w - 8f, ROW);
 			float hv = hover[i].target(over ? 1f : 0f).get();
-			if (hv > 0.01f) Render2D.matte(ctx, x + 4f, ry + 1f, w - 8f, ROW - 2f, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 * hv)), Ui.LIT);
+			if (hv > 0.01f) Render2D.round(ctx, x + 4f, ry + 1f, w - 8f, ROW - 2f, 6f, ColorUtil.withAlpha(0xFFFFFF, Math.round(18 * hv)));
 			if (i == names.size()) {
 				Render2D.icon(ctx, Icons.PLUS, x + 14f, mid, 7f, ColorUtil.lerp(Theme.textDim(), Theme.text(), hv));
 				Render2D.textMiddle(ctx, font, "New profile", x + 24f, mid, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), hv));
@@ -97,8 +94,7 @@ final class ProfileMenu {
 			boolean current = name.equals(active);
 			if (current) Render2D.icon(ctx, Icons.CHECK, x + 14f, mid, 7f, Theme.accent());
 			if (i == renaming) {
-				Render2D.matte(ctx, x + 22f, ry + 2f, w - 30f, ROW - 4f, Ui.CELL_RADIUS, 0x40000000, 0);
-				Render2D.rim(ctx, x + 22f, ry + 2f, w - 30f, ROW - 4f, Ui.CELL_RADIUS, ColorUtil.withAlpha(Theme.accent(), 190), 0);
+				Render2D.round(ctx, x + 20f, ry + 2f, w - 28f, ROW - 4f, Ui.CELL_RADIUS, 0x30FFFFFF);
 				typing.draw(ctx, font, draft, x + 26f, mid, Ui.SMALL, Theme.text());
 				// A caret that breathes instead of blinking, like the search field's, gliding as letters come and go.
 				float pulse = 0.5f + 0.5f * (float) Math.cos(now / 1.0e9 * Math.PI * 2.0);
@@ -131,7 +127,7 @@ final class ProfileMenu {
 			return true;
 		}
 		if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
-		int i = (int) Math.floor((my - y - PAD - LABEL) / ROW);
+		int i = (int) Math.floor((my - y - PAD) / ROW);
 		if (i < 0 || i > names.size() || i == renaming) return true;
 		renaming = -1;
 		if (i == names.size()) {
@@ -142,7 +138,7 @@ final class ProfileMenu {
 			return true;
 		}
 		String name = names.get(i);
-		float mid = y + PAD + LABEL + i * ROW + ROW / 2f;
+		float mid = y + PAD + i * ROW + ROW / 2f;
 		if (Ui.inside(mx, my, x + w - 36f, mid - 6f, 12f, 12f)) {
 			startRename(i);
 		} else if (names.size() > 1 && Ui.inside(mx, my, x + w - 21f, mid - 6f, 12f, 12f)) {

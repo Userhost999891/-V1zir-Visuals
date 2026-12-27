@@ -8,9 +8,12 @@
 
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <v1zir:v1zir_gui.glsl>
+#moj_import <v1zir:sdf_shapes.glsl>
 
-// The world behind the GUI, softened (BackdropBlur.softSetup): what ReGlass's 12 pixel Gaussian blur gives it.
+// The world behind the GUI, softened (what ReGlass's 12 pixel Gaussian blur gives it), and blurred as the Theme's blur
+// strength says, for the frosted glass of the panes (BackdropBlur.glassSetup).
 uniform sampler2D Sampler0;
+uniform sampler2D Sampler1;
 
 in vec4 vertexColor;
 in vec2 localPos;
@@ -31,6 +34,7 @@ const float GLARE_RANGE = 30.0;
 const float GLARE_HARDNESS = 0.2;
 const float HOVER_GROW = 1.5;
 const float FOCUS_GROW = 2.5;
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 // ReGlass's sdgBox: the distance to a box with a radius per corner and its gradient (the outward normal). p and b
 // are in any one unit, ra holds the radii of the corners at +x+y, +x-y, -x+y and -x-y.
@@ -52,29 +56,46 @@ float rimProfile(float d, float range, float hardness) {
 	return clamp(pow(max(1.0 + d / 1500.0 * pow(500.0 / range, 2.0) + hardness, 0.0), 5.0), 0.0, 1.0);
 }
 
+// How frosted the glass is here: 0 is ReGlass's clear glass, 1 shows only the blurred world.
+float frosted = 0.0;
+
 vec3 sampleAt(vec2 frag) {
-	return texture(Sampler0, frag * ScreenInfo.zw).rgb;
+	vec2 uv = frag * ScreenInfo.zw;
+	vec3 c = texture(Sampler0, uv).rgb;
+	return frosted > 0.0 ? mix(c, texture(Sampler1, uv).rgb, frosted) : c;
 }
 
 void main() {
 	float scale = GuiTime.y;
 	float H = ScreenInfo.y;
-	// Corner mask (1 top left, 2 top right, 4 bottom right, 8 bottom left; 0 all): the cut ends of a slider's track
-	// are square.
-	int mask = int(style.z + 0.5);
-	float r = min(shape.z, min(shape.x, shape.y));
-	vec4 corner = vec4(r);
-	if (mask != 0) {
-		corner = vec4((mask & 1) != 0 ? r : 0.0, (mask & 2) != 0 ? r : 0.0, (mask & 4) != 0 ? r : 0.0, (mask & 8) != 0 ? r : 0.0);
-	}
-	// In framebuffer pixels with y up (gl_FragCoord's), as ReGlass works: GUI space has y down, so its bottom corners
-	// are the ones at -y.
+	// In framebuffer pixels with y up (gl_FragCoord's), as ReGlass works.
 	vec2 p = vec2(localPos.x, -localPos.y) * scale;
 	vec2 b = shape.xy * scale;
-	vec4 ra = vec4(corner.y, corner.z, corner.x, corner.w) * scale;
-	vec3 g = sdgBox(p, b, ra);
-	float hover = clamp(shape.w / 100.0, 0.0, 1.0);
-	float focus = clamp(style.y / 100.0, 0.0, 1.0);
+	int bits = int(style.z + 0.5);
+	float frost;
+	float hover = 0.0;
+	float focus = 0.0;
+	vec3 g;
+	if (style.y > 127.5) {
+		// Two shapes melted into one (a panel with its tab, the island with its bubble; Render2D.meltedGlass): the mask is
+		// the shape's, softness its other width, the mode past 128 how frosted it is.
+		frost = (style.y - 128.0) / 7.0;
+		vec2 n = v1zirShapeNormal(localPos, shape, style.z);
+		g = vec3(v1zirShapeDistance(localPos, shape, style.z) * scale, n.x, -n.y);
+	} else {
+		// Corner mask (1 top left, 2 top right, 4 bottom right, 8 bottom left; 0 all): the cut ends of a slider's track
+		// are square. GUI space has y down, so its bottom corners are the ones at -y.
+		int mask = bits & 15;
+		frost = float(bits >> 4) / 7.0;
+		float r = min(shape.z, min(shape.x, shape.y));
+		vec4 corner = vec4(r);
+		if (mask != 0) {
+			corner = vec4((mask & 1) != 0 ? r : 0.0, (mask & 2) != 0 ? r : 0.0, (mask & 4) != 0 ? r : 0.0, (mask & 8) != 0 ? r : 0.0);
+		}
+		g = sdgBox(p, b, vec4(corner.y, corner.z, corner.x, corner.w) * scale);
+		hover = clamp(shape.w / 100.0, 0.0, 1.0);
+		focus = clamp(style.y / 100.0, 0.0, 1.0);
+	}
 	float merged = g.x - (HOVER_GROW * hover + FOCUS_GROW * focus);
 	// ReGlass's edge: a smoothstep over a thousandth of the framebuffer's height each way.
 	float aa = max(0.001 * H, 0.5);
@@ -87,13 +108,21 @@ void main() {
 	vec2 frag = gl_FragCoord.xy;
 
 	// Refraction: a ray through a rounded glass edge REF_THICKNESS deep is bent in towards the middle, the more the
-	// nearer the rim; past that depth the glass is flat and nothing bends.
+	// nearer the rim; past that depth the glass is flat and nothing bends. A pane's edge keeps its proportions at any GUI
+	// scale, and is no wider than leaves a small one (a slot, a chat bubble) a calm middle.
 	float nmerged = -merged;
-	float xR = 1.0 - nmerged / REF_THICKNESS;
+	float unit = max(scale * 0.5, 1.0);
+	float side = min(b.x, b.y);
+	float thickness = frost > 0.0 ? min(REF_THICKNESS * unit, 0.55 * side) : REF_THICKNESS;
+	float xR = 1.0 - nmerged / thickness;
 	float thetaI = asin(clamp(xR * xR, 0.0, 1.0));
 	float thetaT = asin(clamp(sin(thetaI) / REF_FACTOR, -1.0, 1.0));
-	float edgeFactor = nmerged >= REF_THICKNESS ? 0.0 : -tan(thetaT - thetaI);
+	float edgeFactor = nmerged >= thickness ? 0.0 : -tan(thetaT - thetaI);
 	vec2 refr = -normal * edgeFactor * 0.08 * H;
+	// A pane is frosted behind what lies on it and turns clear towards its rim, where it bends the world like a lens; on a
+	// small one the clear rim is narrower, so that its text has calm glass behind it.
+	float clearRim = side * mix(0.3, 0.6, smoothstep(8.0, 20.0, side / scale));
+	frosted = frost * smoothstep(0.0, min(1.5 * thickness, clearRim), nmerged);
 	vec3 blurred = sampleAt(frag + refr);
 	// Dispersion: red, green and blue bent by slightly different amounts.
 	vec3 col = vec3(
@@ -101,6 +130,15 @@ void main() {
 		blurred.g,
 		sampleAt(frag + refr * (1.0 - (1.015 - 1.0) * REF_DISPERSION)).b);
 
+	if (frost > 0.0) {
+		// A pane's glass keeps the world's colours rich, holds a bright world (snow at noon) down and lifts a black one a
+		// little, so that light text reads on it anywhere.
+		float l = dot(col, LUMA);
+		float held = mix(l, 0.24 + 0.36 * l, smoothstep(0.3, 0.9, l)) + 0.035 * (1.0 - smoothstep(0.0, 0.3, l));
+		vec3 rich = max(vec3(l) + (col - vec3(l)) * 1.35, 0.0);
+		col = mix(col, rich * (held / max(l, 0.001)), min(frost * 1.4, 1.0));
+		if (l < 0.02) col += vec3(0.03) * frost;
+	}
 	vec4 tint = vertexColor;
 	col = mix(col, tint.rgb, tint.a * 0.8);
 	// Fresnel: the rim reflects the light (white, under a little of the tint).
@@ -109,6 +147,17 @@ void main() {
 	// Glare along the rim.
 	float glare = rimProfile(merged, GLARE_RANGE, GLARE_HARDNESS);
 	col = mix(col, mix(blurred, tint.rgb, tint.a * 0.5), 0.25 * glare * nlen);
+
+	if (frost > 0.0) {
+		// Light falls on it from above, a little from the left: a soft sheen under the top edge, and a thin line along the
+		// very rim, brightest where it faces the light and, as the light leaves the glass again, opposite to it.
+		float lit = min(frost * 1.4, 1.0);
+		col += (1.0 - col) * 0.075 * exp(-(b.y - p.y) / (22.0 * scale)) * lit;
+		float line = 1.0 - smoothstep(0.0, 1.5 * unit, abs(merged + 0.9 * unit));
+		float facing = dot(normal, vec2(-0.42, 0.907));
+		float light = 0.12 + 0.62 * pow(max(facing, 0.0), 2.5) + 0.36 * pow(max(-facing, 0.0), 2.5);
+		col += (1.0 - col) * line * light * lit;
+	}
 
 	// Hover: the glass lights up, most along its rim, which bends a little more and splits its colours along itself.
 	if (hover > 0.0001) {
@@ -126,5 +175,7 @@ void main() {
 
 	// The global fade of the screen arrives in the thickness channel (Render2D.reglass).
 	float fade = clamp(style.x / 16.0, 0.0, 1.0);
+	// Half a step of dither: the blurred world is smooth enough to band.
+	if (frost > 0.0) col += (fract(sin(dot(frag, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
 	fragColor = vec4(col, body * fade) * ColorModulator;
 }

@@ -7,7 +7,7 @@ import dev.v1zir.visuals.util.Anim;
 import net.minecraft.client.gui.DrawContext;
 import org.lwjgl.glfw.GLFW;
 
-/** Label with a toggle switch: a recessed matte track that fills with the accent while the knob glides across. */
+/** Label with a toggle switch: a track that fills with the accent while the knob glides across. */
 public final class BoolComponent extends SettingComponent<BoolSetting> {
 	private static final float HEIGHT = 15f;
 	private final Anim knob;

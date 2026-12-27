@@ -86,8 +86,11 @@ public final class CustomUi {
 		return screen instanceof GameMenuScreen && buttons() || CustomInventory.handles(screen);
 	}
 
-	/** LiquidGlassMC's tint of a disabled widget: black at 0.4 (an enabled one has none). */
+	/** The smoke in the glass of a widget, and in a disabled one's (LiquidGlassMC's black at 0.4). */
+	private static final int GLASS = 0x3C0A0A0E;
 	private static final int GLASS_DISABLED = 0x66000000;
+	/** How frosted the widgets' glass is. */
+	private static final float FROST = 0.75f;
 	/** The labels on liquid glass: white as LiquidGlassMC leaves them (grey when disabled), with a soft shadow. */
 	private static final Render2D.TextStyle GLASS_LABEL = new Render2D.TextStyle().shadow(0x70000000);
 
@@ -99,9 +102,10 @@ public final class CustomUi {
 			return;
 		}
 		if (liquidGlass()) {
-			// LiquidGlassMC's button: a pill of clear glass that lights up under the pointer.
+			// LiquidGlassMC's button: a pill of glass that lights up under the pointer; frosted in its middle, where its
+			// label reads over any world.
 			GlassFade.State fade = GlassFade.ease(GlassFade.key(x, y, w, h), hovered && active, false);
-			Render2D.reglass(ctx, x, y, w, h, Math.min(w, h) / 2f, 0, active ? 0 : GLASS_DISABLED, fade.hover, fade.focus);
+			Render2D.reglass(ctx, x, y, w, h, Math.min(w, h) / 2f, 0, active ? GLASS : GLASS_DISABLED, 0.6f * fade.hover, fade.focus, FROST);
 			glassLabel(ctx, message, x + w / 2f, y + h / 2f, w - 8f, active);
 			return;
 		}
@@ -187,12 +191,16 @@ public final class CustomUi {
 		float grow = (1.5f * (knob.hover + trackHover) + 2.5f * (knob.focus + trackFocus)) / scale;
 		float gap = 0.005f * client.getWindow().getScaledHeight() + grow;
 		float r = h / 2f;
-		int tint = active ? 0 : GLASS_DISABLED;
+		int tint = active ? GLASS : GLASS_DISABLED;
 		float left = knobX - gap - x;
-		if (left >= 0.5f) Render2D.reglass(ctx, x, y, left, h, r, Render2D.CORNERS_LEFT, tint, trackHover, trackFocus);
+		if (left >= 0.5f) Render2D.reglass(ctx, x, y, left, h, r, Render2D.CORNERS_LEFT, tint, 0.6f * trackHover, trackFocus, FROST);
 		float right = x + w - (knobX + 4f + gap);
-		if (right >= 0.5f) Render2D.reglass(ctx, x + w - right, y, right, h, r, Render2D.CORNERS_RIGHT, tint, trackHover, trackFocus);
-		Render2D.reglass(ctx, knobX, y, 4f, h, 2f, 0, active ? 0x1A000000 : GLASS_DISABLED, knob.hover, knob.focus);
+		if (right >= 0.5f) Render2D.reglass(ctx, x + w - right, y, right, h, r, Render2D.CORNERS_RIGHT, tint, 0.6f * trackHover, trackFocus, FROST);
+		// The part up to the value carries the accent, and the knob is a bright drop of glass.
+		if (left >= 2f && active) {
+			Render2D.round(ctx, x + 2f, y + h - 3.5f, Math.max(1.5f, left - 2f), 1.5f, 0.75f, ColorUtil.withAlpha(Theme.accent(), 200));
+		}
+		Render2D.reglass(ctx, knobX, y, 4f, h, 2f, 0, active ? 0x70FFFFFF : GLASS_DISABLED, 0.3f + 0.5f * knob.hover, knob.focus, FROST);
 		glassLabel(ctx, message, x + w / 2f, y + h / 2f, w - 8f, active);
 	}
 
@@ -211,7 +219,7 @@ public final class CustomUi {
 		}
 		if (liquidGlass()) {
 			GlassFade.State fade = GlassFade.ease(GlassFade.key(x, y, w, h), hovered, focused);
-			Render2D.reglass(ctx, x, y, w, h, search ? h / 2f : 6f, 0, 0, fade.hover, fade.focus);
+			Render2D.reglass(ctx, x, y, w, h, search ? h / 2f : 6f, 0, GLASS, 0.5f * fade.hover, fade.focus, FROST);
 			return;
 		}
 		float r = Math.min(5f, h / 2f);
@@ -237,11 +245,11 @@ public final class CustomUi {
 		float by = y - pad;
 		float bw = w + pad * 2f;
 		float bh = h + pad * 2f;
-		Render2D.shadow(ctx, bx, by + 1.5f, bw, bh, 5f, 10f, 0x60000000);
-		Render2D.panel(ctx, bx, by, bw, bh, 5f);
-		Render2D.outline(ctx, bx, by, bw, bh, 5f, 1f,
-			ColorUtil.withAlpha(Theme.accent(), 150), ColorUtil.withAlpha(Theme.accent2(), 90),
-			ColorUtil.withAlpha(0xFFFFFF, 20), ColorUtil.withAlpha(0xFFFFFF, 30));
+		boolean glass = liquidGlass();
+		Render2D.shadow(ctx, bx, by + 2f, bw, bh, 6f, 10f, glass ? 0x40000000 : 0x60000000);
+		// Darker glass than the panes: it lies over items and slots, whose places the text must not be lost in.
+		if (glass && Render2D.reglass(ctx, bx, by, bw, bh, 6f, 0, 0xB40B0B10, 0f, 0f, 1f)) return;
+		Render2D.panel(ctx, bx, by, bw, bh, 6f);
 	}
 
 	/** The panel of one of the game's toasts (GameToasts), or of a row of the effects beside the inventory. */
@@ -252,11 +260,8 @@ public final class CustomUi {
 			ConsoleUi.tooltip(ctx, x + 4f, y + 4f, w - 8f, h - 8f);
 			return;
 		}
-		Render2D.shadow(ctx, x, y + 1.5f, w, h, radius, 9f, 0x5C000000);
+		Render2D.shadow(ctx, x, y + 2f, w, h, radius, 10f, liquidGlass() ? 0x30000000 : 0x5C000000);
 		Render2D.panel(ctx, x, y, w, h, radius);
-		// The rim catches the light along the top left, in the accent, and fades round to the bottom.
-		Render2D.outline(ctx, x, y, w, h, radius, 1f, ColorUtil.withAlpha(Theme.accent(), 96), ColorUtil.withAlpha(Theme.accent2(), 52),
-			0x12FFFFFF, 0x1AFFFFFF);
 	}
 
 	/** Container panel behind an inventory screen. */
@@ -266,16 +271,22 @@ public final class CustomUi {
 			ConsoleUi.panel(ctx, x, y, w, h);
 			return;
 		}
-		// LiquidGlassMC's inventory: one pane of liquid glass with rounded corners.
-		if (liquidGlass() && Render2D.reglass(ctx, x, y, w, h, 10f, 0, 0, 0f, 0f)) return;
+		// LiquidGlassMC's inventory, one pane of liquid glass with rounded corners; frosted, as the click GUI's window.
+		if (liquidGlass()) {
+			Render2D.shadow(ctx, x, y + 4f, w, h, 10f, 18f, 0x34000000);
+			if (Render2D.reglass(ctx, x, y, w, h, 10f, 0, Theme.smoke(), 0f, 0f, 1f)) return;
+		}
 		Render2D.shadow(ctx, x, y + 3f, w, h, 8f, 18f, 0x70000000);
 		Render2D.panel(ctx, x, y, w, h, 8f);
 	}
 
+	/** The light tint of a slot's glass. */
+	private static final int SLOT = 0x1CFFFFFF;
+
 	/** One 18x18 inventory slot frame; (x, y) is the item position (slot interior). */
 	public static void slot(DrawContext ctx, int x, int y) {
-		// LiquidGlassMC's slot: a 16 pixel cell of glass under the item.
-		if (liquidGlass() && Render2D.reglass(ctx, x, y, 16f, 16f, 5f, 0, 0, 0f, 0f)) return;
+		// LiquidGlassMC's slot: a cell of lighter glass under the item.
+		if (liquidGlass() && Render2D.reglass(ctx, x - 0.5f, y - 0.5f, 17f, 17f, 5f, 0, SLOT, 0f, 0f, 1f)) return;
 		well(ctx, x - 1f, y - 1f, 18f, 18f, 4f);
 	}
 
@@ -299,7 +310,7 @@ public final class CustomUi {
 			return;
 		}
 		// LiquidGlassMC's highlight: the slot's cell lit up as glass is under the pointer.
-		if (liquidGlass() && Render2D.reglass(ctx, x, y, 16f, 16f, 5f, 0, 0, strength, 0f)) return;
+		if (liquidGlass() && Render2D.reglass(ctx, x - 0.5f, y - 0.5f, 17f, 17f, 5f, 0, ColorUtil.withAlpha(0xFFFFFF, Math.round(28 + 70 * strength)), 0.35f * strength, 0f, 1f)) return;
 		int accent = Theme.accent();
 		int accent2 = Theme.accent2();
 		Render2D.shadow(ctx, x - 1f, y - 1f, 18f, 18f, 4f, 5f, ColorUtil.withAlpha(accent, Math.round(80 * strength)));

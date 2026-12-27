@@ -53,17 +53,6 @@ public record ShapeElement(
 	 * dark worlds behind it are lifted and bright ones held down, and its rim, lit corner and sheen are drawn on it.
 	 */
 	public static final int LIQUID = 128;
-	/**
-	 * Glass: the face of a pane of glass (the click GUI's window in the Glass style), frosted as FROSTED glass is; its
-	 * edge is drawn over it with PANE_EDGE (Render2D.pane).
-	 */
-	public static final int PANE = FROSTED | LIQUID;
-	/**
-	 * Glass: a pane's polished edge, drawn over its face: a bevel about as wide as the corner radius that bends the
-	 * world behind it (only softened, BackdropBlur.softSetup) like a lens, its colours split a little at the rim, which
-	 * catches the light; it fades into the frosted face inside.
-	 */
-	public static final int PANE_EDGE = CLEAR | LIQUID;
 
 	/**
 	 * Corner mask of a panel under a tab tabHeight tall centred on its top, the two melted into one outline (bkclient's

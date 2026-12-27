@@ -15,12 +15,15 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.Arm;
 
 /**
- * Custom UI hotbar: a Theme-style bar with recessed slots and an accent selection that glides
- * between them. It keeps vanilla's footprint, so the health, food and experience bars above it
- * stay where they always are.
+ * Custom UI hotbar: one pane, liquid glass or solid dark as the Theme's style says, and over the chosen slot a drop of
+ * glass (a lighter plate in the dark look) that glides from slot to slot, stretching on its way. It keeps vanilla's
+ * footprint, so the health, food and experience bars above it stay where they always are.
  */
 public final class CustomHotbar {
-	private static final Anim SELECTION = new Anim(0f, 22f);
+	private static final float RADIUS = 8f;
+	/** The two ends of what lies over the chosen slot: one runs ahead, the other follows. */
+	private static final Anim SELECTION = new Anim(0f, 26f);
+	private static final Anim TRAIL = new Anim(0f, 17f);
 	private static final Anim COOLDOWN = new Anim(0f, 16f);
 	private static boolean placed;
 
@@ -39,9 +42,11 @@ public final class CustomHotbar {
 		int selected = player.getInventory().getSelectedSlot();
 		if (!placed) {
 			SELECTION.snap(selected);
+			TRAIL.snap(selected);
 			placed = true;
 		}
 		float sel = SELECTION.target(selected).get();
+		float end = TRAIL.target(selected).get();
 
 		// Bar and slots.
 		float barX = cx - 91f;
@@ -49,13 +54,12 @@ public final class CustomHotbar {
 		boolean ps5 = Theme.ps5();
 		if (ps5) {
 			ConsoleUi.bar(ctx, barX, barY, 182f, 22f);
+			for (int i = 0; i < 9; i++) CustomUi.well(ctx, cx - 89 + i * 20, h - 21, 18f, 18f, 5f);
+			ConsoleUi.selection(ctx, cx - 89 + sel * 20f, h - 21);
 		} else {
-			Render2D.shadow(ctx, barX, barY + 1.5f, 182f, 22f, 7f, 10f, 0x50000000);
-			Render2D.panel(ctx, barX, barY, 182f, 22f, 7f);
+			pane(ctx, barX, barY, 182f);
+			selection(ctx, cx - 90 + Math.min(sel, end) * 20f, barY + 1f, Math.abs(sel - end));
 		}
-		for (int i = 0; i < 9; i++) slot(ctx, cx - 89 + i * 20, h - 21);
-		if (ps5) ConsoleUi.selection(ctx, cx - 89 + sel * 20f, h - 21);
-		else selection(ctx, cx - 89 + sel * 20f, h - 21);
 
 		// Off hand, on the side vanilla puts it.
 		ItemStack offHand = player.getOffHandStack();
@@ -64,11 +68,10 @@ public final class CustomHotbar {
 			float ox = offSide == Arm.LEFT ? cx - 120f : cx + 98f;
 			if (ps5) {
 				ConsoleUi.bar(ctx, ox, barY, 22f, 22f);
+				CustomUi.well(ctx, ox + 2f, h - 21, 18f, 18f, 5f);
 			} else {
-				Render2D.shadow(ctx, ox, barY + 1.5f, 22f, 22f, 7f, 10f, 0x50000000);
-				Render2D.panel(ctx, ox, barY, 22f, 22f, 7f);
+				pane(ctx, ox, barY, 22f);
 			}
-			slot(ctx, ox + 2f, h - 21);
 		}
 
 		// Items centred in their frames: vanilla's columns, one pixel higher because the bar floats above the edge.
@@ -96,19 +99,30 @@ public final class CustomHotbar {
 		Render2D.setAlpha(alpha);
 	}
 
-	/** Same recessed well as the inventory slots, so the hotbar and the inventory read as one set. */
-	private static void slot(DrawContext ctx, float x, float y) {
-		CustomUi.well(ctx, x, y, 18f, 18f, 5f);
+	/** The bar, or the off hand's slot: a pane of the Theme's style, 22 high. */
+	private static void pane(DrawContext ctx, float x, float y, float w) {
+		if (CustomUi.liquidGlass()) {
+			Render2D.shadow(ctx, x, y + 2f, w, 22f, RADIUS, 10f, 0x30000000);
+			if (Render2D.reglass(ctx, x, y, w, 22f, RADIUS, 0, 0x30080810, 0f, 0f, 0.8f)) return;
+		}
+		Render2D.shadow(ctx, x, y + 1.5f, w, 22f, RADIUS, 10f, 0x50000000);
+		Render2D.panel(ctx, x, y, w, 22f, RADIUS);
 	}
 
-	private static void selection(DrawContext ctx, float x, float y) {
-		int accent = Theme.accent();
-		int accent2 = Theme.accent2();
-		Render2D.glow(ctx, x, y, 18f, 18f, 5f, 7f, ColorUtil.withAlpha(accent, 100), ColorUtil.withAlpha(accent2, 100));
-		Render2D.round(ctx, x, y, 18f, 18f, 5f, ColorUtil.withAlpha(accent, 80), ColorUtil.withAlpha(accent2, 55),
-			ColorUtil.withAlpha(accent2, 35), ColorUtil.withAlpha(accent, 50));
-		Render2D.outline(ctx, x, y, 18f, 18f, 5f, 1f, ColorUtil.withAlpha(accent, 240), ColorUtil.withAlpha(accent2, 230),
-			ColorUtil.withAlpha(accent2, 150), ColorUtil.withAlpha(accent, 170));
+	/**
+	 * What lies over the chosen slot, 20 pixels high and as wide as its two ends are apart (stretch, in slots, 0 while it
+	 * rests): a drop of clear glass, its rim catching the light, or a lighter plate ringed with the accent.
+	 */
+	private static void selection(DrawContext ctx, float x, float y, float stretch) {
+		float w = 20f + stretch * 20f;
+		float r = RADIUS - 1f;
+		float squeeze = Math.min(1.6f, stretch * 1.6f);
+		if (CustomUi.liquidGlass() && Render2D.reglass(ctx, x, y + squeeze / 2f, w, 20f - squeeze, r, 0, 0x30FFFFFF, 0.22f + 0.2f * Math.min(1f, stretch), 0f, 0.45f)) {
+			Render2D.outline(ctx, x, y + squeeze / 2f, w, 20f - squeeze, r, 1f, 0xD0FFFFFF, 0xA0FFFFFF, 0x80FFFFFF, 0xA0FFFFFF);
+			return;
+		}
+		Render2D.round(ctx, x, y + squeeze / 2f, w, 20f - squeeze, r, 0x2EFFFFFF);
+		Render2D.outline(ctx, x, y + squeeze / 2f, w, 20f - squeeze, r, 1f, Theme.accent());
 	}
 
 	/** Vanilla's renderHotbarItem, including the little squash of a freshly picked up stack. */

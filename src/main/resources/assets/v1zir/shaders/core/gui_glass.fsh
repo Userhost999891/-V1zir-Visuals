@@ -18,7 +18,7 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // corner lights up on its own as a bright arc.
 const vec2 LIGHT = vec2(-0.3, -0.95);
 
-// The frost (the Glass style's panes and panels): the world behind in its own colours, made richer than they are, as
+// The frost (the Glass style's panels): the world behind in its own colours, made richer than they are, as
 // vibrant glass does, and its brightness held within a band, so white and dim text read over any world, a snowfield
 // at noon or a cave at night (and the glass never turns into a black hole). The tint's alpha (Panel opacity) sets how
 // far up the band reaches: the stronger, the darker the glass. A coloured tint (a chat bubble in the accent) colours
@@ -70,42 +70,8 @@ void main() {
 	bool clear = (flags & V1ZIR_CLEAR) != 0;
 	bool frosted = (flags & V1ZIR_FROSTED) != 0;
 	bool liquid = (flags & V1ZIR_LIQUID) != 0;
-	// How much of the shape this draw covers: all of it but for a pane's edge, which fades out towards the face.
-	float reach = 1.0;
 	vec3 col;
-	if (liquid && frosted) {
-		// The face of a pane of glass (the click GUI's window; Sampler0: the world under the frost's blur), frosted;
-		// its fine grain is fixed to the pane. Its polished edge is drawn over it next (below).
-		vec3 c = frost(texture(Sampler0, gl_FragCoord.xy * ScreenInfo.zw).rgb, 0.0);
-		c = surfaceLight(c, localPos, shape.xy);
-		c += v1zirGrain((localPos + shape.xy + 4.0) * GuiTime.y) * 0.012;
-		col = c;
-	} else if (liquid && clear) {
-		// The pane's polished edge (Sampler0: the world behind, only softened), over its face: a rounded bevel about as
-		// wide as the corner radius, the face showing again further in. Like a lens it bends the world in from further
-		// inside, the more the steeper it gets towards the rim, and splits its colours a little there; it is frosted
-		// as the face is, a little brighter (it catches more light), and its rim catches the light.
-		vec2 hs = shape.xy;
-		float side = min(hs.x, hs.y);
-		float band = clamp(shape.z * 1.1, 3.0, min(16.0, side * 0.5));
-		float corner = min(max(min(shape.z, side), band), side);
-		float inside = max(0.0, -v1zirRoundBox(localPos, hs, corner));
-		if (inside >= band) discard;
-		float t = 1.0 - inside / band;
-		vec2 n = v1zirRoundBoxNormal(localPos, hs, corner);
-		vec2 shift = vec2(-n.x, n.y) * pow(t, 2.2) * band * 2.6 * GuiTime.y;
-		vec2 px = ScreenInfo.zw;
-		vec3 c;
-		c.r = texture(Sampler0, (gl_FragCoord.xy + shift * 0.95) * px).r;
-		c.g = texture(Sampler0, (gl_FragCoord.xy + shift) * px).g;
-		c.b = texture(Sampler0, (gl_FragCoord.xy + shift * 1.05) * px).b;
-		c = frost(c, 0.12);
-		c = surfaceLight(c, localPos, hs);
-		c = rim(c, n, t, d, 1.0);
-		c += v1zirGrain((localPos + hs + 4.0) * GuiTime.y) * 0.012;
-		col = c;
-		reach = pow(smoothstep(0.0, 1.0, t), 0.7);
-	} else if (liquid) {
+	if (liquid) {
 		// Liquid glass (Sampler0: the frame behind, sharp): a thick clear lens. Over a band along its edge it bends the
 		// world in from further inside, more the nearer the rim, splitting its colours there a little; its middle
 		// magnifies it slightly. Dark worlds behind it are lifted and bright ones held down, so what is on it reads on
@@ -142,14 +108,12 @@ void main() {
 		// rounded at the corners at least as much as it is wide, so it bends evenly round them instead of creasing
 		// along their diagonals.
 		bool edge = (flags & V1ZIR_MATTE) != 0;
-		// The melted shapes (a panel with its tab, the island with its bubble) take their edge from their own outline.
-		bool joined = int(style.z) >= 16;
 		vec2 hs = shape.xy;
 		float side = min(hs.x, hs.y);
-		float bevel = joined ? clamp(min(side, shape.z) * 0.8, 2.0, 6.0) : clamp(min(side * 0.75, max(shape.z, 3.0) * 1.2), 2.5, 16.0);
+		float bevel = clamp(min(side * 0.75, max(shape.z, 3.0) * 1.2), 2.5, 16.0);
 		float corner = min(max(min(shape.z, side), bevel), side);
-		float t = edge ? clamp(1.0 + (joined ? d : v1zirRoundBox(localPos, hs, corner)) / bevel, 0.0, 1.0) : 0.0;
-		vec2 n = joined ? v1zirShapeNormal(localPos, shape, style.z) : v1zirRoundBoxNormal(localPos, hs, corner);
+		float t = edge ? clamp(1.0 + v1zirRoundBox(localPos, hs, corner) / bevel, 0.0, 1.0) : 0.0;
+		vec2 n = v1zirRoundBoxNormal(localPos, hs, corner);
 		// The rounded edge bends the light like a lens: the world is drawn in from further inside, more towards the rim,
 		// its colours split a little there as thick glass splits them.
 		vec2 shift = vec2(-n.x, n.y) * pow(t, 2.2) * bevel * (clear ? 0.6 : 1.6) * GuiTime.y;
@@ -192,5 +156,5 @@ void main() {
 	col += v1zirGrain(gl_FragCoord.xy) * (1.0 / 255.0);
 	// Vertex alpha is the tint strength; the fade of the whole panel arrives in the thickness channel.
 	float fade = clamp(style.x / 16.0, 0.0, 1.0);
-	fragColor = vec4(col, coverage * fade * reach) * ColorModulator;
+	fragColor = vec4(col, coverage * fade) * ColorModulator;
 }

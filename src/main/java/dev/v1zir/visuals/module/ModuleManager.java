@@ -9,6 +9,7 @@ import dev.v1zir.visuals.module.impl.client.CustomUiModule;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.module.impl.client.LooksModule;
 import dev.v1zir.visuals.module.impl.client.DiscordModule;
+import dev.v1zir.visuals.module.impl.client.FpsBoosterModule;
 import dev.v1zir.visuals.module.impl.client.MessagesModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.module.impl.effects.BloodModule;
@@ -225,6 +226,7 @@ public final class ModuleManager {
 		// impl.client
 		register(new ClickGuiModule());
 		register(new ThemeModule());
+		register(new FpsBoosterModule());
 		register(new ControllerModule());
 		register(new MainMenuModule());
 		register(new MessagesModule());

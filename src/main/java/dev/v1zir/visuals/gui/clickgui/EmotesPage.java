@@ -10,7 +10,6 @@ import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.Anim;
-import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.KeyNames;
 import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.MinecraftClient;
@@ -46,11 +45,6 @@ final class EmotesPage extends LibraryPage {
 	@Override
 	Module module() {
 		return emotes();
-	}
-
-	@Override
-	String subtitle() {
-		return Emote.ALL.size() + " emotes on the wheel";
 	}
 
 	@Override
@@ -109,13 +103,13 @@ final class EmotesPage extends LibraryPage {
 	@Override
 	float renderControls(DrawContext ctx, float x, float y, float w, double mx, double my) {
 		String label = "Play";
-		playW = playWidth.width(Fonts.semibold(), label, Ui.SMALL) + 30f;
+		playW = playWidth.width(Fonts.medium(), label, Ui.SMALL) + 30f;
 		playX = x;
 		playY = y;
 		float hv = playHover.target(Ui.inside(mx, my, playX, playY, playW, BUTTON_H) ? 1f : 0f).get();
-		Render2D.round(ctx, playX, playY, playW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * hv)));
-		Render2D.icon(ctx, Icons.PLAY, playX + 11f, playY + BUTTON_H / 2f, 6.5f, Theme.accent());
-		Render2D.textMiddle(ctx, Fonts.semibold(), label, playX + 20f, playY + BUTTON_H / 2f, Ui.SMALL, Theme.text());
+		Ui.cell(ctx, playX, playY, playW, BUTTON_H, BUTTON_H / 2f, 0.3f + 0.8f * hv);
+		Render2D.icon(ctx, Icons.PLAY, playX + 11f, playY + BUTTON_H / 2f, 6.5f, Theme.text());
+		Render2D.textMiddle(ctx, Fonts.medium(), label, playX + 20f, playY + BUTTON_H / 2f, Ui.SMALL, Theme.text());
 		EmotesModule module = emotes();
 		if (module != null && module.wheelKey.isSet()) {
 			Ui.keyChip(ctx, keyWidth, KeyNames.name(module.wheelKey.key()), playX + playW + 6f, playY + BUTTON_H / 2f, Theme.textDim());

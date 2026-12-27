@@ -32,10 +32,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Saves modules, settings, keybinds, favourites, HUD positions, GUI layout, wallpapers and the last world played to
+ * Saves modules, settings, keybinds, HUD positions, GUI layout, wallpapers and the last world played to
  * config/v1zir/config.json.
  * <p>
- * Profiles: named sets of the module part (state, key, favourite, settings, HUD position) in config/v1zir/configs.
+ * Profiles: named sets of the module part (state, key, settings, HUD position) in config/v1zir/configs.
  * config.json always holds the live state and the active profile's name; switching first writes the live state into
  * the active profile's file, then applies the other one.
  */
@@ -97,7 +97,6 @@ public final class ConfigManager {
 			if (!modules.has(module.name())) continue;
 			JsonObject obj = modules.getAsJsonObject(module.name());
 			if (obj.has("key")) module.setKey(obj.get("key").getAsInt());
-			module.setFavourite(obj.has("favourite") && obj.get("favourite").getAsBoolean());
 			if (obj.has("settings")) {
 				JsonObject settings = obj.getAsJsonObject("settings");
 				for (Setting<?> setting : module.settings()) {
@@ -130,7 +129,6 @@ public final class ConfigManager {
 			JsonObject obj = new JsonObject();
 			obj.addProperty("enabled", module.isEnabled());
 			obj.addProperty("key", module.key());
-			if (module.isFavourite()) obj.addProperty("favourite", true);
 			JsonObject settings = new JsonObject();
 			for (Setting<?> setting : module.settings()) settings.add(setting.name(), setting.toJson());
 			obj.add("settings", settings);

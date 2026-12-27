@@ -273,7 +273,32 @@ public final class Render2D {
 	 * with the same edge (the Glass style's panels).
 	 */
 	public static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags, int tint) {
-		glass(ctx, x, y, w, h, radius, corners, flags, tint, 0f);
+		if (BackdropBlur.available()) {
+			if ((flags & (ShapeElement.MATTE | ShapeElement.FROSTED | ShapeElement.LIQUID)) == ShapeElement.MATTE
+				&& Theme.style() == Theme.Style.GLASS) {
+				flags |= ShapeElement.CLEAR;
+			}
+			Matrix3x2f pose = pose(ctx);
+			ScreenRect scissor = scissor(ctx);
+			ScreenRect bounds = bounds(x - 2, y - 2, w + 4, h + 4, pose, scissor);
+			if (bounds == null || alpha <= 0.01f) return;
+			TextureSetup backdrop;
+			// Frosted glass samples the blurred world; clear and liquid glass the frame, sharp.
+			if ((flags & ShapeElement.FROSTED) == 0 && (flags & (ShapeElement.LIQUID | ShapeElement.CLEAR)) != 0) {
+				BackdropBlur.requestSharp();
+				backdrop = BackdropBlur.sharpSetup();
+			} else {
+				BackdropBlur.request(bounds);
+				backdrop = BackdropBlur.textureSetup();
+			}
+			// Vertex alpha is the tint strength, so the global fade travels in the (unused for fills)
+			// thickness channel: the blur itself fades in instead of popping in at the end of a fade.
+			submit(ctx, new ShapeElement(V1zirPipelines.GLASS, backdrop, pose, scissor, bounds,
+				x, y, w, h, radius, 0f, GLASS_FADE * alpha, flags, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
+		} else {
+			int fill = ColorUtil.withAlpha(tint, Math.max(ColorUtil.alpha(tint), 225));
+			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0f, 0, flags, corners, fill, fill, fill, fill);
+		}
 	}
 
 	/**
@@ -281,17 +306,7 @@ public final class Render2D {
 	 * strength); without a backdrop blur, a fill of the tint.
 	 */
 	public static void liquid(DrawContext ctx, float x, float y, float w, float h, float radius, int tint) {
-		glass(ctx, x, y, w, h, radius, 0, ShapeElement.MATTE | ShapeElement.LIQUID, tint, 0f);
-	}
-
-	/**
-	 * A pane of glass (the click GUI's window in the Glass style): its frosted face, the blurred world in its own
-	 * colours (faceTint's alpha sets how dark), and over it the polished edge, bending the world behind it (only
-	 * softened) like a lens, its rim catching the light. Without a backdrop blur, a fill of the face's tint.
-	 */
-	public static void pane(DrawContext ctx, float x, float y, float w, float h, float radius, int faceTint, int edgeTint) {
-		glass(ctx, x, y, w, h, radius, 0, ShapeElement.PANE, faceTint, 0f);
-		if (BackdropBlur.available()) glass(ctx, x, y, w, h, radius, 0, ShapeElement.PANE_EDGE, edgeTint, 0f);
+		glass(ctx, x, y, w, h, radius, 0, ShapeElement.MATTE | ShapeElement.LIQUID, tint);
 	}
 
 	/**
@@ -304,6 +319,23 @@ public final class Render2D {
 	 */
 	public static boolean reglass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int tint, float hover,
 								  float focus) {
+		return reglass(ctx, x, y, w, h, radius, corners, tint, hover, focus, 0f);
+	}
+
+	/**
+	 * reglass() for a pane with text on it: frost (0 to 1) blurs the world behind its middle, keeps its colours rich and
+	 * its brightness where light text reads; towards the rim the glass stays clear and bends the world as before.
+	 */
+	public static boolean reglass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int tint, float hover,
+								  float focus, float frost) {
+		// Hover travels in the softness channel and focus in the mode byte, both in hundredths.
+		return reglassShape(ctx, x, y, w, h, radius, 100f * Math.max(0f, Math.min(1f, hover)), Math.round(100f * Math.max(0f, Math.min(1f, focus))),
+			corners & 15 | Math.round(7f * Math.max(0f, Math.min(1f, frost))) << 4, tint);
+	}
+
+	/** A REGLASS shape with its channels as given (see gui_reglass.fsh); false without the world behind it. */
+	private static boolean reglassShape(DrawContext ctx, float x, float y, float w, float h, float radius, float softness, int mode, int bits,
+										int tint) {
 		if (!BackdropBlur.available()) return false;
 		if (w <= 0 || h <= 0 || alpha <= 0.01f) return true;
 		Matrix3x2f pose = pose(ctx);
@@ -316,47 +348,10 @@ public final class Render2D {
 		float reach = pad + 0.09f * V1zir.mc().getWindow().getScaledHeight();
 		ScreenRect sampled = bounds(x - reach, y - reach, w + reach * 2, h + reach * 2, pose, null);
 		BackdropBlur.request(sampled != null ? sampled : bounds);
-		// Hover travels in the softness channel and focus in the mode byte, both in hundredths; the fade of the whole
-		// screen in the thickness channel, as glass() sends it.
-		float softness = 100f * Math.max(0f, Math.min(1f, hover));
-		int mode = Math.round(100f * Math.max(0f, Math.min(1f, focus)));
-		submit(ctx, new ShapeElement(V1zirPipelines.REGLASS, BackdropBlur.softSetup(), pose, scissor, bounds,
-			x, y, w, h, radius, softness, GLASS_FADE * alpha, mode, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
+		// The fade of the whole screen travels in the thickness channel, as glass() sends it.
+		submit(ctx, new ShapeElement(V1zirPipelines.REGLASS, BackdropBlur.glassSetup(), pose, scissor, bounds,
+			x, y, w, h, radius, softness, GLASS_FADE * alpha, mode, bits, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
 		return true;
-	}
-
-	/** glass() with the softness channel given: the tab's or the pill's width of a melted shape (ShapeElement.tabMask). */
-	private static void glass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags, int tint, float softness) {
-		if (BackdropBlur.available()) {
-			if ((flags & (ShapeElement.MATTE | ShapeElement.FROSTED | ShapeElement.LIQUID)) == ShapeElement.MATTE
-				&& Theme.style() == Theme.Style.GLASS) {
-				flags |= ShapeElement.CLEAR;
-			}
-			Matrix3x2f pose = pose(ctx);
-			ScreenRect scissor = scissor(ctx);
-			ScreenRect bounds = bounds(x - 2, y - 2, w + 4, h + 4, pose, scissor);
-			if (bounds == null || alpha <= 0.01f) return;
-			TextureSetup backdrop;
-			// Frosted glass (a pane's face too) samples the blurred world; a pane's edge the world softened; clear and
-			// liquid glass the frame, sharp.
-			if ((flags & ShapeElement.PANE_EDGE) == ShapeElement.PANE_EDGE) {
-				BackdropBlur.request(bounds);
-				backdrop = BackdropBlur.softSetup();
-			} else if ((flags & ShapeElement.FROSTED) == 0 && (flags & (ShapeElement.LIQUID | ShapeElement.CLEAR)) != 0) {
-				BackdropBlur.requestSharp();
-				backdrop = BackdropBlur.sharpSetup();
-			} else {
-				BackdropBlur.request(bounds);
-				backdrop = BackdropBlur.textureSetup();
-			}
-			// Vertex alpha is the tint strength, so the global fade travels in the (unused for fills)
-			// thickness channel: the blur itself fades in instead of popping in at the end of a fade.
-			submit(ctx, new ShapeElement(V1zirPipelines.GLASS, backdrop, pose, scissor, bounds,
-				x, y, w, h, radius, softness, GLASS_FADE * alpha, flags, corners, tint, tint, tint, tint, 0f, 0f, 0f, 0f));
-		} else {
-			int fill = ColorUtil.withAlpha(tint, Math.max(ColorUtil.alpha(tint), 225));
-			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, softness, 0, flags, corners, fill, fill, fill, fill);
-		}
 	}
 
 	// ------------------------------------------------------------------ melted shapes
@@ -369,18 +364,15 @@ public final class Render2D {
 		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, extra, 0, ShapeElement.FILL, mask, color, color, color, color);
 	}
 
-	/** The one pixel rim of a melted shape, coloured per corner of its box (top-left, top-right, bottom-right, bottom-left). */
-	public static void meltedRim(DrawContext ctx, float x, float y, float w, float h, float radius, int mask, float extra,
-								 int tl, int tr, int br, int bl) {
-		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, extra, 1f, ShapeElement.OUTLINE, mask, tl, tr, br, bl);
+	/**
+	 * A melted shape of frosted liquid glass (as panel() draws in the Glass style) under the tint; false without the world
+	 * behind it: nothing is drawn then.
+	 */
+	public static boolean meltedGlass(DrawContext ctx, float x, float y, float w, float h, float radius, int mask, float extra, int tint) {
+		return reglassShape(ctx, x, y, w, h, radius, extra, 128 + 7, mask, tint);
 	}
 
-	/** A melted shape of frosted glass with a rounded glass edge (as panel() draws in the Glass style), under the tint. */
-	public static void meltedGlass(DrawContext ctx, float x, float y, float w, float h, float radius, int mask, float extra, int tint) {
-		glass(ctx, x, y, w, h, radius, mask, ShapeElement.FILL | ShapeElement.MATTE | ShapeElement.FROSTED, tint, extra);
-	}
-
-	/** A UI panel (fill and rim, no shadow) drawn in the Theme style: Normal (solid black) or Glass (frosted glass). */
+	/** A UI panel (fill and rim, no shadow) drawn in the Theme style: Normal (solid black) or Glass (frosted liquid glass). */
 	public static void panel(DrawContext ctx, float x, float y, float w, float h, float radius) {
 		panel(ctx, x, y, w, h, radius, 0, 0);
 	}
@@ -393,10 +385,11 @@ public final class Render2D {
 	public static void panel(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int flags) {
 		int surface = ShapeElement.FILL | ShapeElement.MATTE | flags;
 		if (Theme.style() == Theme.Style.GLASS) {
-			glass(ctx, x, y, w, h, radius, corners, surface | ShapeElement.FROSTED, Theme.frostTint());
-			// The glass draws its own rim, lit where it faces the light; without the world behind it (a plain fill
-			// then) a fine outline keeps its edge, lit from the top left and fading towards the bottom right.
-			if (BackdropBlur.available()) return;
+			// The glass draws its own rim, lit where it faces the light; without the world behind it a plain fill whose fine
+			// outline keeps its edge, lit from the top left and fading towards the bottom right.
+			if (reglass(ctx, x, y, w, h, radius, corners, Theme.smoke(), 0f, 0f, 1f)) return;
+			int smoke = ColorUtil.withAlpha(Theme.frostTint(), 225);
+			shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 0, surface, corners, smoke, smoke, smoke, smoke);
 			int lit = ColorUtil.withAlpha(0xFFFFFF, 84);
 			int side = ColorUtil.withAlpha(0xFFFFFF, 44);
 			int shade = ColorUtil.withAlpha(0xFFFFFF, 16);

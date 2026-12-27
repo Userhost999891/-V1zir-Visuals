@@ -158,7 +158,6 @@ import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
-import net.minecraft.client.input.MouseInput;
 import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.GameOptions;
@@ -284,7 +283,6 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			reflections(context, singleplayer);
 			farWater(context, singleplayer);
 			clickGui(context);
-			clickGuiFavourites(context);
 			messages(context);
 			controllerGui(context, singleplayer);
 			antiCrash(context, singleplayer);
@@ -4122,6 +4120,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
 		context.setScreen(() -> null);
 		closesWhileSearching(context);
+		rowClicks(context);
 		bindingTypesNothing(context);
 		animations(context);
 		guiCost(context);
@@ -4208,8 +4207,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 
 	/**
 	 * What opening the click GUI costs, the hitch felt each time it opens: making the screen, showing it (init) and the
-	 * first frames after, once after a short break and once after a long one (the window's capture for the open
-	 * animation is freed after a few idle seconds). Then several openings and closings under Java Flight Recorder (CI
+	 * first frames after, once after a short break and once after a long one (what it keeps for its
+	 * animations is freed after a few idle seconds). Then several openings and closings under Java Flight Recorder (CI
 	 * prints its hottest methods).
 	 */
 	private static void guiOpen(ClientGameTestContext context) {
@@ -4361,86 +4360,106 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(20);
 	}
 
+	/** A row of the click GUI's Visuals tab, by its module (package private there). */
+	private static Object row(MinecraftClient client, Class<? extends Module> type) {
+		Object list = ((Object[]) field(client.currentScreen, ClickGuiScreen.class, "lists"))[Category.VISUALS.ordinal()];
+		for (Object row : (List<?>) field(list, list.getClass(), "rows")) {
+			if (type.isInstance(field(row, row.getClass(), "module"))) return row;
+		}
+		throw new AssertionError(type.getSimpleName() + " is not on the Visuals tab");
+	}
+
+	/** Clicks a point of the click GUI's window (its own space) with a mouse button. */
+	private static void clickWindow(ClientGameTestContext context, float x, float y, int button) {
+		double s = context.computeOnClient(client -> ModuleManager.get(ClickGuiModule.class).scale.f() * client.getWindow().getScaleFactor());
+		context.getInput().setCursorPos(x * s, y * s);
+		context.waitTicks(1);
+		context.getInput().pressMouse(button);
+		context.waitTicks(1);
+	}
+
 	/**
-	 * A key bound on a card (bind mode, then the key as it comes from the keyboard: pressed, its letter, let go): the
-	 * card's module takes it, and its letter is not typed into the search too.
+	 * A module's row: a left click turns it on, another off; a right click slides its settings out (and leaves it as it
+	 * is), another puts them away.
+	 */
+	private static void rowClicks(ClientGameTestContext context) {
+		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
+		context.setScreen(ClickGuiScreen::new);
+		context.waitTicks(20);
+		float[] at = context.computeOnClient(client -> {
+			Object row = row(client, FreeLookModule.class);
+			return new float[]{(float) field(row, row.getClass(), "x") + 30f, (float) field(row, row.getClass(), "y") + 10f};
+		});
+		boolean before = context.computeOnClient(client -> ModuleManager.get(FreeLookModule.class).isEnabled());
+		clickWindow(context, at[0], at[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		boolean once = context.computeOnClient(client -> ModuleManager.get(FreeLookModule.class).isEnabled());
+		clickWindow(context, at[0], at[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		boolean twice = context.computeOnClient(client -> ModuleManager.get(FreeLookModule.class).isEnabled());
+		if (once == before || twice != before) throw new AssertionError("A left click on a module should turn it on or off: " + before + ", " + once + ", " + twice);
+		clickWindow(context, at[0], at[1], GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+		context.waitTicks(20);
+		boolean open = context.computeOnClient(client -> {
+			Object row = row(client, FreeLookModule.class);
+			return (boolean) field(row, row.getClass(), "opened");
+		});
+		boolean kept = context.computeOnClient(client -> ModuleManager.get(FreeLookModule.class).isEnabled()) == before;
+		context.takeScreenshot("clickgui-row-settings");
+		clickWindow(context, at[0], at[1], GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+		boolean closed = context.computeOnClient(client -> {
+			Object row = row(client, FreeLookModule.class);
+			return !(boolean) field(row, row.getClass(), "opened");
+		});
+		context.setScreen(() -> null);
+		if (!open || !kept || !closed) throw new AssertionError("A right click on a module should only open and close its settings: opened " + open + ", kept " + kept + ", closed " + closed);
+		context.waitTicks(20);
+	}
+
+	/**
+	 * A key bound on a module's row (a middle click on it, then the key as it comes from the keyboard: pressed, its
+	 * letter, let go): the module takes it, and its letter is not typed into the search too.
 	 */
 	private static void bindingTypesNothing(ClientGameTestContext context) {
 		context.setScreen(ClickGuiScreen::new);
-		context.waitTicks(5);
-		Object[] bound = context.computeOnClient(client -> {
-			Object grid = ((Object[]) field(client.currentScreen, ClickGuiScreen.class, "grids"))[Category.VISUALS.ordinal()];
-			Object card = ((List<?>) field(grid, grid.getClass(), "visible")).getFirst();
-			invoke(card, card.getClass(), "toggleBinding");
-			Module module = (Module) field(card, card.getClass(), "module");
-			return new Object[]{module, module.key()};
+		context.waitTicks(20);
+		Module module = ModuleManager.get(FreeLookModule.class);
+		int was = context.computeOnClient(client -> module.key());
+		float[] at = context.computeOnClient(client -> {
+			Object row = row(client, FreeLookModule.class);
+			return new float[]{(float) field(row, row.getClass(), "x") + 30f, (float) field(row, row.getClass(), "y") + 10f};
 		});
-		Module module = (Module) bound[0];
+		clickWindow(context, at[0], at[1], GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
 		context.getInput().holdKey(GLFW.GLFW_KEY_K);
 		context.getInput().typeChars("k");
 		context.getInput().releaseKey(GLFW.GLFW_KEY_K);
 		context.waitTicks(2);
 		String search = context.computeOnClient(client -> (String) field(client.currentScreen, ClickGuiScreen.class, "search"));
 		int key = context.computeOnClient(client -> module.key());
-		context.runOnClient(client -> module.setKey((Integer) bound[1]));
+		context.runOnClient(client -> module.setKey(was));
 		context.setScreen(() -> null);
 		if (key != GLFW.GLFW_KEY_K) throw new AssertionError(module.name() + " did not take K when it was bound: " + key);
-		if (!search.isEmpty()) throw new AssertionError("The key bound on a card was typed into the search too: \"" + search + "\"");
+		if (!search.isEmpty()) throw new AssertionError("The key bound on a row was typed into the search too: \"" + search + "\"");
 		context.waitTicks(20);
 	}
 
-	/** Three Visuals modules starred, the Visuals tab on its favourites chip and the mouse resting on the first card (its star and tooltip). */
-	@SuppressWarnings("unchecked")
-	private static void clickGuiFavourites(ClientGameTestContext context) {
-		List<Class<? extends Module>> starred = List.of(ZoomModule.class, FreeLookModule.class, ChinaHatModule.class);
-		context.runOnClient(client -> {
-			for (Class<? extends Module> type : starred) ModuleManager.get(type).setFavourite(true);
-			((Map<Category, String>) field(null, ClickGuiScreen.class, "SUBS")).put(Category.VISUALS, "Favourites");
-			setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal());
-		});
-		context.setScreen(ClickGuiScreen::new);
-		context.waitTicks(30);
-		double[] cursor = context.computeOnClient(client -> {
-			Object grid = ((Object[]) field(client.currentScreen, ClickGuiScreen.class, "grids"))[Category.VISUALS.ordinal()];
-			Object card = ((List<?>) field(grid, grid.getClass(), "visible")).getFirst();
-			double scale = client.getWindow().getScaleFactor();
-			float x = (float) field(card, card.getClass(), "x");
-			float y = (float) field(card, card.getClass(), "y");
-			float w = (float) field(card, card.getClass(), "w");
-			return new double[]{(x + w * 0.4f) * scale, (y + 20f) * scale};
-		});
-		context.getInput().setCursorPos(cursor[0], cursor[1]);
-		context.waitTicks(25);
-		context.takeScreenshot("clickgui-favourites");
-		context.setScreen(() -> null);
-		context.runOnClient(client -> {
-			for (Class<? extends Module> type : starred) ModuleManager.get(type).setFavourite(false);
-			((Map<Category, String>) field(null, ClickGuiScreen.class, "SUBS")).put(Category.VISUALS, "All");
-		});
-	}
-
 	/**
-	 * The 3D window: frames in the middle of its flight in and off (played at half speed so a frame lands inside them)
-	 * and of the Shatter close, a tab clicked where it is drawn while it still flies in, and its bar dragging it.
+	 * The window opening, a tab of the dock clicked while it does, and both ways it closes, each played at half speed so
+	 * that a frame lands inside it; then its header dragging it.
 	 */
 	private static void animations(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-			gui.openAnimation.set(ClickGuiModule.OPEN_WINDOW);
-			gui.closeAnimation.set(ClickGuiModule.CLOSE_WINDOW);
+			gui.closeAnimation.set(ClickGuiModule.CLOSE_FADE);
 			gui.animationSpeed.set(0.5);
 			setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal());
 		});
 		context.setScreen(ClickGuiScreen::new);
-		context.waitTicks(2);
-		context.takeScreenshot("clickgui-open-3d");
-		clickInFlight(context);
+		context.waitTicks(4);
+		context.takeScreenshot("clickgui-opening");
+		clickOpening(context);
 		context.waitTicks(40);
-		context.takeScreenshot("clickgui-floating");
-		// Escape closes it as its key does: it tips back and flies off.
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.waitTicks(3);
-		context.takeScreenshot("clickgui-close-3d");
+		context.takeScreenshot("clickgui-close-fade");
 		context.waitTicks(30);
 
 		context.runOnClient(client -> {
@@ -4455,56 +4474,28 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(50);
 		context.runOnClient(client -> {
 			ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-			gui.closeAnimation.set(ClickGuiModule.CLOSE_WINDOW);
+			gui.closeAnimation.set(ClickGuiModule.CLOSE_FADE);
 			gui.animationSpeed.set(1.0);
 		});
 		dragWindow(context);
 	}
 
-	/**
-	 * While the 3D window still flies in, a click where its Combat tab is drawn at that moment picks the tab: the pointer
-	 * is taken onto the pane wherever it is and however it is turned.
-	 */
-	private static void clickInFlight(ClientGameTestContext context) {
-		String result = context.computeOnClient(client -> {
-			if (!(client.currentScreen instanceof ClickGuiScreen screen)) return "no click GUI";
-			if (!(boolean) field(screen, ClickGuiScreen.class, "floatingNow")) return "not drawn as the 3D window";
-			Object body = field(screen, ClickGuiScreen.class, "body");
-			Object sidebar = field(screen, ClickGuiScreen.class, "sidebar");
-			Class<?> type = clickGuiClass("Sidebar");
-			float x = (float) field(sidebar, type, "x");
-			float y = (float) field(sidebar, type, "y");
-			float w = (float) field(sidebar, type, "w");
-			float rowH = (float) field(sidebar, type, "rowH");
-			float top = ((float[]) field(sidebar, type, "tabTop"))[Category.COMBAT.ordinal()];
-			// The window's space is the screen's divided by the GUI's own scale and centred on it, so its point lands on the
-			// screen at its own coordinates times that scale; the pane is projected in the framebuffer's pixels.
-			double sf = client.getWindow().getScaleFactor();
-			double s = ModuleManager.get(ClickGuiModule.class).scale.f() * sf;
-			double restX = (x + w / 2f) * s;
-			double restY = (y + top + rowH / 2f) * s;
-			double[] drawn = new double[2];
-			try {
-				Method project = body.getClass().getDeclaredMethod("project", double.class, double.class, double[].class);
-				project.setAccessible(true);
-				if (!(boolean) project.invoke(body, restX, restY, drawn)) return "the tab is behind the eye";
-			} catch (ReflectiveOperationException e) {
-				throw new AssertionError("Cannot project the 3D window", e);
-			}
-			Click click = new Click(drawn[0] / sf, drawn[1] / sf, new MouseInput(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
-			screen.mouseClicked(click, false);
-			screen.mouseReleased(click);
-			int tab = (int) field(null, ClickGuiScreen.class, "tab");
-			return String.format(Locale.ROOT, "tab %s, the Combat tab drawn %.0f px from its place", Category.values()[tab].name(),
-				Math.hypot(drawn[0] - restX, drawn[1] - restY));
+	/** While the window still opens, a click on the dock's Combat tab picks it. */
+	private static void clickOpening(ClientGameTestContext context) {
+		float[] at = context.computeOnClient(client -> {
+			Object dock = field(client.currentScreen, ClickGuiScreen.class, "dock");
+			Class<?> type = clickGuiClass("Dock");
+			float cell = (float) field(dock, type, "cell");
+			return new float[]{(float) field(dock, type, "x") + 3f + (Category.COMBAT.ordinal() + 0.5f) * cell, (float) field(dock, type, "y") + 17f};
 		});
-		System.out.println("V1ZIR-FLOAT click in flight: " + result);
-		if (!result.startsWith("tab COMBAT")) throw new AssertionError("A click on the Combat tab of the 3D window flying in should pick it: " + result);
+		clickWindow(context, at[0], at[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		int tab = context.computeOnClient(client -> (int) field(null, ClickGuiScreen.class, "tab"));
+		if (tab != Category.COMBAT.ordinal()) throw new AssertionError("A click on the dock's Combat tab should pick it: " + Category.values()[tab]);
 	}
 
 	/**
-	 * The 3D window dragged by its bar: lifted towards you and swinging with the motion (a frame mid-drag), then where
-	 * it settles; a double click on the bar brings it back to the middle.
+	 * The window dragged by its header: a frame mid-drag, then where it stays; a double click on the header brings it back
+	 * to the middle.
 	 */
 	private static void dragWindow(ClientGameTestContext context) {
 		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
@@ -4519,17 +4510,15 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			context.getInput().moveCursor(-36.0, 12.0);
 			context.waitTicks(1);
 		}
-		context.takeScreenshot("clickgui-drag");
 		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		float[] offset = context.computeOnClient(client -> new float[]{(float) field(null, ClickGuiScreen.class, "offsetX"),
 			(float) field(null, ClickGuiScreen.class, "offsetY")});
-		System.out.printf(Locale.ROOT, "V1ZIR-FLOAT dragged by its bar to %.0f, %.0f%n", offset[0], offset[1]);
 		if (offset[0] > -20f || offset[1] < 6f) {
-			throw new AssertionError("The bar should have dragged the window left and down, it is at " + offset[0] + ", " + offset[1]);
+			throw new AssertionError("The header should have dragged the window left and down, it is at " + offset[0] + ", " + offset[1]);
 		}
-		context.waitTicks(30);
+		context.waitTicks(10);
 		windowCrops(context, context.takeScreenshot("clickgui-dragged"));
-		// A double click on the bar: the window glides back to the middle.
+		// A double click on the header: the window is back in the middle.
 		bar = barPoint(context);
 		context.getInput().setCursorPos(bar[0], bar[1]);
 		context.waitTicks(2);
@@ -4544,12 +4533,12 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			setFloat(null, ClickGuiScreen.class, "offsetY", 0f);
 		});
 		if (back[0] != 0f || back[1] != 0f) {
-			throw new AssertionError("A double click on the bar should bring the window back to the middle, it is at " + back[0] + ", " + back[1]);
+			throw new AssertionError("A double click on the header should bring the window back to the middle, it is at " + back[0] + ", " + back[1]);
 		}
 		context.waitTicks(10);
 	}
 
-	/** A point on the click GUI's bar, beside the page title (window pixels), or nothing if the GUI is not open. */
+	/** A point on the click GUI's header, between the tab's name and the search (window pixels), or nothing if the GUI is not open. */
 	private static double[] barPoint(ClientGameTestContext context) {
 		return context.computeOnClient(client -> {
 			if (!(client.currentScreen instanceof ClickGuiScreen screen)) return new double[0];
@@ -4557,7 +4546,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			float x = (float) field(screen, ClickGuiScreen.class, "winX");
 			float y = (float) field(screen, ClickGuiScreen.class, "winY");
 			float w = (float) field(screen, ClickGuiScreen.class, "winW");
-			return new double[]{(x + w * 0.62f) * s, (y + 8f) * s};
+			return new double[]{(x + w * 0.5f) * s, (y + 7f) * s};
 		});
 	}
 

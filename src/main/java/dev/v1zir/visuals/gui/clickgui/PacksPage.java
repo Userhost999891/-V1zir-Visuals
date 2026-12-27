@@ -142,32 +142,35 @@ final class PacksPage {
 
 	// ------------------------------------------------------------------ header
 
-	void renderHeader(DrawContext ctx, float subtitleX, float right, float mid, double mx, double my) {
-		List<PackMixer.Entry> all = PackMixer.entries();
-		String subtitle = PackMixer.reloading() ? "Reloading resources…" : all.size() + " textures · " + PackMixer.conflicts() + " in several packs";
-		Render2D.textMiddle(ctx, Fonts.medium(), subtitle, subtitleX, mid + 1f, Ui.TINY, Theme.textFaint());
+	/** Apply while choices wait, and Reset all once any was made, ending at right; returns their left end. */
+	float renderHeader(DrawContext ctx, float right, float mid, double mx, double my) {
 		buttonsY = mid - BUTTON_H / 2f;
 		float x = right;
-		boolean dirty = PackMixer.dirty();
 		applyW = 0f;
-		if (dirty) {
-			applyW = Fonts.semibold().width("Apply", Ui.SMALL) + 26f;
+		SdfFont font = Fonts.medium();
+		if (PackMixer.reloading()) {
+			String text = "Loading…";
+			float tw = font.width(text, Ui.SMALL);
+			Render2D.textMiddle(ctx, font, text, x - tw, mid, Ui.SMALL, Theme.textDim());
+			x -= tw + 8f;
+		} else if (PackMixer.dirty()) {
+			applyW = font.width("Apply", Ui.SMALL) + 22f;
 			applyX = x - applyW;
 			x = applyX - 6f;
 			float h = applyHover.target(Ui.inside(mx, my, applyX, buttonsY, applyW, BUTTON_H) ? 1f : 0f).get();
-			Render2D.round(ctx, applyX, buttonsY, applyW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(Theme.accent(), Math.round(200 + 40 * h)));
-			Render2D.icon(ctx, Icons.CHECK, applyX + 10f, buttonsY + BUTTON_H / 2f, 6.5f, 0xFFFFFFFF);
-			Render2D.textMiddle(ctx, Fonts.semibold(), "Apply", applyX + 17f, buttonsY + BUTTON_H / 2f, Ui.SMALL, 0xFFFFFFFF);
+			Render2D.round(ctx, applyX, buttonsY, applyW, BUTTON_H, BUTTON_H / 2f, ColorUtil.lerp(Theme.accent(), 0xFFFFFFFF, 0.16f * h));
+			Render2D.textMiddle(ctx, font, "Apply", applyX + 11f, mid, Ui.SMALL, Ui.onAccent());
 		}
 		resetW = 0f;
 		if (!PackMixer.choices().isEmpty()) {
-			resetW = Fonts.semibold().width("Reset all", Ui.SMALL) + 18f;
+			resetW = font.width("Reset all", Ui.SMALL) + 20f;
 			resetX = x - resetW;
+			x = resetX;
 			float h = resetHover.target(Ui.inside(mx, my, resetX, buttonsY, resetW, BUTTON_H) ? 1f : 0f).get();
-			Render2D.round(ctx, resetX, buttonsY, resetW, BUTTON_H, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(12 + 12 * h)));
-			Render2D.textMiddle(ctx, Fonts.semibold(), "Reset all", resetX + 9f, buttonsY + BUTTON_H / 2f, Ui.SMALL,
-				ColorUtil.lerp(Theme.textDim(), Theme.text(), h));
+			Ui.cell(ctx, resetX, buttonsY, resetW, BUTTON_H, BUTTON_H / 2f, h);
+			Render2D.textMiddle(ctx, font, "Reset all", resetX + 10f, mid, Ui.SMALL, ColorUtil.lerp(Theme.textDim(), Theme.text(), h));
 		}
+		return x;
 	}
 
 	// ------------------------------------------------------------------ page
@@ -242,7 +245,7 @@ final class PacksPage {
 		sideY = y;
 		sideW = w;
 		sideH = h;
-		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
+		Ui.cell(ctx, x, y, w, h, Ui.PANEL_RADIUS, 0f);
 		int visible = 0;
 		for (int i = 0; i < FILTERS.length; i++) if (i < 3 || counts[i] > 0) visible++;
 		float content = visible * SIDE_ROW + SIDE_SPLIT + 8f;
@@ -250,7 +253,7 @@ final class PacksPage {
 		boolean inside = Ui.inside(mx, my, x, y, w, h);
 		ctx.enableScissor((int) Math.floor(x), (int) Math.floor(y + 2f), (int) Math.ceil(x + w), (int) Math.ceil(y + h - 2f));
 		float ry = y + 4f - sideScroll;
-		SdfFont bold = Fonts.semibold();
+		SdfFont bold = Fonts.medium();
 		SdfFont small = Fonts.medium();
 		for (int i = 0; i < FILTERS.length; i++) {
 			rowY[i] = Float.NaN;
@@ -266,9 +269,7 @@ final class PacksPage {
 			float hv = rowHover[i].target(inside && Ui.inside(mx, my, rx, ry, rw, SIDE_ROW - 2f) ? 1f : 0f).get();
 			float on = rowActive[i].target(i == filter ? 1f : 0f).get();
 			if (on > 0.01f || hv > 0.01f) {
-				Render2D.round(ctx, rx, ry, rw, SIDE_ROW - 2f, Ui.CELL_RADIUS, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, Math.round(14 * hv)),
-					ColorUtil.withAlpha(Theme.accent(), 64), on));
-				if (on > 0.01f) Render2D.round(ctx, rx, ry + 3f, 2f, SIDE_ROW - 8f, 1f, ColorUtil.withAlpha(Theme.accent(), Math.round(255 * on)));
+				Render2D.round(ctx, rx, ry, rw, SIDE_ROW - 2f, Ui.CELL_RADIUS, ColorUtil.withAlpha(0xFFFFFF, Math.round(16 * hv + 28 * on)));
 			}
 			float cy = ry + (SIDE_ROW - 2f) / 2f;
 			PackMixer.Entry icon = icons[i];
@@ -348,7 +349,7 @@ final class PacksPage {
 			if (hovered) hoveredTile = i;
 			boolean sel = e == selected;
 			boolean changed = PackMixer.changed(e);
-			int fill = sel ? ColorUtil.withAlpha(Theme.accent(), 56) : hovered ? Theme.raisedLit() : Theme.raised();
+			int fill = Ui.cell(sel ? 1f : hovered ? 0.8f : 0f);
 			Render2D.round(ctx, tx, ty, TILE, TILE, Ui.CELL_RADIUS, fill);
 			if (sel || changed) Render2D.outline(ctx, tx, ty, TILE, TILE, Ui.CELL_RADIUS, 1f, ColorUtil.withAlpha(Theme.accent(), sel ? 220 : 150));
 			PackMixer.Version active = version(e, PackMixer.active(e));
@@ -377,7 +378,7 @@ final class PacksPage {
 
 	/** The selected texture large, its id, and its versions, the one in use checked; a click on one uses it. */
 	private void renderDetail(DrawContext ctx, float x, float y, float w, float h, double mx, double my) {
-		Render2D.round(ctx, x, y, w, h, Ui.PANEL_RADIUS, Theme.raised());
+		Ui.cell(ctx, x, y, w, h, Ui.PANEL_RADIUS, 0f);
 		if (selected == null) {
 			Render2D.icon(ctx, Icons.LAYERS, x + w / 2f, y + h / 2f - 10f, 16f, Theme.textFaint());
 			String hint = "Pick a texture";

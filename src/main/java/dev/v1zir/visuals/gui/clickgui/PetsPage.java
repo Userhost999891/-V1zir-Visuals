@@ -40,11 +40,6 @@ final class PetsPage extends LibraryPage {
 	}
 
 	@Override
-	String subtitle() {
-		return PetsModule.ANIMALS.length + " pets";
-	}
-
-	@Override
 	int count() {
 		return PetsModule.ANIMALS.length;
 	}

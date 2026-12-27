@@ -13,9 +13,9 @@ import net.minecraft.client.option.GameOptions;
 import java.util.List;
 
 /**
- * Always-on vanilla optimisations (not modules). Each one can be switched off on the Settings tab of the
- * Click GUI to rule it out if something looks wrong, and each one stands down when an installed mod
- * already does the same work or patches the same code.
+ * What makes the game faster without changing what it looks like: the parts of the FPS Booster module, each with a
+ * switch there to rule it out if something looks wrong. Each one stands down when an installed mod already does the
+ * same work or patches the same code.
  */
 public final class Optimizations {
 	public static final BoolSetting OCCLUSION = new BoolSetting("Entity culling", true);
@@ -36,6 +36,8 @@ public final class Optimizations {
 	private static final int UNLIMITED = 260;
 	/** The frame rate was unlocked once already: what the player sets after that is theirs. */
 	private static boolean unlocked;
+	/** The FPS Booster module is on. */
+	private static boolean enabled;
 
 	// Mods that already do a job, or patch the same code: the optimisation then stands down.
 	private static final boolean ENTITY_CULLING_MOD = loaded("entityculling");
@@ -60,6 +62,11 @@ public final class Optimizations {
 		return SETTINGS;
 	}
 
+	/** The FPS Booster module turned on or off. */
+	public static void enable(boolean on) {
+		enabled = on;
+	}
+
 	/** Render thread, once per finished frame (FrameUniforms.flip). */
 	public static void endFrame() {
 		frame++;
@@ -74,35 +81,35 @@ public final class Optimizations {
 	}
 
 	public static boolean occlusion() {
-		return OCCLUSION.on() && !ENTITY_CULLING_MOD && !IRIS;
+		return enabled && OCCLUSION.on() && !ENTITY_CULLING_MOD && !IRIS;
 	}
 
 	public static boolean distance() {
-		return DISTANCE.on() && !MORE_CULLING;
+		return enabled && DISTANCE.on() && !MORE_CULLING;
 	}
 
 	public static boolean particles() {
-		return PARTICLES.on();
+		return enabled && PARTICLES.on();
 	}
 
 	public static boolean background() {
-		return BACKGROUND.on() && !DYNAMIC_FPS;
+		return enabled && BACKGROUND.on() && !DYNAMIC_FPS;
 	}
 
 	public static boolean uploads() {
-		return UPLOADS.on() && !SODIUM;
+		return enabled && UPLOADS.on() && !SODIUM;
 	}
 
 	public static boolean pacing() {
-		return PACING.on() && !DYNAMIC_FPS;
+		return enabled && PACING.on() && !DYNAMIC_FPS;
 	}
 
 	public static boolean threads() {
-		return THREADS.on() && !THREAD_TWEAK;
+		return enabled && THREADS.on() && !THREAD_TWEAK;
 	}
 
 	public static boolean skyIdle() {
-		return SKY_IDLE.on();
+		return enabled && SKY_IDLE.on();
 	}
 
 	public static void logCompatibility() {
@@ -120,7 +127,7 @@ public final class Optimizations {
 	 * player's own choice of either setting stays.
 	 */
 	public static void unlockFrameRate(MinecraftClient client) {
-		if (unlocked || !UNLOCK.on()) return;
+		if (unlocked || !enabled || !UNLOCK.on()) return;
 		unlocked = true;
 		GameOptions options = client.options;
 		boolean changed = false;
@@ -139,13 +146,14 @@ public final class Optimizations {
 		ConfigManager.save();
 	}
 
+	/** What the module does not save itself. */
 	public static JsonObject toJson() {
 		JsonObject json = new JsonObject();
-		for (Setting<?> setting : SETTINGS) json.add(setting.name(), setting.toJson());
 		json.addProperty("frameRateUnlocked", unlocked);
 		return json;
 	}
 
+	/** Reads it back, and the switches where they were saved before the module had them. */
 	public static void fromJson(JsonObject json) {
 		for (Setting<?> setting : SETTINGS) {
 			JsonElement value = json.get(setting.name());
