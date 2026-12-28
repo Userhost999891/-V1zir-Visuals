@@ -27,8 +27,6 @@ public abstract class Finisher {
 
 		float pace();
 
-		boolean words();
-
 		/** 0 to 1; 0 is silent. */
 		float volume();
 
@@ -56,6 +54,8 @@ public abstract class Finisher {
 	/** Seconds into the scene; and a frame earlier. */
 	protected float time;
 	private float last = -1f;
+	/** When a loose part was last heard coming down. */
+	private float heard = -1f;
 	private float held;
 	private boolean begun;
 	/** Seconds since the death, on the real clock. */
@@ -176,17 +176,6 @@ public abstract class Finisher {
 	/** The view trembles; power 1 is a heavy blow. */
 	protected final void shake(double px, double py, double pz, float power) {
 		if (stage.shakes()) Shake.blow(px, py, pz, power);
-	}
-
-	/** A comic word at the point, in the theme's colours; brought down (or up) into view if it would be off the screen. */
-	protected final void word(String text, double px, double py, double pz, float size, float tilt, float life) {
-		if (!stage.words()) return;
-		Vec3d camera = camera();
-		double dx = px - camera.x, dz = pz - camera.z, far = Math.sqrt(dx * dx + dz * dz);
-		double pitch = mc.gameRenderer.getCamera().getPitch(), half = mc.options.getFov().getValue() * 0.5;
-		double top = camera.y + Math.tan(Math.toRadians(MathHelper.clamp(half * 0.84 - pitch, -60.0, 75.0))) * far - size * 0.75;
-		double bottom = camera.y + Math.tan(Math.toRadians(MathHelper.clamp(-half * 0.6 - pitch, -75.0, 60.0))) * far;
-		fx.word(text, px, Math.max(Math.min(py, top), Math.min(bottom, py + 1.5)), pz, size, tilt, life, main(), second());
 	}
 
 	private final float[] flat = new float[2];
@@ -346,15 +335,17 @@ public abstract class Finisher {
 		}
 	}
 
-	/** Dust and a sound where loose parts come down hard; of many at once only a few are heard and raise dust. */
+	/** Dust and a sound where loose parts come down hard; of many at once a few raise dust, and one is heard. */
 	protected final void landings(String sound, float volume) {
 		if (body == null) return;
-		int heard = 0;
+		int seen = 0;
 		for (Puppet.Part part : body.parts) {
 			if (part.landed < 2.5f || part.gone) continue;
-			if (++heard > 3) return;
+			if (++seen > 3) return;
 			float hard = Math.min(1f, part.landed / 9f);
 			fx.dust(part.x, part.y - part.half.y * 0.5, part.z, 5, 0.45f * unit, 0.22f * unit * (0.6f + hard), 0.55f);
+			if (time - heard < 0.035f) continue;
+			heard = time;
 			sound(sound, part.x, part.y, part.z, volume * hard, 0.9f + 0.3f * Fx.hash(part.age * 31f + part.half.x));
 		}
 	}

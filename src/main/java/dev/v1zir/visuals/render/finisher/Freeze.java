@@ -122,7 +122,6 @@ public final class Freeze extends Finisher {
 		}
 		fx.poof(heart.x, heart.y, heart.z, 1.1f * unit, 16, 0.9f, PALE);
 		fx.motes(heart.x, heart.y, heart.z, 1.2f * unit, 40, 0.4f * unit, 0.03f * unit, 1.7f, ICE, 0xFFFFFFFF);
-		word("CRACK!", x, y + tall + 0.25 * unit, z, 0.85f * unit, 6f, 1.05f);
 		sound("shatter", heart.x, heart.y, heart.z, 1f, 1f);
 		stage.flash(heart.x, heart.y, heart.z, 0.45f, ICE);
 		shake(heart.x, heart.y, heart.z, 0.9f);

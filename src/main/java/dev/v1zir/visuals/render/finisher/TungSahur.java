@@ -3,6 +3,7 @@ package dev.v1zir.visuals.render.finisher;
 import dev.v1zir.visuals.render.finisher.Motion.Ease;
 import dev.v1zir.visuals.render.model.BedrockAnimation;
 import dev.v1zir.visuals.render.model.CharacterPose;
+import dev.v1zir.visuals.util.Spring;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -196,18 +197,10 @@ public final class TungSahur extends Finisher {
 		else fx.ring(p.x, p.y, p.z, new Vec3d(1, 0, 0), new Vec3d(0, 0, 1), 0.1f, 1.15f * s, 0.08f * s, 0.34f, main(), second());
 		fx.sparks(p.x, p.y, p.z, dir.x, down ? 0.7 : 0.35, dir.z, 0.62f, 14 + 4 * n, 6.5f * s, 0.024f * s, 0.5f, ground, main(), second());
 		if (n == 2) fx.shockwave(x, ground, z, 1.6f * s, 0.1f * s, 0.5f, main(), second());
-		Vec3d right = across();
-		double side = n == 0 ? -0.72 : n == 1 ? 0.78 : 0.0;
-		word("TUNG", x + right.x * side * unit, y + height() + (0.36 + 0.2 * n) * unit, z + right.z * side * unit, (0.46f + 0.07f * n) * unit, n == 0 ? 10f : n == 1 ? -9f : 4f,
-			n == 2 ? 0.7f : 0.62f);
 		sound("tung", p.x, p.y, p.z, 1f, 0.94f + 0.06f * n);
 		stage.flash(p.x, p.y, p.z, 0.16f + 0.05f * n, main());
 		shake(p.x, p.y, p.z, 0.4f + 0.14f * n);
 		hold(0.035f + 0.012f * n);
-	}
-
-	private double height() {
-		return body == null ? victim.getHeight() : body.height;
 	}
 
 	/** The bat gathers light as he winds up. */
@@ -243,8 +236,6 @@ public final class TungSahur extends Finisher {
 		fx.shockwave(x, ground, z, 3.4f * unit, 0.2f * unit, 0.7f, main(), second());
 		fx.sparks(p.x, p.y, p.z, dir.x, 0.35, dir.z, 0.42f, 46, 13f * unit, 0.034f * unit, 0.95f, ground, main(), second());
 		fx.dust(x, ground, z, 12, 1.6f * unit, 0.36f * unit, 0.8f);
-		Vec3d right = across();
-		word("SAHUR!", x + right.x * 0.1 * unit, y + height() + 0.72 * unit, z + right.z * 0.1 * unit, 0.82f * unit, 6f, 1.25f);
 		sound("tung", p.x, p.y, p.z, 1f, 0.78f);
 		sound("homerun", p.x, p.y, p.z, 1f, 1f);
 		stage.flash(p.x, p.y, p.z, 0.55f, main());

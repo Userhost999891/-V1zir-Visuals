@@ -42,7 +42,7 @@ import java.util.function.BiFunction;
 
 /**
  * What becomes of somebody who dies: a little scene (render/finisher) in which the body, with its own skin and
- * armour, is finished off by one of the mod's characters or by a force of nature, in words, sparks and sounds of its
+ * armour, is finished off by one of the mod's characters or by a force of nature, with sparks and sounds of its
  * own. It plays for your kills, or for every death nearby. Everything is client side and purely visual.
  * <p>
  * Dismember and Frag are adapted from bkclient (Copyright (c) 2026 bkclient, used under its licence, see
@@ -88,7 +88,6 @@ public final class KillEffectsModule extends Module implements WorldEffect, Fini
 	public final BoolSetting themeColor = add(new BoolSetting("Theme color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFF7FD4FF, false).visibleIf(() -> !themeColor.on()));
 	public final NumberSetting volume = add(new NumberSetting("Sounds", 0.8, 0.0, 1.0, 0.05));
-	public final BoolSetting words = add(new BoolSetting("Words", true));
 	public final BoolSetting shake = add(new BoolSetting("Camera shake", true));
 	public final BoolSetting flash = add(new BoolSetting("Screen flash", true));
 
@@ -192,11 +191,6 @@ public final class KillEffectsModule extends Module implements WorldEffect, Fini
 	@Override
 	public float pace() {
 		return 1f / Math.max(0.2f, duration.f());
-	}
-
-	@Override
-	public boolean words() {
-		return words.on();
 	}
 
 	@Override

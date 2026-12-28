@@ -107,7 +107,6 @@ public final class Thunder extends Finisher {
 			fx.wave(x, y + tall * 0.5, z, 4f * unit, 0.6f, 1f);
 			fx.ring(x, y + tall * 0.5, z, 0.2f, 2.6f * unit, 0.13f * unit, 0.45f, main(), second());
 			sound("zap", x, y + tall * 0.5, z, 0.8f, 1f);
-			word("ZAP!", x, y + tall + 0.35 * unit, z, 0.95f * unit, -7f, 1.05f);
 			hold(0.05f);
 		}
 	}

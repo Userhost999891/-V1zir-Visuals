@@ -160,7 +160,6 @@ public final class Tralalero extends Finisher {
 		fx.shockwave(x, ground, z, 2.8f * unit, 0.16f * unit, 0.6f, main(), second());
 		fx.sparks(p.x, p.y, p.z, go.x * 0.5, 1, go.z * 0.5, 0.45f, 34, 11f * unit, 0.03f * unit, 0.85f, ground, main(), second());
 		fx.dust(x, ground, z, 14, 1.7f * unit, 0.36f * unit, 0.8f);
-		word("TRALALA!", x, y + h + 0.45 * unit, z, 0.74f * unit, 6f, 1.05f);
 		sound("homerun", p.x, p.y, p.z, 1f, 1.08f);
 		sound("fly", p.x, p.y, p.z, 0.9f, 1f);
 		stage.flash(p.x, p.y, p.z, 0.45f, main());

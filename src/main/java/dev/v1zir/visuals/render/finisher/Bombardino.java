@@ -2,6 +2,7 @@ package dev.v1zir.visuals.render.finisher;
 
 import dev.v1zir.visuals.render.model.BedrockAnimation;
 import dev.v1zir.visuals.render.model.CharacterPose;
+import dev.v1zir.visuals.util.Spring;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -155,7 +156,6 @@ public final class Bombardino extends Finisher {
 			white = 0.6f;
 			return;
 		}
-		word("BOOM!", x, y + (body == null ? victim.getHeight() : body.height) + 0.55 * unit, z, 0.95f * unit, -6f, 1.15f);
 		hold(0.09f);
 		if (body == null) return;
 		Puppet.Part trunk = body.trunk();

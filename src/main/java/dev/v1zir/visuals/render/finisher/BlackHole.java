@@ -4,6 +4,7 @@ import dev.v1zir.visuals.render.world.Draw3D;
 import dev.v1zir.visuals.render.world.WorldEffectRenderer;
 import dev.v1zir.visuals.render.world.WorldLens;
 import dev.v1zir.visuals.util.ColorUtil;
+import dev.v1zir.visuals.util.Spring;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -208,7 +209,6 @@ public final class BlackHole extends Finisher {
 		fx.shockwave(x, ground, z, 3f * unit, 0.16f * unit, 0.65f, main(), second());
 		fx.sparks(hx, hy, hz, 0, 0.2, 0, 1f, 60, 10f * unit, 0.028f * unit, 1f, ground, main(), second());
 		fx.motes(hx, hy, hz, 1.1f * unit, 34, -1.1f * unit, 0.045f * unit, 1.25f, main(), second());
-		word("GULP!", hx, hy + 0.1 * unit, hz, 0.95f * unit, 6f, 1.1f);
 		sound("boom", hx, hy, hz, 1f, 1.15f);
 		stage.flash(hx, hy, hz, 0.6f, main());
 		shake(hx, hy, hz, 1.2f);

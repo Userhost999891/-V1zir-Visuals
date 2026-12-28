@@ -3,6 +3,7 @@ package dev.v1zir.visuals.render.finisher;
 import dev.v1zir.visuals.render.finisher.Motion.Ease;
 import dev.v1zir.visuals.render.model.BedrockAnimation;
 import dev.v1zir.visuals.render.model.CharacterPose;
+import dev.v1zir.visuals.util.Spring;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -231,7 +232,6 @@ public final class Bobrito extends Finisher {
 		fx.wave(to.x, to.y, to.z, 3f * unit, 0.5f, 0.8f);
 		fx.shockwave(x, ground, z, 2.8f * unit, 0.16f * unit, 0.6f, main(), second());
 		fx.sparks(to.x, to.y, to.z, dir.x, 0.4, dir.z, 0.55f, 40, 10f * unit, 0.03f * unit, 0.9f, ground, main(), second());
-		word("BANG!", x, y + (body == null ? victim.getHeight() : body.height) + 0.5 * unit, z, 0.85f * unit, 7f, 1.05f);
 		sound("burst", to.x, to.y, to.z, 1f, 1.1f);
 		stage.flash(to.x, to.y, to.z, 0.5f, main());
 		shake(to.x, to.y, to.z, 1f);

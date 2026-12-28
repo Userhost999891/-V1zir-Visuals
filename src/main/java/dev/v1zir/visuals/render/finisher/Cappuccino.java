@@ -2,6 +2,7 @@ package dev.v1zir.visuals.render.finisher;
 
 import dev.v1zir.visuals.render.model.CharacterPose;
 import dev.v1zir.visuals.util.ColorUtil;
+import dev.v1zir.visuals.util.Spring;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -188,7 +189,6 @@ public final class Cappuccino extends Finisher {
 		fx.wave(x, mid, z, 2.6f * unit, 0.45f, 0.6f);
 		fx.shockwave(x, ground, z, 2.3f * unit, 0.13f * unit, 0.55f, main(), second());
 		fx.sparks(x, mid, z, 0, 1, 0, 0.9f, 26, 6.5f * unit, 0.024f * unit, 0.8f, ground, main(), second());
-		word("SLICE!", x, y + height() + 0.45 * unit, z, 0.8f * unit, -7f, 1.05f);
 		sound("sheath", x, mid, z, 1f, 1f);
 		sound("slash", x, mid, z, 0.9f, 0.7f);
 		stage.flash(x, mid, z, 0.4f, main());

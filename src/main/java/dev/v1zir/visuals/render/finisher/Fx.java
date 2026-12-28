@@ -1,10 +1,8 @@
 package dev.v1zir.visuals.render.finisher;
 
-import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.world.Draw3D;
 import dev.v1zir.visuals.render.world.WorldEffectRenderer;
 import dev.v1zir.visuals.render.world.WorldLens;
-import dev.v1zir.visuals.render.world.WorldText;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import net.minecraft.util.math.Vec3d;
@@ -15,7 +13,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The lights of a finisher: flashes, rings, sparks, dust and words, each put on at a moment and drawn until it has
+ * The lights of a finisher: flashes, rings, sparks and dust, each put on at a moment and drawn until it has
  * burnt out. They lay their colour down alpha blended under the light they add, so that they keep it in daylight.
  */
 final class Fx {
@@ -30,9 +28,6 @@ final class Fx {
 	}
 
 	private final List<Lit> lights = new ArrayList<>();
-	private final WorldText.Style style = new WorldText.Style();
-	private final Vector3f right = new Vector3f();
-	private final Vector3f up = new Vector3f();
 	private int solid;
 	private float now;
 
@@ -661,30 +656,6 @@ final class Fx {
 			float out = (1f - u) * (1f - u), w = width * (1f - 0.6f * u);
 			Draw3D.line(fill(), x0, y0, z0, x1, y1, z1, w * 1.6f, ColorUtil.fade(color, 0.42f * out), ColorUtil.fade(color, 0.42f * out));
 			Draw3D.line(glow(), x0, y0, z0, x1, y1, z1, w * 0.6f, ColorUtil.fade(hot(second), 0.6f * out), ColorUtil.fade(hot(second), 0.6f * out));
-		});
-	}
-
-	// ------------------------------------------------------------------ words
-
-	/**
-	 * A word that springs up at the point as in a comic, tilted by tilt degrees, hangs and drifts up, and goes out.
-	 */
-	void word(String text, double x, double y, double z, float size, float tilt, float life, int color, int second) {
-		add(0f, life, (age, u) -> {
-			float in = Math.min(1f, age / 0.16f);
-			float grow = in < 1f ? 0.3f + 0.7f * Anim.easeOutBack(in) : 1f;
-			float out = u > 0.72f ? 1f - (u - 0.72f) / 0.28f : 1f;
-			// A last tremble of the blow.
-			float shake = (float) Math.sin(age * 58f) * 5f * Math.max(0f, 1f - age / 0.2f);
-			double angle = Math.toRadians(tilt + shake);
-			float c = (float) Math.cos(angle), s = (float) Math.sin(angle);
-			Vector3f r = WorldEffectRenderer.RIGHT, v = WorldEffectRenderer.UP;
-			right.set(r).mul(c).fma(s, v);
-			up.set(v).mul(c).fma(-s, r);
-			float h = size * grow * (0.85f + 0.15f * out);
-			style.font(Fonts.bold()).size(h).basis(right, up).weight(0.09f).spacing(h * 0.015f).color(ColorUtil.lerp(second, 0xFFFFFFFF, 0.88f)).gradient(ColorUtil.lerp(color, 0xFFFFFFFF, 0.3f)).outline(0xF0101014, 0.09f)
-				.extrude(0.16f, 9).extrudeColor(ColorUtil.darken(color, 0.25f)).glow(color, 0.55f * out).shadow(0).alpha(out * out).seeThrough(false);
-			WorldText.draw(text, x, y + 0.22 * Anim.easeOutCubic(u), z, style);
 		});
 	}
 

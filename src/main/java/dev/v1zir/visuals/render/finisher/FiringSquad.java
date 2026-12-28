@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.render.finisher;
 
+import dev.v1zir.visuals.util.Spring;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -188,7 +189,6 @@ public final class FiringSquad extends Finisher {
 		fx.shockwave(x, ground, z, 3.6f * unit, 0.2f * unit, 0.75f, main(), second());
 		fx.sparks(heart.x, heart.y, heart.z, 0, 1, 0, 0.94f, 70, 12f * unit, 0.034f * unit, 1.1f, ground, main(), second());
 		fx.motes(heart.x, heart.y, heart.z, 1.1f * unit, 40, 0.7f * unit, 0.045f * unit, 1.5f, main(), second());
-		word("BOOM!", heart.x, heart.y + 0.62 * unit, heart.z, 0.85f * unit, -5f, 1.1f);
 		sound("burst", heart.x, heart.y, heart.z, 1f, 1f);
 		sound("boom", heart.x, heart.y, heart.z, 1f, 1f);
 		stage.flash(heart.x, heart.y, heart.z, 0.62f, main());
