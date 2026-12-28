@@ -22,6 +22,7 @@ import dev.v1zir.visuals.module.impl.visuals.ZoomModule;
 import dev.v1zir.visuals.render.world.WorldText;
 import dev.v1zir.visuals.render.HandFx;
 import dev.v1zir.visuals.render.PostFx;
+import dev.v1zir.visuals.render.finisher.Shake;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
@@ -117,8 +118,10 @@ public abstract class GameRendererMixin {
 		return noRender != null && noRender.nausea.on() ? 0f : strength;
 	}
 
+	/** The view trembles as a finisher lands a blow nearby (Kill Effects), whatever is set for the player's own hurts. */
 	@Inject(method = "tiltViewWhenHurt", at = @At("HEAD"), cancellable = true)
 	private void v1zir$noHurtShake(MatrixStack matrices, float tickProgress, CallbackInfo ci) {
+		Shake.apply(matrices);
 		CameraTweaksModule tweaks = ModuleManager.get(CameraTweaksModule.class);
 		if (tweaks != null && tweaks.isEnabled() && tweaks.noHurtShake.on()) ci.cancel();
 	}

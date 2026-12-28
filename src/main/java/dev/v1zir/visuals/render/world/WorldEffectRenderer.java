@@ -30,8 +30,8 @@ import java.util.function.Supplier;
 /**
  * Immediate renderer for the 3D effects. Geometry is built camera-relative into two batches
  * (additive glow and alpha blended) and drawn right after the world, depth tested against it, then
- * the same two kinds of batches that show through walls (ESP, chams); {@link WorldSprites} come
- * next and {@link WorldText} strings queued by the effects last, on top.
+ * the same two kinds of batches that show through walls (ESP, chams), all of it over the places where
+ * {@link WorldLens} bends the world; {@link WorldSprites} come next and {@link WorldText} strings queued by the effects last, on top.
  */
 public final class WorldEffectRenderer {
 	private static final int UBO_SIZE = new Std140SizeCalculator().putMat4f().putMat4f().putVec4().get();
@@ -129,6 +129,7 @@ public final class WorldEffectRenderer {
 		TRANSLUCENT.reset();
 		GLOW_THROUGH.reset();
 		TRANSLUCENT_THROUGH.reset();
+		WorldLens.begin();
 		WorldText.begin();
 		for (Module module : effects) {
 			if (module.isEnabled()) {
@@ -141,13 +142,14 @@ public final class WorldEffectRenderer {
 			}
 		}
 		if (GLOW.quads == 0 && TRANSLUCENT.quads == 0 && GLOW_THROUGH.quads == 0 && TRANSLUCENT_THROUGH.quads == 0
-			&& WorldSprites.isEmpty() && WorldText.isEmpty() && WorldImages.isEmpty()) return;
+			&& WorldLens.isEmpty() && WorldSprites.isEmpty() && WorldText.isEmpty() && WorldImages.isEmpty()) return;
 
 		if (storage == null) storage = new DynamicUniformStorage<>("V1zir world effects UBO", UBO_SIZE, 4);
 		DATA.time = V1zir.time();
 		DATA.cameraHeight = (float) (camY - Math.floor(camY / 64.0) * 64.0);
 		DATA.frameHeight = mc.getFramebuffer().textureHeight;
 		GpuBufferSlice params = storage.write(DATA);
+		WorldLens.flush(params);
 		draw(V1zirPipelines.WORLD_TRANSLUCENT, TRANSLUCENT, params);
 		draw(V1zirPipelines.WORLD_GLOW, GLOW, params);
 		draw(V1zirPipelines.WORLD_TRANSLUCENT_SEE_THROUGH, TRANSLUCENT_THROUGH, params);

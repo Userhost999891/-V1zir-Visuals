@@ -15,7 +15,7 @@ public interface MarkedRenderState {
 
 	void v1zir$setChams(int argb);
 
-	/** The entity is not drawn at all this frame (Kill Effects shattered its body). */
+	/** The entity is not drawn at all this frame (a finisher of Kill Effects has its body). */
 	boolean v1zir$hidden();
 
 	void v1zir$setHidden(boolean hidden);

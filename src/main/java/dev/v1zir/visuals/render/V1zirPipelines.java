@@ -372,6 +372,8 @@ public final class V1zirPipelines {
 	public static final RenderPipeline WORLD_GLOW = worldPipeline("world_glow", ADDITIVE, true);
 	/** Regular alpha blended world geometry (china hat body...). */
 	public static final RenderPipeline WORLD_TRANSLUCENT = worldPipeline("world_translucent", BlendFunction.TRANSLUCENT, true);
+	/** Places where the light of the world is bent (WorldLens): the frame read again from elsewhere, depth tested. */
+	public static final RenderPipeline WORLD_LENS = worldTexturedPipeline("world_lens", "world_lens", VertexFormats.POSITION_TEXTURE_COLOR, true);
 	/** World effects that show through walls (ESP boxes, chams), additive. */
 	public static final RenderPipeline WORLD_GLOW_SEE_THROUGH = worldPipeline("world_glow_see_through", ADDITIVE, false);
 	/** Alpha blended world geometry that shows through walls. */
@@ -624,6 +626,7 @@ public final class V1zirPipelines {
 		RenderPipelines.register(SNOW);
 		RenderPipelines.register(WORLD_GLOW);
 		RenderPipelines.register(WORLD_TRANSLUCENT);
+		RenderPipelines.register(WORLD_LENS);
 		RenderPipelines.register(WORLD_GLOW_SEE_THROUGH);
 		RenderPipelines.register(WORLD_TRANSLUCENT_SEE_THROUGH);
 		RenderPipelines.register(WORLD_TEXT);

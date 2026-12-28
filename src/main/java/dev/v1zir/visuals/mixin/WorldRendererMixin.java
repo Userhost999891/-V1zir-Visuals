@@ -10,13 +10,16 @@ import dev.v1zir.visuals.render.FragScan;
 import dev.v1zir.visuals.render.Reflections;
 import dev.v1zir.visuals.render.SurfaceMap;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
+import dev.v1zir.visuals.render.finisher.Finishers;
 import dev.v1zir.visuals.render.sky.SkyRenderer;
 import dev.v1zir.visuals.render.winter.SnowCover;
 import dev.v1zir.visuals.render.world.WorldEffectRenderer;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.state.WorldRenderState;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.BlockView;
 import org.joml.Matrix4f;
@@ -84,6 +87,18 @@ public abstract class WorldRendererMixin {
 						   @Local(argsOnly = true) WorldRenderState state) {
 		PetsModule pets = ModuleManager.get(PetsModule.class);
 		if (pets != null && pets.isEnabled()) pets.addTo(state.entityRenderStates, tickCounter.getTickProgress(false));
+	}
+
+	/** Kill Effects' finishers: a body they take is gone from the entities of this very frame. */
+	@Inject(method = "fillEntityRenderStates", at = @At("HEAD"))
+	private void v1zir$finishersBegin(CallbackInfo ci, @Local(argsOnly = true) RenderTickCounter tickCounter) {
+		Finishers.prepare(tickCounter.getTickProgress(false));
+	}
+
+	/** And their bodies and characters are drawn with the entities. */
+	@Inject(method = "pushEntityRenders", at = @At("TAIL"))
+	private void v1zir$finishers(MatrixStack matrices, WorldRenderState state, OrderedRenderCommandQueue queue, CallbackInfo ci) {
+		Finishers.models(matrices, queue, state.cameraRenderState.pos);
 	}
 
 	@Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)

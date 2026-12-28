@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Kill Effects: a body that shattered is not drawn at all (no model, armour or held items). Chams: the
+ * Kill Effects: a body a finisher has taken is not drawn at all (no model, armour or held items). Chams: the
  * body model is captured as it is submitted, and the styles that replace the body skip vanilla's draw. Characters:
  * your player turned into one is drawn as the character's model instead, without its features (armour, held items,
  * cape, cosmetics). Cosmetics tab cards: a picture of one of bkclient's cosmetics draws only that, not the player.

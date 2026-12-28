@@ -58,6 +58,13 @@ public final class CharacterPose {
 		});
 	}
 
+	/** One bone in one clip at seconds into it: hidden where the clip parks it off stage, at rest without a clip. */
+	public static BedrockAnimation.Pose bone(@Nullable BedrockAnimation.Clip clip, String bone, float seconds) {
+		if (clip == null) return BedrockAnimation.Pose.IDENTITY;
+		BedrockAnimation.Pose pose = clip.sample(bone, seconds, true);
+		return BedrockAnimation.parked(pose.position()) ? HIDDEN : pose;
+	}
+
 	private static float[] blend(float[] a, float[] b, float weight) {
 		return new float[]{a[0] + (b[0] - a[0]) * weight, a[1] + (b[1] - a[1]) * weight, a[2] + (b[2] - a[2]) * weight};
 	}

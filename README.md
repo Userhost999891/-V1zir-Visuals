@@ -153,12 +153,14 @@ sylwetka albo Flat, także przez ściany), **ESP** (Box 2D, Corners, Box 3D, z p
 Target ESP (tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts, Ring Band, Crystal Ring,
 Cubes i Gravity), **Hit Particles** (płynne, miękko świecące cząsteczki z miejsca uderzenia, z błyskiem; przy krycie
 dwa razy więcej, większe i jaśniejsze, z białym błyskiem i iskierkami; styl Sparks to dawne iskry), **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
-Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (domyślnie Frag z bkclient – fala skanu przechodząca
-po terenie aż po horyzont, wybuch iskier i winieta – oraz ich Lightning, świetlna kolumna aż do nieba; dalej słup
-światła z nieba, rozgałęziony piorun,
-rozpad ciała na świecące kostki, dusza, wybuch krwi, fajerwerk, Scatter – ciało rozsypuje się w świecące drobinki,
-Gravity – drobinki podskakują i spadają, odbijając się od bloków, Dismember – głowa, tułów, ręce i nogi
-odpadają i koziołkują po ziemi; dla twoich zabójstw albo każdej śmierci w pobliżu), Pop Chams (duch gracza
+Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (finishery: ciało ofiary, z jej skinem, zbroją i mieczem,
+kończy w małej scence 3D z własnymi dźwiękami, napisami i trzęsieniem kamery. **Tung Tung Tung Sahur** okłada ją
+kijem i wybija w powietrze, **Firing Squad** podnosi ją do góry i rozstrzeliwuje ze świetlnych bram, **Bobrito
+Bandito** strzela z tommy guna, **Bombardino Coccodrillo** nadlatuje i zrzuca bomby, **Tralalero Tralala** wykopuje
+ją za horyzont, **Cappuccino Assassino** tnie na plasterki, **Black Hole** wciąga ją kawałek po kawałku,
+**Lightning** razi piorunem z chmury, **Freeze** zamraża i rozbija, **Dust** rozwiewa w pył w kolorach jej skina,
+**Frag** ściska do kreski jak wyłączony telewizor i puszcza falę po terenie, **Dismember** rozrzuca na części;
+Random losuje; dla twoich zabójstw albo każdej śmierci w pobliżu, z regulacją rozmiaru, czasu, koloru i dźwięku), Pop Chams (duch gracza
 albo Cubes – ciało rozpryskuje się na wirujące kostki), Totem Animation, Crystal Chams, Trajectories (łuk, kusza,
 trójząb, perły, mikstury…), Damage Tint, **Nametags** (jak w bkclient: czarna pigułka z przedrostkiem,
 nickiem, kolorowym HP i ikonami przedmiotów z zaklęciami i wytrzymałością; tag płynnie się pojawia i znika), Health Indicator (dokładne zdrowie w sercach
@@ -378,7 +380,7 @@ Licencje dołączonych fontów: zobacz `LICENSE-ASSETS.md`.
   (Cal Henderson, MIT) i skróty w stylu Discorda z **emojibase** (Miles Johnson, MIT).
 - **bkclient** (Copyright (c) 2026 bkclient): część animacji i wyglądu jest zaadaptowana z jego kodu, za zgodą jego
   licencji, ze zmianami (lista w `THIRD_PARTY_NOTICES.md`, licencja w `LICENSE-bkclient.txt`): animacje i style
-  Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Scatter, Gravity i Dismember, Emotes
+  Classic i Card w Target HUD, TNT Timer, Pets, Pop Chams Cubes, Kill Effects Dismember i fala skanu we Frag, Emotes
   (koło i odtwarzanie; same emotki są nasze), tryby Target ESP z bkclient, Characters, pety z modelami i kosmetyki
   z bkclient (z jego modelami, teksturami i animacjami postaci, petów i kosmetyków).
 - **LiquidGlassMC** (ReGlass) autorstwa **RedxAx i Okil6**, licencja MIT (`LICENSE-LiquidGlassMC.txt`): liquid glass

@@ -98,5 +98,309 @@
 		"sounds": [
 			"v1zir:ui/trophy"
 		]
+	},
+	"finisher.whoosh": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/whoosh",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.thud": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/thud",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.tung": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/tung",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.homerun": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/homerun",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.boom": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/boom",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.blast": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/blast",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.burst": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/burst",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.snap": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/snap",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.poof": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/poof",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.run": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/run",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.tap": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/tap",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.fly": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/fly",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.ting": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/ting",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.lift": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/lift",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.gate": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/gate",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.charge": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/charge",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.shot": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/shot",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.gun": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/gun",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.blow": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/blow",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.plane": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/plane",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.whistle": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/whistle",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.draw": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/draw",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.slash": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/slash",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.sheath": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/sheath",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.hole": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/hole",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.gulp": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/gulp",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.implode": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/implode",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.rumble": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/rumble",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.thunder": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/thunder",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.zap": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/zap",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.crumble": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/crumble",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.ash": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/ash",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.freeze": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/freeze",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.crack": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/crack",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.shatter": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/shatter",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.clink": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/clink",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"finisher.dust": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/dust",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"finisher.scan": {
+		"sounds": [
+			{
+				"name": "v1zir:finisher/scan",
+				"attenuation_distance": 64
+			}
+		]
 	}
 }

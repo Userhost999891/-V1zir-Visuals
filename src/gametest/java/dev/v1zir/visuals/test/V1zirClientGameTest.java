@@ -124,6 +124,7 @@ import dev.v1zir.visuals.pack.PackMixer;
 import dev.v1zir.visuals.gui.emote.EmoteWheelScreen;
 import dev.v1zir.visuals.render.emote.Emote;
 import dev.v1zir.visuals.render.emote.EmotePlayer;
+import dev.v1zir.visuals.render.finisher.Finishers;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.knife.KnifeViewModel;
 import dev.v1zir.visuals.render.sky.SkyPreset;
@@ -202,6 +203,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -2534,12 +2536,11 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * Kill Effects on husks killed with a command (every death nearby counts here): Light Pillar, Lightning, Shatter and
-	 * Firework each just after the blow and a little later (Lightning also once the game has taken the body away, where
-	 * motes rise instead of its puff of smoke), then the Ghost of a mannequin.
+	 * Kill Effects: every finisher on a mannequin in armour with a sword (a player's model and skin), killed with a
+	 * command (every death nearby counts here), in two moments each; then the same scene on bodies of other shapes at
+	 * once. Each has to begin, take the body off the game's hands and end by itself.
 	 */
 	private static void killEffects(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-		look(singleplayer, 0, 2);
 		boolean wasOn = context.computeOnClient(client -> {
 			KillEffectsModule kills = ModuleManager.get(KillEffectsModule.class);
 			boolean on = kills.isEnabled();
@@ -2547,69 +2548,64 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			kills.setEnabled(true, false);
 			return on;
 		});
-		for (String mode : List.of("Light Pillar", "Forked Lightning", "Lightning", "Shatter", "Firework", "Frag")) {
-			context.runOnClient(client -> ModuleManager.get(KillEffectsModule.class).mode.set(mode));
-			singleplayer.getServer().runCommand("execute as @a at @s rotated ~ 0 run summon minecraft:husk ^ ^ ^5 "
-				+ "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"v1zir_kill\"],DeathLootTable:\"minecraft:empty\"}");
-			context.waitTicks(15);
-			singleplayer.getServer().runCommand("kill @e[tag=v1zir_kill]");
-			String name = "kill-" + mode.toLowerCase(Locale.ROOT).replace(' ', '-');
-			context.waitTicks(3);
-			context.takeScreenshot(name);
-			context.waitTicks(9);
-			context.takeScreenshot(name + "-later");
-			if (mode.equals("Lightning")) {
-				context.waitTicks(12);
-				context.takeScreenshot(name + "-taken");
-			}
-			context.waitTicks(40);
-		}
-		// Ghost, on a mannequin (a player's model and skin): just after the death, lifted and whole, then falling apart.
-		// (Slowed down: the test's ticks run at the frame rate, which is low in CI.)
-		context.runOnClient(client -> {
-			KillEffectsModule kills = ModuleManager.get(KillEffectsModule.class);
-			kills.mode.set("Ghost");
-			kills.duration.set(1.5);
-		});
-		look(singleplayer, 0, -8);
+		look(singleplayer, 0, -4);
 		plainFov(context, true);
-		singleplayer.getServer().runCommand("execute as @a at @s run summon minecraft:mannequin ~ ~ ~3.4 {Silent:1b,Tags:[\"v1zir_kill\"]}");
-		singleplayer.getServer().runCommand("execute as @a at @s run tp @e[tag=v1zir_kill] ~ ~ ~3.4 facing entity @s");
-		context.waitTicks(20);
-		context.takeScreenshot("kill-ghost-before");
-		singleplayer.getServer().runCommand("kill @e[tag=v1zir_kill]");
-		context.waitTicks(6);
-		context.takeScreenshot("kill-ghost");
-		context.waitTicks(24);
-		context.takeScreenshot("kill-ghost-rising");
-		context.waitTicks(20);
-		context.takeScreenshot("kill-ghost-dissolving");
-		context.waitTicks(16);
-		context.takeScreenshot("kill-ghost-embers");
-		context.waitTicks(60);
-		// Scatter, Gravity and Dismember on the mannequin: just after the death and a little later.
-		for (String mode : List.of("Scatter", "Gravity", "Dismember")) {
+		// The moments worth a look, in seconds.
+		Map<String, float[]> moments = new LinkedHashMap<>();
+		moments.put("Tung Tung Tung Sahur", new float[]{1.0f, 2.3f});
+		moments.put("Firing Squad", new float[]{1.6f, 3.2f});
+		moments.put("Bobrito Bandito", new float[]{1.4f, 2.75f});
+		moments.put("Bombardino Coccodrillo", new float[]{1.25f, 2.05f});
+		moments.put("Tralalero Tralala", new float[]{0.7f, 1.9f});
+		moments.put("Cappuccino Assassino", new float[]{1.0f, 2.1f});
+		moments.put("Black Hole", new float[]{1.5f, 3.0f});
+		moments.put("Lightning", new float[]{1.6f, 2.7f});
+		moments.put("Freeze", new float[]{1.2f, 2.0f});
+		moments.put("Dust", new float[]{1.4f, 2.2f});
+		moments.put("Frag", new float[]{0.3f, 0.6f});
+		moments.put("Dismember", new float[]{0.25f, 0.9f});
+		moments.forEach((mode, at) -> {
 			context.runOnClient(client -> ModuleManager.get(KillEffectsModule.class).mode.set(mode));
-			singleplayer.getServer().runCommand("execute as @a at @s run summon minecraft:mannequin ~ ~ ~3.4 {Silent:1b,Tags:[\"v1zir_kill\"]}");
-			singleplayer.getServer().runCommand("execute as @a at @s run tp @e[tag=v1zir_kill] ~ ~ ~3.4 facing entity @s");
-			context.waitTicks(15);
-			singleplayer.getServer().runCommand("kill @e[tag=v1zir_kill]");
-			String name = "kill-" + mode.toLowerCase(Locale.ROOT);
-			context.waitTicks(4);
-			context.takeScreenshot(name);
-			context.waitTicks(12);
-			context.takeScreenshot(name + "-later");
-			context.waitTicks(50);
-		}
-		plainFov(context, false);
+			singleplayer.getServer().runCommand("execute as @a at @s run summon minecraft:mannequin ~ ~ ~4 {Silent:1b,Tags:[\"v1zir_kill\"],equipment:{"
+				+ "head:{id:\"minecraft:diamond_helmet\",count:1},chest:{id:\"minecraft:iron_chestplate\",count:1},mainhand:{id:\"minecraft:diamond_sword\",count:1}}}");
+			singleplayer.getServer().runCommand("execute as @a at @s run tp @e[tag=v1zir_kill] ~ ~ ~4 facing entity @s");
+			finisher(context, singleplayer, "kill-" + mode.toLowerCase(Locale.ROOT).replace(' ', '-'), at);
+		});
+		// Bodies of other shapes, all at once.
 		look(singleplayer, 0, 2);
+		context.runOnClient(client -> ModuleManager.get(KillEffectsModule.class).mode.set("Freeze"));
+		String[] others = {"spider", "horse", "slime", "chicken", "phantom"};
+		for (int i = 0; i < others.length; i++) {
+			singleplayer.getServer().runCommand("execute as @a at @s run summon minecraft:" + others[i] + " ~" + (i * 2.2 - 4.4) + " ~ ~7 "
+				+ "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"v1zir_kill\"],DeathLootTable:\"minecraft:empty\"}");
+		}
+		finisher(context, singleplayer, "kill-shapes", 1.2f, 2.0f);
+		plainFov(context, false);
 		context.runOnClient(client -> {
 			KillEffectsModule kills = ModuleManager.get(KillEffectsModule.class);
 			kills.setEnabled(wasOn, false);
 			kills.trigger.reset();
 			kills.mode.reset();
-			kills.duration.reset();
 		});
+	}
+
+	/** Kills what is tagged v1zir_kill and takes pictures of its finisher at these moments (seconds into the scene), then waits for its end. */
+	private static void finisher(ClientGameTestContext context, TestSingleplayerContext singleplayer, String name, float... moments) {
+		context.waitTicks(15);
+		singleplayer.getServer().runCommand("kill @e[tag=v1zir_kill]");
+		context.waitFor(client -> Finishers.count() > 0, 100);
+		// By the scene's own clock: a frame takes long here, and a scene never moves on by more than a tenth of a second in one.
+		for (int i = 0; i < moments.length; i++) {
+			float at = moments[i];
+			context.waitFor(client -> Finishers.count() == 0 || Finishers.seconds() >= at, 1200);
+			if (context.computeOnClient(client -> Finishers.count()) == 0) throw new AssertionError("The finisher " + name + " ended before " + at + " s");
+			context.takeScreenshot(name + (i == 0 ? "" : "-later"));
+		}
+		context.waitFor(client -> Finishers.count() == 0, 1600);
+		// What a slime leaves behind goes too.
+		singleplayer.getServer().runCommand("kill @e[type=minecraft:slime]");
+		context.waitTicks(25);
+		context.runOnClient(client -> Finishers.clear());
 	}
 
 	/** Shooting Stars at night, looking up: a few meteors launched at once, as a high rate would over a while. */

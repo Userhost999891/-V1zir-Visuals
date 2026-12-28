@@ -27,7 +27,7 @@ import java.util.OptionalInt;
  * <p>
  * Ported from bkclient's FragScanRenderer (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md): its waves, their timing, growth, width, sharpness and colours. Changes: the shader is this
- * mod's own (bkclient's was not in its source), drawn through this mod's pipelines.
+ * mod's own (bkclient's was not in its source), drawn through this mod's pipelines, and the waves come up as they grow.
  */
 public final class FragScan {
 	private static final int MAX_WAVES = 4;
@@ -89,7 +89,8 @@ public final class FragScan {
 				float z = (float) (wave.center.z - WorldEffectRenderer.camZ);
 				// The main wave: as wide as it is far, sharp, fading in and out.
 				float radius = 1f + (view - 1f) * quintOut(progress);
-				float strength = Math.min(triangle(1f - progress) * 1.75f, 1f);
+				// Close to where it starts it would only be glare.
+				float strength = Math.min(triangle(1f - progress) * 1.75f, 1f) * far(radius);
 				draw(fb, x, y, z, radius, radius, 30f, 0f, lighten(a, 0.45f), lighten(a, 0.18f), darken(a, 0.18f), lighten(a, 0.6f),
 					strength, strength, strength, strength);
 				// The second, faster wave.
@@ -98,8 +99,9 @@ public final class FragScan {
 					float flickRadius = 1f + (view - 1f) * expoInOut(flickProgress);
 					float flickAlpha = 1f - flickProgress;
 					float flickWave = Math.min(triangle(flickAlpha) * 2f, 1f);
+					float near = far(flickRadius);
 					draw(fb, x, y, z, flickRadius, flickRadius / 1.5f, 40f, 1f, lighten(a, 0.7f), mix(a, 0xFFFFFFFF, 0.28f), darken(a, 0.08f),
-						darken(a, 0.35f), flickAlpha, flickWave, flickWave, flickWave);
+						darken(a, 0.35f), flickAlpha * near, flickWave * near, flickWave * near, flickWave * near);
 				}
 			}
 		} catch (RuntimeException e) {
@@ -130,6 +132,12 @@ public final class FragScan {
 			pass.setVertexBuffer(0, Fullscreen.buffer());
 			pass.draw(0, 3);
 		}
+	}
+
+	/** How much of a wave shows at this radius: little at first, all of it 14 blocks out. */
+	private static float far(float radius) {
+		float f = MathHelper.clamp((radius - 1.5f) / 12.5f, 0f, 1f);
+		return f * (2f - f);
 	}
 
 	private static float triangle(float value) {
