@@ -122,7 +122,6 @@ final class BkArmor {
 			BkHud.centred(ctx, font, label, cx, ringY, 6f, color);
 		}
 		Render2D.round(ctx, px + 19f + extra, ringY - 2.5f, 1f, 5f, 0.5f, ColorUtil.withAlpha(0x000000, 96));
-		if (Render2D.opacity() < 0.5f) return;
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(px + 23.5f + extra, py + 4.5f);

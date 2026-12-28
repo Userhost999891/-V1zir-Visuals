@@ -423,7 +423,7 @@ jobs:
           sudo apt-get install -y -q xvfb libgl1-mesa-dri imagemagick
       - name: Download Sodium
         run: |
-          curl -sSf -A "v1zir-visuals-ci" -o /tmp/sodium.json \
+          curl -sSf -A "ci-build" -o /tmp/sodium.json \
             'https://api.modrinth.com/v2/project/sodium/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D'
           python3 - <<'PY'
           import json
@@ -434,7 +434,7 @@ jobs:
           open('/tmp/sodium-url', 'w').write(file['url'])
           PY
           mkdir -p ci-mods
-          curl -sSfL -A "v1zir-visuals-ci" -o ci-mods/sodium.jar "$(cat /tmp/sodium-url)"
+          curl -sSfL -A "ci-build" -o ci-mods/sodium.jar "$(cat /tmp/sodium-url)"
       - name: Run dev client with Sodium
         timeout-minutes: 20
         env:

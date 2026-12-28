@@ -414,6 +414,12 @@ public final class ClickGuiScreen extends Screen {
 		return in(toSpaceX(x), toSpaceY(y), winX, winY, winW, winH);
 	}
 
+	/** Between the window and the dock: nothing is there, but the pointer is on its way from one to the other. */
+	boolean between(double x, double y) {
+		float dockW = Dock.width(winW);
+		return in(toSpaceX(x), toSpaceY(y), winX + (winW - dockW) / 2f, winY + winH, dockW, DOCK_GAP * 2f);
+	}
+
 	boolean overDock(double x, double y) {
 		float dockW = Dock.width(winW);
 		return in(toSpaceX(x), toSpaceY(y), winX + (winW - dockW) / 2f, winY + winH + DOCK_GAP, dockW, Dock.HEIGHT);

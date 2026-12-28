@@ -185,7 +185,7 @@ public final class TntTimerModule extends Module {
 		}
 		Render2D.panel(ctx, x, y, w, h, r);
 		float textY = fuseBar.on() ? y + h / 2f - 1f : y + h / 2f;
-		if (icon.on() && Render2D.opacity() >= 0.5f) {
+		if (icon.on()) {
 			m.pushMatrix();
 			m.translate(x + 5f + 5f, textY);
 			m.scale(0.62f, 0.62f);

@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.render.world;
 
+import dev.v1zir.visuals.gui.FadedPicture;
 import dev.v1zir.visuals.render.emote.EmotePose;
 import dev.v1zir.visuals.render.model.ModelAsset;
 import dev.v1zir.visuals.render.model.Wearable;
@@ -9,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * What the effects decided about an entity for one frame, carried on its render state from the
  * moment vanilla extracts it until it is drawn (EntityRenderStateMixin, EntityRenderManagerMixin).
  */
-public interface MarkedRenderState {
+public interface MarkedRenderState extends FadedPicture {
 	/** Chams colour (ARGB) of the entity this frame, 0 for none. */
 	int v1zir$chams();
 

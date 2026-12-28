@@ -23,6 +23,8 @@ public abstract class EntityRenderStateMixin implements MarkedRenderState {
 	private boolean v1zir$plain;
 	@Unique
 	private Wearable v1zir$wearable;
+	@Unique
+	private float v1zir$faded;
 
 	@Override
 	public int v1zir$chams() {
@@ -82,5 +84,15 @@ public abstract class EntityRenderStateMixin implements MarkedRenderState {
 	@Override
 	public void v1zir$setWearable(Wearable wearable) {
 		v1zir$wearable = wearable;
+	}
+
+	@Override
+	public float v1zir$faded() {
+		return v1zir$faded;
+	}
+
+	@Override
+	public void v1zir$setFaded(float faded) {
+		v1zir$faded = faded;
 	}
 }

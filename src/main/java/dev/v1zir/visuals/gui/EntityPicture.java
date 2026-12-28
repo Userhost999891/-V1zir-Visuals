@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.gui;
 
+import dev.v1zir.visuals.render.ui.Render2D;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import org.jetbrains.annotations.Nullable;
@@ -15,7 +16,8 @@ import org.joml.Vector3f;
  * the size changed with every part of a pixel the picture moved, so cards scrolling, sliding in with a tab, growing
  * in or a window opening made textures every frame, and with them work for the graphics driver. Here the canvas is
  * the rectangle rounded up to whole steps and centred on it, the entity placed in it exactly where the rectangle is,
- * and the picture clipped to the rectangle as before. Render thread only.
+ * and the picture clipped to the rectangle as before. It fades with whatever it is drawn among (Render2D's opacity).
+ * Render thread only.
  */
 public final class EntityPicture {
 	/** The canvas grows and shrinks in steps of this many GUI pixels. */
@@ -34,6 +36,9 @@ public final class EntityPicture {
 	 */
 	public static void add(DrawContext ctx, EntityRenderState state, float x, float y, float w, float h, float perBlock, Vector3f translation,
 						   Quaternionf rotation, @Nullable Quaternionf camera) {
+		float opacity = Render2D.opacity();
+		if (opacity < 0.004f) return;
+		((FadedPicture) state).v1zir$setFaded(1f - opacity);
 		Matrix3x2fStack m = ctx.getMatrices();
 		// Entity pictures are placed in screen space: the rectangle through the GUI's own transform.
 		m.transformPosition(x, y, CORNER_A);

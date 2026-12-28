@@ -5,6 +5,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.v1zir.visuals.gui.FadedPicture;
 import dev.v1zir.visuals.gui.PicturePool;
 import dev.v1zir.visuals.optimize.GpuTimer;
 import dev.v1zir.visuals.optimize.HitchMonitor;
@@ -19,6 +20,7 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
 import net.minecraft.client.gui.render.state.special.EntityGuiElementRenderState;
 import net.minecraft.client.gui.render.state.special.SpecialGuiElementRenderState;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -27,8 +29,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -70,6 +74,12 @@ public abstract class GuiRendererMixin {
 		if (!(element instanceof EntityGuiElementRenderState picture) || v1zir$pictures == null) return;
 		v1zir$pictures.render(picture, state, scale);
 		ci.cancel();
+	}
+
+	/** An item goes out and comes in with the GUI it is on. */
+	@ModifyConstant(method = "prepareItem", constant = @Constant(intValue = -1))
+	private int v1zir$itemColor(int white, ItemGuiElementRenderState item) {
+		return FadedPicture.color(item, white);
 	}
 
 	@Inject(method = "close", at = @At("RETURN"))

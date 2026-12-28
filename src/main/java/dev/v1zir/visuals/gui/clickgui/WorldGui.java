@@ -695,7 +695,7 @@ public final class WorldGui {
 		if (free && dock.pointed(hit) && gui.overDock(hit.x, hit.y)) {
 			over = true;
 			onDock = true;
-		} else if (free && window.pointed(hit) && gui.overWindow(hit.x, hit.y)) {
+		} else if (free && window.pointed(hit) && (gui.overWindow(hit.x, hit.y) || gui.between(hit.x, hit.y))) {
 			over = true;
 			onDock = false;
 		}

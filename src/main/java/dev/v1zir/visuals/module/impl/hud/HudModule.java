@@ -198,9 +198,8 @@ public abstract class HudModule extends Module {
 		return t < 0.5f ? ColorUtil.lerp(GOOD, WARN, t * 2f) : ColorUtil.lerp(WARN, BAD, t * 2f - 1f);
 	}
 
-	/** Draws a 16x16 item icon with its top-left at (x, y), scaled around its centre; it cannot fade, so it goes halfway. */
+	/** Draws a 16x16 item icon with its top-left at (x, y), scaled around its centre. */
 	protected static void item(DrawContext ctx, ItemStack stack, float x, float y, float scale) {
-		if (Render2D.opacity() < 0.5f) return;
 		Matrix3x2fStack matrices = ctx.getMatrices();
 		matrices.pushMatrix();
 		matrices.translate(x + 8f, y + 8f);

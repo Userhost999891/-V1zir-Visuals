@@ -109,13 +109,16 @@ public final class SkyCache {
 	 */
 	public static void render(SkyUniforms.Data data, GpuBufferSlice params, GpuTextureView target, float period, boolean idle) {
 		ensureTextures();
+		sign(data, signature);
+		// Not in use until now (the sky was off, or a preset that is drawn per pixel) and set to something else since: what
+		// it holds is a sky from before, which must not flash up on the way to the new one.
+		if (drawnFrame < frame - 1L && !Arrays.equals(signature, built)) valid = false;
 		drawnFrame = frame;
 		if (storage == null) storage = new DynamicUniformStorage<>("V1zir sky cache UBO", UBO_SIZE, 4);
 		long now = System.nanoTime();
 		float dt = lastNanos == 0 ? 0f : Math.min((now - lastNanos) / 1.0e9f, 0.25f);
 		lastNanos = now;
 
-		sign(data, signature);
 		boolean skipped = valid && skipped(data);
 		lastSunX = data.sunDir.x;
 		lastSunY = data.sunDir.y;

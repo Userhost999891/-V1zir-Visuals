@@ -11,6 +11,7 @@ import dev.v1zir.visuals.render.cosmetic.CosmeticPreview;
 import dev.v1zir.visuals.render.cosmetic.CosmeticRenderer;
 import dev.v1zir.visuals.render.knife.KnifePreview;
 import dev.v1zir.visuals.render.knife.KnifeRenderer;
+import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.render.wallpaper.WallpaperRenderer;
 import dev.v1zir.visuals.render.sky.SkyCache;
 import dev.v1zir.visuals.render.sky.SkyUniforms;
@@ -61,6 +62,9 @@ public final class FrameUniforms {
 		CosmeticPreview.flip();
 		GuiCapture.flip();
 		WorldPlane.flip();
+		// Whatever was left half faded, the next frame begins whole: the game's own items take the opacity too.
+		Render2D.setOuterAlpha(1f);
+		Render2D.setAlpha(1f);
 		Optimizations.endFrame();
 		// A controller is read once a frame, so its sticks turn the view and move the pointer smoothly.
 		Controller.frame(V1zir.mc());
