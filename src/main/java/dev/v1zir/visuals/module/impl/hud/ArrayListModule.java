@@ -1,28 +1,35 @@
 package dev.v1zir.visuals.module.impl.hud;
 
+import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.setting.BoolSetting;
-import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
-import dev.v1zir.visuals.render.ui.ShapeElement;
 import dev.v1zir.visuals.util.Anim;
-import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
+import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/** Enabled modules, sorted by width, sliding in and out; a row whose place changes (its suffix grew) glides there. */
+/**
+ * The enabled modules, each in a plain capsule of its own (glass, or dark in the dark look), the widest at the top. One
+ * turned on comes in from the screen's edge, one turned off goes back to it, and the others glide to their new places.
+ */
 public final class ArrayListModule extends HudModule {
+	private static final float SIZE = 7f;
+	private static final float HEIGHT = 14f;
+	private static final float GAP = 2.5f;
+	/** The space at both ends of a capsule, and between a module's name and its suffix. */
+	private static final float PAD = 7f;
+	private static final float APART = 4f;
+
 	public final BoolSetting suffixes = add(new BoolSetting("Suffixes", true));
-	public final BoolSetting background = add(new BoolSetting("Background", true));
-	public final BoolSetting bar = add(new BoolSetting("Accent bar", true));
 
 	private static final Comparator<Row> WIDEST_FIRST = (a, b) -> Float.compare(b.width, a.width);
 
@@ -43,8 +50,6 @@ public final class ArrayListModule extends HudModule {
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
 		SdfFont font = Fonts.medium();
-		float size = 7.5f;
-		float rowH = 12.5f;
 		if (rows == null) {
 			List<Row> list = new ArrayList<>();
 			for (Module module : ModuleManager.all()) if (module.showInList()) list.add(new Row(module));
@@ -55,7 +60,7 @@ public final class ArrayListModule extends HudModule {
 		for (Row row : rows) {
 			row.anim.target(row.module.isEnabled() ? 1f : 0f);
 			if (row.anim.get() > 0.01f) {
-				row.measure(font, size, withSuffix);
+				row.measure(font, SIZE, withSuffix);
 				shown.add(row);
 			} else {
 				row.placed = false;
@@ -66,44 +71,35 @@ public final class ArrayListModule extends HudModule {
 		float total = 0f;
 		for (int i = 0; i < shown.size(); i++) {
 			Row row = shown.get(i);
-			maxW = Math.max(maxW, row.width + 12f);
-			total += rowH * row.anim.value();
+			maxW = Math.max(maxW, row.width + 2f * PAD);
+			total += (HEIGHT + GAP) * row.anim.value();
 		}
 		width = maxW;
-		height = Math.max(rowH, total);
+		height = Math.max(HEIGHT, total - GAP);
 
 		boolean right = anchoredRight();
 		float top = 0f;
+		Matrix3x2fStack m = ctx.getMatrices();
 		for (int index = 0; index < shown.size(); index++) {
 			Row row = shown.get(index);
 			float t = row.anim.value();
-			float cy = y + row.place(top);
-			top += rowH * t;
-			float w = row.width + 12f;
-			float rx = right ? x + width - w : x;
-			float slide = (1f - t) * (w + 10f) * (right ? 1f : -1f);
+			float cy = y + row.place(top) + HEIGHT / 2f;
+			top += (HEIGHT + GAP) * t;
+			float w = row.width + 2f * PAD;
+			// Out of the edge the list stands at: it grows as it comes.
+			float edge = right ? x + width : x;
+			float s = 0.82f + 0.18f * t;
+			m.pushMatrix();
+			m.translate(edge + (1f - t) * (right ? 14f : -14f), cy);
+			m.scale(s, s);
 			Render2D.setAlpha(t);
-			int accent = Theme.accentWave(index * 0.08f);
-			if (background.on()) {
-				// Glass: the rows are flat strips of frosted glass that join into one surface. Each reaches a little into the
-				// row under it, which covers that again with the same frost, so no seam shows where they meet.
-				if (Theme.style() == Theme.Style.GLASS && BackdropBlur.available()) {
-					float overlap = index < shown.size() - 1 ? 0.75f : 0f;
-					Render2D.glass(ctx, rx + slide, cy, w, rowH * t + overlap, 0f, 0, ShapeElement.FILL | ShapeElement.FROSTED, Theme.frostTint());
-				} else {
-					Render2D.rect(ctx, rx + slide, cy, w, rowH * t, Theme.panel());
-				}
-			}
-			if (bar.on()) {
-				float bx = right ? rx + w - 1.5f : rx;
-				Render2D.glow(ctx, bx + slide, cy, 1.5f, rowH * t, 0.75f, 4f, ColorUtil.withAlpha(accent, 140), ColorUtil.withAlpha(accent, 140));
-				Render2D.rect(ctx, bx + slide, cy, 1.5f, rowH * t, accent);
-			}
-			float tx = rx + slide + (right ? 5f : 6.5f);
-			float advance = Render2D.textMiddle(ctx, font, row.module.name(), tx, cy + rowH * t / 2f, size, ColorUtil.lerp(Theme.text(), accent, 0.25f));
-			if (row.suffix != null) Render2D.textMiddle(ctx, font, row.suffix, tx + advance + 4f, cy + rowH * t / 2f, size, Theme.textDim());
-			Render2D.setAlpha(1f);
+			float left = right ? -w : 0f;
+			BkHud.panel(ctx, left, -HEIGHT / 2f, w, HEIGHT, HEIGHT / 2f, false);
+			float advance = Render2D.textMiddle(ctx, font, row.module.name(), left + PAD, 0f, SIZE, Theme.text());
+			if (row.suffix != null) Render2D.textMiddle(ctx, font, row.suffix, left + PAD + advance + APART, 0f, SIZE, Theme.textDim());
+			m.popMatrix();
 		}
+		Render2D.setAlpha(1f);
 	}
 
 	/** A listed module with its slide animation and label width, measured again only when its suffix or the font changes. */
@@ -136,7 +132,7 @@ public final class ArrayListModule extends HudModule {
 			this.font = font;
 			this.size = size;
 			suffix = current;
-			width = font.width(module.name(), size) + (current != null ? font.width(current, size) + 4f : 0f);
+			width = font.width(module.name(), size) + (current != null ? font.width(current, size) + APART : 0f);
 		}
 	}
 }

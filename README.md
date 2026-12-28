@@ -190,7 +190,7 @@ powoli wraca. Do tego szron na ekranie, który topnieje przy ognisku, chrzęst k
 odcień, lampki choinkowe i śnieg w menu.
 
 ### HUD
-Watermark (z logo), Array List, Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta
+Watermark (z logo), Array List (każdy włączony moduł w osobnej, zwykłej kapsule), Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta
 z jego tekstury; style Classic i Card – treść wjeżdża z lekkim odbiciem, pancerz wysuwa się spod panelu,
 a jedzone jedzenie pulsuje), Custom Indicators (paski zdrowia, głodu, pancerza, powietrza i doświadczenia
 z liczbami zamiast ikon), Coordinates, Compass, Clock, Speedrun Timer, Speed, Server Info (ping, TPS),
