@@ -66,7 +66,7 @@ public final class Cappuccino extends Finisher {
 			ninja.face(x, z);
 		}
 		fx.poof(stops[0].x, stops[0].y + 0.8 * unit, stops[0].z, 1.05f * unit, 20, 0.8f, SMOKE);
-		sound("poof", stops[0].x, stops[0].y + 1, stops[0].z, 0.8f, 0.8f);
+		sound(Cue.POOF, stops[0].x, stops[0].y + 1, stops[0].z, 0.8f, 0.8f);
 	}
 
 	private double height() {
@@ -78,7 +78,7 @@ public final class Cappuccino extends Finisher {
 		white = Math.max(0f, white - dt * 8f);
 		lean.step(dt);
 		mover();
-		if (at(0.4f)) sound("draw", ninja == null ? x : ninja.x, y + 1, ninja == null ? z : ninja.z, 0.8f, 1f);
+		if (at(0.4f)) sound(Cue.DRAW, ninja == null ? x : ninja.x, y + 1, ninja == null ? z : ninja.z, 0.8f, 1f);
 		for (int i = 0; i < DASHES; i++) if (at(FIRST + i * STEP + DASH * 0.5f)) cut(i);
 		if (at(PARTS)) fall();
 		pose();
@@ -119,7 +119,7 @@ public final class Cappuccino extends Finisher {
 		if (at(LEAVES)) {
 			fx.poof(ninja.x, ninja.y + 0.8 * unit, ninja.z, 1.15f * unit, 24, 1f, SMOKE);
 			fx.motes(ninja.x, ninja.y + 0.8 * unit, ninja.z, 0.8f * unit, 16, 0.8f * unit, 0.045f * unit, 0.9f, main(), second());
-			sound("poof", ninja.x, ninja.y + 1, ninja.z, 0.8f, 0.75f);
+			sound(Cue.POOF, ninja.x, ninja.y + 1, ninja.z, 0.8f, 0.75f);
 		}
 	}
 
@@ -152,7 +152,7 @@ public final class Cappuccino extends Finisher {
 		white = 0.75f;
 		knocked = way;
 		lean(i);
-		sound("slash", x, cy, z, 0.85f, 0.9f + 0.07f * i);
+		sound(Cue.SLASH, x, cy, z, 0.85f, 0.9f + 0.07f * i);
 		shake(x, cy, z, 0.24f);
 		stage.flash(x, cy, z, 0.12f, main());
 	}
@@ -189,8 +189,9 @@ public final class Cappuccino extends Finisher {
 		fx.wave(x, mid, z, 2.6f * unit, 0.45f, 0.6f);
 		fx.shockwave(x, ground, z, 2.3f * unit, 0.13f * unit, 0.55f, main(), second());
 		fx.sparks(x, mid, z, 0, 1, 0, 0.9f, 26, 6.5f * unit, 0.024f * unit, 0.8f, ground, main(), second());
-		sound("sheath", x, mid, z, 1f, 1f);
-		sound("slash", x, mid, z, 0.9f, 0.7f);
+		sound(Cue.SHEATH, x, mid, z, 1f, 1f);
+		sound(Cue.SLASH, x, mid, z, 0.9f, 0.7f);
+		sound(Cue.BURST, x, mid, z, 0.45f, 1.2f);
 		stage.flash(x, mid, z, 0.4f, main());
 		shake(x, mid, z, 0.6f);
 		hold(0.05f);

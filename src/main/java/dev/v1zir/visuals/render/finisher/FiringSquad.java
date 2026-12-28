@@ -72,7 +72,7 @@ public final class FiringSquad extends Finisher {
 			}
 		}
 		fx.shockwave(x, ground, z, 1.7f * unit, 0.1f * unit, 0.6f, main(), second());
-		sound("lift", x, y + 1, z, 0.9f, 1f);
+		sound(Cue.LIFT, x, y + 1, z, 0.9f, 1f);
 	}
 
 	private Vec3d target(int shot) {
@@ -88,13 +88,13 @@ public final class FiringSquad extends Finisher {
 		for (int i = 0; i < GATES; i++) {
 			recoil[i] = Math.max(0f, recoil[i] - dt * 5.5f);
 			if (at(OPEN + i * 0.055f)) {
-				sound("gate", gates[i].x, gates[i].y, gates[i].z, 0.45f, 0.8f + 0.09f * i);
+				sound(Cue.GATE, gates[i].x, gates[i].y, gates[i].z, 1f, 0.8f + 0.09f * i);
 				fx.glow(gates[i].x, gates[i].y, gates[i].z, 0.55f * unit, 0.25f, 0.9f, main());
 			}
 		}
 		pose(dt);
 		for (int i = 0; i < SHOTS; i++) if (at(AT[i])) shoot(i);
-		if (at(CHARGE - 0.05f)) sound("charge", x, y + high + 1, z, 0.9f, 1f);
+		swell(Cue.CHARGE, VOLLEY, x, y + high + 1, z, 0.9f);
 		if (at(VOLLEY)) volley();
 		trails(0.55f);
 		landings();
@@ -138,7 +138,7 @@ public final class FiringSquad extends Finisher {
 		jz.knock((float) way.z * 3.4f * unit);
 		tiltX.knock((float) way.z * 5.5f);
 		tiltZ.knock((float) -way.x * 5.5f);
-		sound("shot", from.x, from.y, from.z, 0.75f, 0.92f + 0.035f * n);
+		sound(Cue.SHOT, from.x, from.y, from.z, 0.75f, 0.92f + 0.035f * n);
 		shake(to.x, to.y, to.z, 0.16f + 0.012f * n);
 		stage.flash(to.x, to.y, to.z, 0.1f, main());
 		// From the sixth on, every second takes a limb.
@@ -160,7 +160,7 @@ public final class FiringSquad extends Finisher {
 			if (held.parent == part && !held.loose) fling(held, way.x * 2.0 + Puppet.spread() * 2, 4.5, way.z * 2.0 + Puppet.spread() * 2, 8f, 6f * Puppet.spread(), 5f);
 		}
 		fx.sparks(p.x, p.y, p.z, way.x, 0.6, way.z, 0.7f, 12, 5f * unit, 0.024f * unit, 0.55f, ground, main(), second());
-		sound("snap", p.x, p.y, p.z, 0.6f, 0.95f + 0.1f * Puppet.spread());
+		sound(Cue.SNAP, p.x, p.y, p.z, 0.8f, 0.95f + 0.1f * Puppet.spread());
 	}
 
 	private void volley() {
@@ -189,8 +189,8 @@ public final class FiringSquad extends Finisher {
 		fx.shockwave(x, ground, z, 3.6f * unit, 0.2f * unit, 0.75f, main(), second());
 		fx.sparks(heart.x, heart.y, heart.z, 0, 1, 0, 0.94f, 70, 12f * unit, 0.034f * unit, 1.1f, ground, main(), second());
 		fx.motes(heart.x, heart.y, heart.z, 1.1f * unit, 40, 0.7f * unit, 0.045f * unit, 1.5f, main(), second());
-		sound("burst", heart.x, heart.y, heart.z, 1f, 1f);
-		sound("boom", heart.x, heart.y, heart.z, 1f, 1f);
+		sound(Cue.BURST, heart.x, heart.y, heart.z, 1f, 1f);
+		sound(Cue.BOOM, heart.x, heart.y, heart.z, 1f, 1f);
 		stage.flash(heart.x, heart.y, heart.z, 0.62f, main());
 		shake(heart.x, heart.y, heart.z, 1.25f);
 		hold(0.08f);

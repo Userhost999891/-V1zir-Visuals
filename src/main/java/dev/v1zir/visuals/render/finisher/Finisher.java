@@ -1,12 +1,13 @@
 package dev.v1zir.visuals.render.finisher;
 
 import dev.v1zir.visuals.V1zir;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
@@ -166,11 +167,39 @@ public abstract class Finisher {
 		return mc.gameRenderer.getCamera().getCameraPos();
 	}
 
-	/** The mod's own sound finisher.name at the point. */
-	protected final void sound(String name, double px, double py, double pz, float volume, float pitch) {
+	/** Plays a cue at the point. */
+	protected final void sound(Cue cue, double px, double py, double pz, float volume, float pitch) {
+		for (Cue.Layer layer : cue.layers) sound(layer.sound(), px, py, pz, volume * layer.volume(), pitch * layer.pitch());
+	}
+
+	private void sound(SoundEvent event, double px, double py, double pz, float volume, float pitch) {
 		float loud = volume * stage.volume();
-		if (loud <= 0.001f || mc.world == null) return;
-		mc.world.playSoundClient(px, py, pz, SoundEvent.of(V1zir.id("finisher." + name)), SoundCategory.PLAYERS, loud, pitch, false);
+		if (loud > 0.001f && mc.world != null) mc.getSoundManager().play(new SceneSound(event, px, py, pz, loud, pitch));
+	}
+
+	/** Plays a cue that swells, begun early enough to be at its loudest at the moment t, however fast the scene goes. */
+	protected final void swell(Cue cue, float t, double px, double py, double pz, float volume) {
+		float pitch = MathHelper.clamp(stage.pace(), 0.6f, 1.6f);
+		if (at(Math.max(0.001f, t - cue.peak * stage.pace() / pitch))) sound(cue, px, py, pz, volume, pitch);
+	}
+
+	/** Begins a cue that goes on: silent until {@link #carry} says how loud it is, over soon after that is last called. */
+	protected final SceneSound.Held held(Cue cue, double px, double py, double pz) {
+		SceneSound.Held sound = new SceneSound.Held(cue.layers[0], px, py, pz);
+		if (stage.volume() > 0.001f) mc.getSoundManager().play(sound);
+		return sound;
+	}
+
+	/** Every frame: where a held cue is now, how loud and how high. */
+	protected final void carry(SceneSound.Held sound, double px, double py, double pz, float volume, float pitch) {
+		sound.move(px, py, pz, volume * stage.volume(), pitch);
+	}
+
+	/** A foot put down on the ground there, whatever that is made of. */
+	protected final void step(double px, double floor, double pz, float volume, float pitch) {
+		if (mc.world == null) return;
+		BlockState ground = mc.world.getBlockState(BlockPos.ofFloored(px, floor - 0.1, pz));
+		if (!ground.isAir()) sound(ground.getSoundGroup().getStepSound(), px, floor, pz, volume * ground.getSoundGroup().getVolume(), pitch * ground.getSoundGroup().getPitch());
 	}
 
 	/** The view trembles; power 1 is a heavy blow. */
@@ -336,7 +365,7 @@ public abstract class Finisher {
 	}
 
 	/** Dust and a sound where loose parts come down hard; of many at once a few raise dust, and one is heard. */
-	protected final void landings(String sound, float volume) {
+	protected final void landings(Cue cue, float volume) {
 		if (body == null) return;
 		int seen = 0;
 		for (Puppet.Part part : body.parts) {
@@ -346,11 +375,11 @@ public abstract class Finisher {
 			fx.dust(part.x, part.y - part.half.y * 0.5, part.z, 5, 0.45f * unit, 0.22f * unit * (0.6f + hard), 0.55f);
 			if (time - heard < 0.035f) continue;
 			heard = time;
-			sound(sound, part.x, part.y, part.z, volume * hard, 0.9f + 0.3f * Fx.hash(part.age * 31f + part.half.x));
+			sound(cue, part.x, part.y, part.z, volume * hard, 0.9f + 0.3f * Fx.hash(part.age * 31f + part.half.x));
 		}
 	}
 
 	protected final void landings() {
-		landings("thud", 0.35f);
+		landings(Cue.THUD, 0.35f);
 	}
 }

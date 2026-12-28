@@ -55,6 +55,7 @@ public final class BlackHole extends Finisher {
 	private final List<Fall> falls = new ArrayList<>();
 	private final Quaternionf tumble = new Quaternionf();
 	private int[] crumbs;
+	private SceneSound.Held hum;
 	private double lift;
 	private float spun;
 	/** 1 as it swallows a limb, going down to 0: its light flares up. */
@@ -100,7 +101,7 @@ public final class BlackHole extends Finisher {
 			float step = Math.min(0.15f, (LAST - TEARS) / Math.max(1, order.size() - 1));
 			for (int i = 0; i < order.size(); i++) falls.add(new Fall(order.get(i), TEARS + step * i));
 		}
-		sound("hole", hx, hy, hz, 1f, 1f);
+		hum = held(Cue.HOLE, hx, hy, hz);
 	}
 
 	/** How large it is now. */
@@ -114,6 +115,7 @@ public final class BlackHole extends Finisher {
 		swell.step(dt);
 		fed = Math.max(0f, fed - dt * 4.5f);
 		if (at(OPENS)) {
+			sound(Cue.OPEN, hx, hy, hz, 1f, 1f);
 			fx.star(hx, hy, hz, 0.7f * unit, 0.3f, 12, main(), second());
 			fx.ring(hx, hy, hz, 0.1f, 1.7f * unit, 0.09f * unit, 0.45f, main(), second());
 			fx.wave(hx, hy, hz, 2.4f * unit, 0.5f, 0.7f);
@@ -125,9 +127,11 @@ public final class BlackHole extends Finisher {
 			double px = x + Math.cos(angle) * far, pz = z + Math.sin(angle) * far;
 			fx.puff(px, ground + 0.08, pz, (hx - px) * 1.9, 1.5 * unit, (hz - pz) * 1.9, 0.12f * unit, 0.3f * unit, 0.75f, Ground.shade(px, ground + 0.3, pz, 0xFFD9D2C6), 0.45f);
 		}
+		// It hums higher as it fills, and is gone with a rush as it shuts.
+		carry(hum, hx, hy, hz, since(OPENS, 0.3f) * (1f - since(SHUTS, BURSTS - SHUTS)), 0.8f + 0.25f * since(LIFTS, SHUTS - LIFTS) + 0.6f * since(SHUTS, BURSTS - SHUTS));
 		pose(dt);
 		for (Fall fall : falls) fall(fall, dt);
-		if (at(SHUTS)) sound("implode", hx, hy, hz, 1f, 1f);
+		if (at(SHUTS)) sound(Cue.IMPLODE, hx, hy, hz, 1f, 1f);
 		if (at(BURSTS)) burst();
 	}
 
@@ -168,14 +172,14 @@ public final class BlackHole extends Finisher {
 			f.angle = (float) Math.atan2(pb, pa);
 			swell.knock(5f);
 			fx.sparks(part.x, part.y, part.z, 0, 1, 0, 0.8f, 6, 3.5f * unit, 0.018f * unit, 0.4f, ground, main(), second());
-			if (!part.name.startsWith("item")) sound("snap", part.x, part.y, part.z, 0.5f, 0.85f + 0.3f * Fx.hash(f.start * 17f));
+			if (!part.name.startsWith("item")) sound(Cue.SNAP, part.x, part.y, part.z, 0.75f, 0.85f + 0.3f * Fx.hash(f.start * 17f));
 		}
 		float u = since(f.start, FALL);
 		if (u >= 1f) {
 			part.gone = true;
 			swell.knock(9f);
 			fed = 1f;
-			sound("gulp", hx, hy, hz, 0.55f, 0.85f + 0.35f * Fx.hash(f.start * 29f));
+			sound(Cue.GULP, hx, hy, hz, 1f, 0.85f + 0.35f * Fx.hash(f.start * 29f));
 			return;
 		}
 		// Out onto the disc, round it faster and faster, and in.
@@ -209,7 +213,7 @@ public final class BlackHole extends Finisher {
 		fx.shockwave(x, ground, z, 3f * unit, 0.16f * unit, 0.65f, main(), second());
 		fx.sparks(hx, hy, hz, 0, 0.2, 0, 1f, 60, 10f * unit, 0.028f * unit, 1f, ground, main(), second());
 		fx.motes(hx, hy, hz, 1.1f * unit, 34, -1.1f * unit, 0.045f * unit, 1.25f, main(), second());
-		sound("boom", hx, hy, hz, 1f, 1.15f);
+		sound(Cue.BOOM, hx, hy, hz, 1f, 0.85f);
 		stage.flash(hx, hy, hz, 0.6f, main());
 		shake(hx, hy, hz, 1.2f);
 		hold(0.06f);

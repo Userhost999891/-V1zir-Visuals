@@ -22,6 +22,7 @@ public final class Bombardino extends Finisher {
 	private static final float BIG = HIT[BOMBS - 1];
 
 	private Actor plane;
+	private SceneSound.Held engine;
 	private final Actor[] bombs = new Actor[BOMBS];
 	private final Vec3d[] from = new Vec3d[BOMBS];
 	private final Vec3d[] to = new Vec3d[BOMBS];
@@ -56,7 +57,7 @@ public final class Bombardino extends Finisher {
 			double px = x + (right.x * off + away.x * deep) * unit, pz = z + (right.z * off + away.z * deep) * unit;
 			to[i] = new Vec3d(px, i == 2 ? y + (body == null ? 1f : body.height) * 0.75 : Ground.below(px, ground + 1.5, pz, 4, ground), pz);
 		}
-		sound("plane", x, y + 4, z, 1f, 1f);
+		engine = held(Cue.PLANE, x, y + 4, z);
 	}
 
 	/** Where the bomber is at t: down out of the distance, low over the victim and up again. */
@@ -66,10 +67,19 @@ public final class Bombardino extends Finisher {
 		return new Vec3d(x + way.x * s + away.x * 0.9, y + over + up, z + way.z * s + away.z * 0.9);
 	}
 
+	/** His engine: louder and higher as he comes, deeper as he goes. */
+	private void engine() {
+		Vec3d at = path(time), ear = camera();
+		double far = at.distanceTo(ear), parting = (path(time + 0.03f).distanceTo(ear) - far) / 0.03;
+		float loud = since(0f, 0.2f) * (1f - since(BIG + 0.35f, 0.7f)) / (float) (1.0 + 0.12 * Math.max(0.0, far - 3.0));
+		carry(engine, at.x, at.y, at.z, loud, 1f - 0.22f * (float) MathHelper.clamp(parting / 14.0, -1.0, 1.0));
+	}
+
 	@Override
 	protected void act(float dt) {
 		lean.step(dt);
 		white = Math.max(0f, white - dt * 6f);
+		engine();
 		bomber();
 		for (int i = 0; i < BOMBS; i++) bomb(i);
 		pose();
@@ -115,7 +125,7 @@ public final class Bombardino extends Finisher {
 			Vec3d belly = plane == null ? path(time) : plane.point("bomb", 0f, 12f, -2f);
 			from[i] = belly;
 			// Its whistle ends as it hits: the longer it falls, the deeper.
-			sound("whistle", x, y + 2, z, 0.55f, 0.62f / (HIT[i] - DROP[i]));
+			sound(Cue.WHISTLE, x, y + 2, z, 1f, 0.67f / (HIT[i] - DROP[i]) * stage.pace());
 		}
 		if (from[i] == null) from[i] = path(DROP[i]);
 		float u = since(DROP[i], HIT[i] - DROP[i]);
@@ -147,7 +157,7 @@ public final class Bombardino extends Finisher {
 		fx.sparks(p.x, floor + 0.3 * s, p.z, 0, 1, 0, 0.75f, big ? 60 : 18, 9f * s, 0.028f * s, 1f, floor, main(), second());
 		fx.bits(p.x, floor + 0.15, p.z, 0, 1.1, 0, 0.75f, big ? 22 : 10, 5.5f * s, 0.038f * s, 1.8f, floor, Ground.crumbs(p.x, floor, p.z));
 		fx.wave(p.x, floor + 0.5 * s, p.z, 3f * s, big ? 0.7f : 0.45f, big ? 1f : 0.6f);
-		sound(big ? "boom" : "blast", p.x, floor + 1, p.z, big ? 1f : 0.7f, big ? 0.92f : 1.12f + 0.1f * i);
+		sound(big ? Cue.BOOM : Cue.BLAST, p.x, floor + 1, p.z, 1f, big ? 1f : 0.95f + 0.1f * i);
 		stage.flash(p.x, floor, p.z, big ? 0.65f : 0.2f, main());
 		shake(p.x, floor, p.z, big ? 1.35f : 0.5f);
 		if (!big) {

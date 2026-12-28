@@ -52,7 +52,7 @@ public final class Dust extends Finisher {
 		tall = body.height;
 		body.dice(0.125f * unit, 330);
 		each = Math.clamp(Math.round((float) GRAINS / body.parts.size()), 3, 24);
-		sound("dust", x, y + tall * 0.6, z, 1f, 1f);
+		sound(Cue.DOOM, x, y + tall * 0.6, z, 1f, 1f);
 	}
 
 	/** When the front comes to a point (from the feet, in the world's axes), 0 to 1: first where the wind leaves it, and the top. */
@@ -96,6 +96,12 @@ public final class Dust extends Finisher {
 			double high = y + tall * (1.0 - since(STARTS, GOES)) + 0.2 * unit * Puppet.spread(), side = 0.3 * unit * Puppet.spread();
 			double px = x + wind.x * 0.25 * unit - wind.z * side, pz = z + wind.z * 0.25 * unit + wind.x * side;
 			fx.puff(px, high, pz, wind.x * 2.2 * unit, 0.45 * unit, wind.z * 2.2 * unit, 0.1f * unit, 0.42f * unit, 1.1f, ash, 0.3f);
+		}
+		if (every(STARTS - 0.1f, 0.55f, STARTS + GOES)) sound(Cue.WIND, x, y + tall * 0.6, z, 1f - 0.4f * since(STARTS, GOES), 0.9f + 0.2f * Fx.hash(time * 11f));
+		if (every(STARTS, 0.09f, STARTS + GOES)) {
+			// Handful by handful, from the top down.
+			float gone = since(STARTS, GOES);
+			sound(Cue.DUST, x, y + tall * (1f - gone), z, 0.45f + 0.35f * (1f - gone), 0.8f + 0.35f * Fx.hash(time * 37f));
 		}
 		vanish(STARTS + GOES + 0.35f, 0.7f);
 		if (at(STARTS + GOES + 0.1f)) fx.motes(x, y + 0.4 * unit, z, 0.5f * unit, 16, 1f * unit, 0.024f * unit, 1.2f, main(), second());

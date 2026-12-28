@@ -56,7 +56,7 @@ public final class Tralalero extends Finisher {
 			for (Puppet.Part part : body.parts) if (part.name.startsWith("item") && keeps == null) keeps = part;
 			if (keeps == null) keeps = body.find("leg");
 		}
-		sound("run", x - dir.x * 4, y, z - dir.z * 4, 0.9f, 1f);
+		sound(Cue.SHARK, x - dir.x * 4, y, z - dir.z * 4, 0.9f, 1f);
 	}
 
 	private boolean blocked(Vec3d way) {
@@ -129,12 +129,12 @@ public final class Tralalero extends Finisher {
 		if (dancing) {
 			for (int i = 0; i < 6; i++) {
 				if (at(DANCE + (i + 1) / 3.4f)) {
-					sound("tap", shark.x, floor, shark.z, 0.5f, i % 2 == 0 ? 1f : 1.18f);
+					step(shark.x, floor, shark.z, 0.6f, i % 2 == 0 ? 1f : 1.18f);
 					fx.dust(shark.x, floor, shark.z, 4, 0.6f * unit, 0.16f * unit, 0.4f);
 				}
 			}
 		}
-		if (at(LEAVES)) sound("run", shark.x, shark.y, shark.z, 0.8f, 1.1f);
+		if (at(LEAVES)) sound(Cue.SHARK, shark.x, shark.y, shark.z, 0.9f, 1.15f);
 		if (at(LEAVES + 0.66f)) fx.poof(shark.x, floor + 0.5 * unit, shark.z, 0.9f * unit, 14, 0.6f, 0xFFDCD6CC);
 	}
 
@@ -160,8 +160,8 @@ public final class Tralalero extends Finisher {
 		fx.shockwave(x, ground, z, 2.8f * unit, 0.16f * unit, 0.6f, main(), second());
 		fx.sparks(p.x, p.y, p.z, go.x * 0.5, 1, go.z * 0.5, 0.45f, 34, 11f * unit, 0.03f * unit, 0.85f, ground, main(), second());
 		fx.dust(x, ground, z, 14, 1.7f * unit, 0.36f * unit, 0.8f);
-		sound("homerun", p.x, p.y, p.z, 1f, 1.08f);
-		sound("fly", p.x, p.y, p.z, 0.9f, 1f);
+		sound(Cue.HOME_RUN, p.x, p.y, p.z, 1f, 1.08f);
+		sound(Cue.FLY, p.x, p.y, p.z, 0.9f, 1f);
 		stage.flash(p.x, p.y, p.z, 0.45f, main());
 		shake(p.x, p.y, p.z, 1f);
 		hold(0.08f);
@@ -211,7 +211,7 @@ public final class Tralalero extends Finisher {
 		fx.ting(p.x, p.y, p.z, 1.5f, 0.75f, main(), second());
 		fx.ring(p.x, p.y, p.z, 0.2f, 2.4f, 0.09f, 0.5f, main(), second());
 		fx.glow(p.x, p.y, p.z, 2.2f, 0.3f, 1f, second());
-		sound("ting", x + (p.x - x) * 0.3, y + (p.y - y) * 0.3, z + (p.z - z) * 0.3, 1f, 1f);
+		sound(Cue.TWINKLE, x + (p.x - x) * 0.3, y + (p.y - y) * 0.3, z + (p.z - z) * 0.3, 1f, 1f);
 		if (body == null) return;
 		for (Puppet.Part part : body.parts) if (part != keeps) part.gone = true;
 		if (keeps == null) return;

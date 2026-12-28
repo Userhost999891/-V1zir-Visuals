@@ -156,7 +156,7 @@ Target ESP (tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts
 Cubes i Gravity), **Hit Particles** (płynne, miękko świecące cząsteczki z miejsca uderzenia, z błyskiem; przy krycie
 dwa razy więcej, większe i jaśniejsze, z białym błyskiem i iskierkami; styl Sparks to dawne iskry), **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
 Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (finishery: ciało ofiary, z jej skinem, zbroją i mieczem,
-kończy w małej scence 3D z własnymi dźwiękami i trzęsieniem kamery. **Tung Tung Tung Sahur** okłada ją
+kończy w małej scence 3D z trzęsieniem kamery i dźwiękami z samego Minecrafta. **Tung Tung Tung Sahur** okłada ją
 kijem i wybija w powietrze, **Firing Squad** podnosi ją do góry i rozstrzeliwuje ze świetlnych bram, **Bobrito
 Bandito** strzela z tommy guna, **Bombardino Coccodrillo** nadlatuje i zrzuca bomby, **Tralalero Tralala** wykopuje
 ją za horyzont, **Cappuccino Assassino** tnie na plasterki, **Black Hole** wciąga ją kawałek po kawałku,

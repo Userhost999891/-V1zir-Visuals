@@ -42,8 +42,8 @@ import java.util.function.BiFunction;
 
 /**
  * What becomes of somebody who dies: a little scene (render/finisher) in which the body, with its own skin and
- * armour, is finished off by one of the mod's characters or by a force of nature, with sparks and sounds of its
- * own. It plays for your kills, or for every death nearby. Everything is client side and purely visual.
+ * armour, is finished off by one of the mod's characters or by a force of nature, with sparks and Minecraft's own
+ * sounds. It plays for your kills, or for every death nearby. Everything is client side and purely visual.
  * <p>
  * Dismember and Frag are adapted from bkclient (Copyright (c) 2026 bkclient, used under its licence, see
  * THIRD_PARTY_NOTICES.md).

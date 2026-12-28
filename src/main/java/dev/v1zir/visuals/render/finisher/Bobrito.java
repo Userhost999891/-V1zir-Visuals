@@ -85,7 +85,7 @@ public final class Bobrito extends Finisher {
 		bobrito.yaw = faces;
 		Vec3d from = spot.subtract(dir.multiply(1.5 * unit));
 		fx.poof(from.x, from.y + 0.9 * unit, from.z, 0.9f * unit, 16, 0.7f, 0xFFDCD6CC);
-		sound("poof", from.x, from.y + 1, from.z, 0.6f, 0.95f);
+		sound(Cue.POOF, from.x, from.y + 1, from.z, 0.8f, 0.95f);
 	}
 
 	private Vec3d muzzle() {
@@ -108,7 +108,7 @@ public final class Bobrito extends Finisher {
 		actor();
 		for (int i = 0; i < SHOTS; i++) if (at(FIRST + i * STEP)) shoot(i);
 		if (time > FIRST + SHOTS * STEP && time < 2.42f && every(FIRST + SHOTS * STEP, 0.045f, 2.42f)) smoke();
-		if (at(2.3f)) sound("blow", spot.x, spot.y + 1.6 * unit, spot.z, 0.7f, 1f);
+		if (at(2.3f)) sound(Cue.BLOW, spot.x, spot.y + 1.6 * unit, spot.z, 1f, 1f);
 		if (at(LAST)) last();
 		pose();
 		trails(0.5f);
@@ -139,7 +139,7 @@ public final class Bobrito extends Finisher {
 		if (at(LEAVES)) {
 			fx.poof(bobrito.x, bobrito.y + 0.9 * unit, bobrito.z, 1.05f * unit, 22, 0.9f, 0xFFDCD6CC);
 			fx.motes(bobrito.x, bobrito.y + 0.9 * unit, bobrito.z, 0.8f * unit, 18, 0.8f * unit, 0.045f * unit, 0.9f, main(), second());
-			sound("poof", bobrito.x, bobrito.y + 1, bobrito.z, 0.8f, 1f);
+			sound(Cue.POOF, bobrito.x, bobrito.y + 1, bobrito.z, 0.8f, 1f);
 		}
 		bobrito.pose(this::sample);
 	}
@@ -167,7 +167,7 @@ public final class Bobrito extends Finisher {
 			// The empty case flies out to his right.
 			fx.bits(muzzle.x - dir.x * 0.55 * unit, muzzle.y + 0.03, muzzle.z - dir.z * 0.55 * unit, -dir.z * 0.8, 1.1, dir.x * 0.8, 0.25f, 1, 2.6f * unit, 0.022f * unit, 1.6f, spot.y,
 				0xFFE0A83C, 0xFFF2C65A);
-			sound("gun", muzzle.x, muzzle.y, muzzle.z, 0.8f, 0.96f + 0.08f * Fx.hash(n * 3.1f));
+			sound(Cue.GUN, muzzle.x, muzzle.y, muzzle.z, 0.8f, 0.96f + 0.08f * Fx.hash(n * 3.1f));
 			shake(muzzle.x, muzzle.y, muzzle.z, 0.17f);
 		}
 		kick = 1f;
@@ -198,7 +198,7 @@ public final class Bobrito extends Finisher {
 			if (held.parent == part && !held.loose) fling(held, dir.x * 1.8 + Puppet.spread() * 2, 4.2, dir.z * 1.8 + Puppet.spread() * 2, 7f, 6f * Puppet.spread(), 5f);
 		}
 		fx.sparks(p.x, p.y, p.z, dir.x, 0.6, dir.z, 0.7f, 9, 4.5f * unit, 0.02f * unit, 0.5f, ground, main(), second());
-		sound("snap", p.x, p.y, p.z, 0.55f, 0.95f + 0.1f * Puppet.spread());
+		sound(Cue.SNAP, p.x, p.y, p.z, 0.8f, 0.95f + 0.1f * Puppet.spread());
 	}
 
 	private void smoke() {
@@ -216,7 +216,7 @@ public final class Bobrito extends Finisher {
 		if (bobrito != null) {
 			Vec3d muzzle = muzzle();
 			flare(muzzle, to, 1.9f * unit);
-			sound("gun", muzzle.x, muzzle.y, muzzle.z, 1f, 0.7f);
+			sound(Cue.GUN, muzzle.x, muzzle.y, muzzle.z, 1.4f, 0.7f);
 		}
 		kick = 1.8f;
 		if (body != null) {
@@ -232,7 +232,7 @@ public final class Bobrito extends Finisher {
 		fx.wave(to.x, to.y, to.z, 3f * unit, 0.5f, 0.8f);
 		fx.shockwave(x, ground, z, 2.8f * unit, 0.16f * unit, 0.6f, main(), second());
 		fx.sparks(to.x, to.y, to.z, dir.x, 0.4, dir.z, 0.55f, 40, 10f * unit, 0.03f * unit, 0.9f, ground, main(), second());
-		sound("burst", to.x, to.y, to.z, 1f, 1.1f);
+		sound(Cue.BURST, to.x, to.y, to.z, 1f, 1.1f);
 		stage.flash(to.x, to.y, to.z, 0.5f, main());
 		shake(to.x, to.y, to.z, 1f);
 		hold(0.075f);

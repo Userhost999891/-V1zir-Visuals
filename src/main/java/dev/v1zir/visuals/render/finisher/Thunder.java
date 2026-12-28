@@ -48,7 +48,7 @@ public final class Thunder extends Finisher {
 		open = room > 1.3 * unit;
 		top = y + tall + (open ? 1.3 * unit : Math.max(room, 0.3));
 		reach = 1.15f * unit;
-		sound("rumble", x, top, z, 0.9f, 1f);
+		sound(Cue.RUMBLE, x, top, z, 0.9f, 1f);
 	}
 
 	/** Which strike lights the body now, or -1. */
@@ -81,7 +81,7 @@ public final class Thunder extends Finisher {
 			fx.puff(p.x, p.y, p.z, 0.25 * Puppet.spread(), 1.2 * unit, 0.25 * Puppet.spread(), 0.07f * unit, 0.3f * unit, 1.1f, Ground.shade(p.x, p.y + 0.5, p.z, 0xFF38353A), 0.75f);
 		}
 		if (at(CRUMBLES)) crumble();
-		landings("ash", 0.3f);
+		landings(Cue.ASH, 1f);
 		vanish(3.05f, 0.8f);
 	}
 
@@ -101,12 +101,13 @@ public final class Thunder extends Finisher {
 		fx.sparks(head.x, head.y, head.z, 0, 0.4, 0, 0.85f, last ? 44 : 18, (6f + 4f * power) * unit, 0.024f * unit, 0.8f, ground, main(), second());
 		fx.shockwave(x, ground, z, (1.5f + 1.7f * power) * unit, 0.12f * unit, 0.5f, main(), second());
 		stage.flash(x, y + tall * 0.5, z, 0.3f + 0.4f * power, second());
-		sound("thunder", x, y + tall, z, 0.55f + 0.45f * power, last ? 0.92f : 1.12f - 0.05f * i);
+		sound(Cue.STRIKE, x, y + tall, z, 0.55f + 0.45f * power, last ? 0.85f : 1.12f - 0.05f * i);
 		shake(x, y + tall * 0.5, z, last ? 1.3f : 0.5f);
 		if (last) {
 			fx.wave(x, y + tall * 0.5, z, 4f * unit, 0.6f, 1f);
 			fx.ring(x, y + tall * 0.5, z, 0.2f, 2.6f * unit, 0.13f * unit, 0.45f, main(), second());
-			sound("zap", x, y + tall * 0.5, z, 0.8f, 1f);
+			sound(Cue.THUNDER, x, top, z, 0.9f, 1f);
+			sound(Cue.CRACKLE, x, y + tall * 0.5, z, 1f, 1f);
 			hold(0.05f);
 		}
 	}
@@ -144,7 +145,7 @@ public final class Thunder extends Finisher {
 
 	private void crumble() {
 		body.dice(0.15f * unit, 170);
-		sound("crumble", x, y + body.height * 0.5, z, 0.9f, 1f);
+		sound(Cue.CRUMBLE, x, y + body.height * 0.5, z, 0.9f, 1f);
 		for (Puppet.Part part : body.parts.toArray(new Puppet.Part[0])) {
 			part.shift.set((part.middle.x) * 0.03f, 0f, part.middle.z * 0.03f);
 			body.release(part, 0.55 * unit * (part.middle.x + 0.35 * Puppet.spread()), 0.25 * unit * Puppet.spread(), 0.55 * unit * (part.middle.z + 0.35 * Puppet.spread()),

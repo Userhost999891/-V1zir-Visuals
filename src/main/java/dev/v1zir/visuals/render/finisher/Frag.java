@@ -25,12 +25,12 @@ public final class Frag extends Finisher {
 
 	@Override
 	protected void begin() {
-		sound("scan", x, y + victim.getHeight() * 0.5, z, 1f, 1f);
 	}
 
 	@Override
 	protected void act(float dt) {
 		double tall = body == null ? victim.getHeight() : body.height, high = y + tall * 0.5;
+		swell(Cue.SWITCH_OFF, GONE, x, high, z, 1f);
 		if (at(0.001f)) {
 			fx.glow(x, high, z, 1.5f * unit, 0.35f, 0.9f, second());
 			fx.ring(x, high, z, 1.9f * unit, 0.1f, 0.05f * unit, 0.36f, main(), second());

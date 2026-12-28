@@ -105,7 +105,7 @@ public final class TungSahur extends Finisher {
 		dir = new Vec3d(dx / d, 0, dz / d);
 		faced = tung.yaw;
 		tung.grow = 0f;
-		sound("whoosh", spot.x, spot.y + 1, spot.z, 0.5f, 0.8f);
+		sound(Cue.WHOOSH, spot.x, spot.y + 1, spot.z, 0.7f, 0.75f);
 	}
 
 	private BedrockAnimation.Pose sample(String bone, float t) {
@@ -143,11 +143,12 @@ public final class TungSahur extends Finisher {
 		tung.grow = Math.min(1f, time / 0.12f) * (1f - since(LEAVES + 0.16f, 0.16f));
 		landing.rest = time > 3.28f && time < LEAVES ? 0.78f : time >= LEAVES ? 1.3f : 1f;
 		tung.stretch = Math.max(0.4f, landing.value) * (1f + 0.25f * (1f - fall));
+		swell(Cue.STOMP, 0.22f, tung.x, stands, tung.z, 1f);
 		if (at(0.22f)) {
 			landing.knock(-9f);
 			fx.dust(tung.x, stands, tung.z, 12, 1.1f * unit, 0.32f * unit, 0.7f);
 			fx.shockwave(tung.x, stands, tung.z, 1.3f * unit, 0.09f * unit, 0.45f, main(), second());
-			sound("thud", tung.x, stands, tung.z, 0.8f, 0.85f);
+			sound(Cue.THUD, tung.x, stands, tung.z, 0.6f, 0.8f);
 			shake(tung.x, stands, tung.z, 0.25f);
 		}
 		if (time > 2.46f) {
@@ -159,17 +160,17 @@ public final class TungSahur extends Finisher {
 		if (at(3.00f) || at(3.26f)) {
 			landing.knock(-3f);
 			fx.dust(tung.x, stands, tung.z, 6, 0.6f * unit, 0.2f * unit, 0.5f);
-			sound("thud", tung.x, stands, tung.z, 0.3f, 1.25f);
+			step(tung.x, stands, tung.z, 0.6f, 0.9f);
 		}
 		if (at(LEAVES)) {
 			fx.dust(tung.x, stands, tung.z, 14, 1.2f * unit, 0.36f * unit, 0.7f);
 			fx.shockwave(tung.x, stands, tung.z, 1.2f * unit, 0.09f * unit, 0.4f, main(), second());
-			sound("whoosh", tung.x, tung.y + 1, tung.z, 0.8f, 0.75f);
+			sound(Cue.LEAP, tung.x, tung.y + 1, tung.z, 1f, 1f);
 		}
 		if (time > LEAVES && every(LEAVES, 0.02f, LEAVES + 0.3f)) {
 			fx.motes(tung.x, tung.y + 0.6 * unit, tung.z, 0.4f * unit, 4, 0.3f * unit, 0.045f * unit, 0.6f, main(), second());
 		}
-		for (float hit : HITS) if (at(hit - 0.13f)) sound("whoosh", tung.x, tung.y + 1.2 * unit, tung.z, 0.55f, 1.05f + 0.1f * hit);
+		for (float hit : HITS) if (at(hit - 0.13f)) sound(Cue.WHOOSH, tung.x, tung.y + 1.2 * unit, tung.z, 0.7f, 1.05f + 0.1f * hit);
 		tung.pose(bone -> sample(bone, time));
 	}
 
@@ -197,7 +198,7 @@ public final class TungSahur extends Finisher {
 		else fx.ring(p.x, p.y, p.z, new Vec3d(1, 0, 0), new Vec3d(0, 0, 1), 0.1f, 1.15f * s, 0.08f * s, 0.34f, main(), second());
 		fx.sparks(p.x, p.y, p.z, dir.x, down ? 0.7 : 0.35, dir.z, 0.62f, 14 + 4 * n, 6.5f * s, 0.024f * s, 0.5f, ground, main(), second());
 		if (n == 2) fx.shockwave(x, ground, z, 1.6f * s, 0.1f * s, 0.5f, main(), second());
-		sound("tung", p.x, p.y, p.z, 1f, 0.94f + 0.06f * n);
+		sound(Cue.BAT, p.x, p.y, p.z, 1f, 0.94f + 0.06f * n);
 		stage.flash(p.x, p.y, p.z, 0.16f + 0.05f * n, main());
 		shake(p.x, p.y, p.z, 0.4f + 0.14f * n);
 		hold(0.035f + 0.012f * n);
@@ -206,7 +207,7 @@ public final class TungSahur extends Finisher {
 	/** The bat gathers light as he winds up. */
 	private void charge() {
 		if (tung == null) return;
-		if (at(1.62f)) sound("charge", tung.x, tung.y + unit, tung.z, 0.6f, 1.1f);
+		swell(Cue.WINDUP, HOME_RUN - 0.08f, tung.x, tung.y + unit, tung.z, 1f);
 		if (every(1.66f, 0.05f, HOME_RUN - 0.06f)) {
 			Vec3d tip = tung.point("right_arm", -5.5f, 9.5f, -16f);
 			fx.glow(tip.x, tip.y, tip.z, (0.16f + 0.3f * since(1.66f, 0.5f)) * unit, 0.16f, 0.75f, main());
@@ -236,8 +237,8 @@ public final class TungSahur extends Finisher {
 		fx.shockwave(x, ground, z, 3.4f * unit, 0.2f * unit, 0.7f, main(), second());
 		fx.sparks(p.x, p.y, p.z, dir.x, 0.35, dir.z, 0.42f, 46, 13f * unit, 0.034f * unit, 0.95f, ground, main(), second());
 		fx.dust(x, ground, z, 12, 1.6f * unit, 0.36f * unit, 0.8f);
-		sound("tung", p.x, p.y, p.z, 1f, 0.78f);
-		sound("homerun", p.x, p.y, p.z, 1f, 1f);
+		sound(Cue.BAT, p.x, p.y, p.z, 0.75f, 0.78f);
+		sound(Cue.HOME_RUN, p.x, p.y, p.z, 1f, 1f);
 		stage.flash(p.x, p.y, p.z, 0.55f, main());
 		shake(p.x, p.y, p.z, 1.15f);
 		hold(0.085f);

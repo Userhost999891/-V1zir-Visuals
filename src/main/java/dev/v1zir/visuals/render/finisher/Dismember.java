@@ -50,7 +50,8 @@ public final class Dismember extends Finisher {
 		fx.wave(x, y + unit, z, 2.8f * unit, 0.5f, 0.8f);
 		fx.shockwave(x, ground, z, 2.4f * unit, 0.14f * unit, 0.6f, main(), second());
 		stage.flash(heart.x, heart.y, heart.z, 0.35f, main());
-		sound("burst", heart.x, heart.y, heart.z, 0.9f, 1.05f);
+		sound(Cue.BURST, heart.x, heart.y, heart.z, 1f, 1.05f);
+		sound(Cue.SNAP, heart.x, heart.y, heart.z, 0.9f, 0.85f);
 		shake(heart.x, heart.y, heart.z, 0.5f);
 	}
 

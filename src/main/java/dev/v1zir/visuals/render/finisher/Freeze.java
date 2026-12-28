@@ -56,7 +56,7 @@ public final class Freeze extends Finisher {
 			}
 			body.dice(0.16f * unit, 190);
 		}
-		sound("freeze", x, y + 0.5 * unit, z, 1f, 1f);
+		sound(Cue.FROST, x, y + 0.5 * unit, z, 1f, 1f);
 	}
 
 	@Override
@@ -73,12 +73,13 @@ public final class Freeze extends Finisher {
 			if (!at(CRACKS[i])) continue;
 			gap = 0.035f + 0.05f * i;
 			heat = 1f;
-			sound("crack", x, y + tall * 0.5, z, 0.7f + 0.2f * i, 1.1f - 0.12f * i);
+			sound(Cue.CRACK, x, y + tall * 0.5, z, 0.7f + 0.2f * i, 1.1f - 0.12f * i);
 			fx.sparks(x, y + tall * 0.55, z, 0, 0.2, 0, 1f, 14, 3.6f * unit, 0.018f * unit, 0.45f, ground, main(), second());
 			shake(x, y + tall * 0.5, z, 0.18f + 0.1f * i);
 		}
+		if (at(CLIMBS + 0.28f)) sound(Cue.FROST, x, y + tall * 0.7, z, 0.75f, 1.2f);
 		if (at(BREAKS)) shatter(tall);
-		landings("clink", 0.4f);
+		landings(Cue.CLINK, 0.8f);
 		vanish(2.95f, 0.85f);
 	}
 
@@ -122,7 +123,7 @@ public final class Freeze extends Finisher {
 		}
 		fx.poof(heart.x, heart.y, heart.z, 1.1f * unit, 16, 0.9f, PALE);
 		fx.motes(heart.x, heart.y, heart.z, 1.2f * unit, 40, 0.4f * unit, 0.03f * unit, 1.7f, ICE, 0xFFFFFFFF);
-		sound("shatter", heart.x, heart.y, heart.z, 1f, 1f);
+		sound(Cue.SHATTER, heart.x, heart.y, heart.z, 1f, 1f);
 		stage.flash(heart.x, heart.y, heart.z, 0.45f, ICE);
 		shake(heart.x, heart.y, heart.z, 0.9f);
 		hold(0.06f);
