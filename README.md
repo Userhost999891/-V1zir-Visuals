@@ -16,33 +16,49 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   „Dobranoc” + nick) i wskazówką dnia, a w rogach okrągłe szybkie akcje: gra jednoosobowa
   i wieloosobowa. Przeciągnij w górę (albo kółko, dowolny klawisz, klik w napis na dole lub
   w powiadomienie): zawartość lekko się powiększa i znika, a menu wysuwa się z animacją.
-- Osobna tapeta dla ekranu blokady (domyślnie nowy **Żar**) i ekranu głównego (domyślnie **Magma**):
-  6 animowanych tapet (Żar, Toń, Jedwab, Gwiezdny pył, Poświata, Wydmy), wszystkie niebiosa shadera
-  oraz własne obrazy PNG / JPG / animowane GIF, a także **filmy** (MP4, WebM, MKV, MOV, AVI) z `config/v1zir/wallpapers`:
+- **Ekran główny**: duży zegar ze szkła, w którym widać tapetę, data i powitanie, a na dole **dok** z miejscami gry –
+  Kontynuuj (ostatni świat albo serwer ze zdjęciem), Jeden gracz, Wielu graczy, Realms, Opcje, Wyjście. Kafelki rosną pod
+  kursorem jak w docku macOS, a nazwa wysuwa się nad nimi. U góry po lewej konto (kliknięcie otwiera listę kont), po
+  prawej wiadomości, Discord, język i tapeta. Wszystko działa też z klawiatury (Tab / strzałki / Enter) i z pada.
+- Miejsce **otwiera się ze swojego kafelka**: kafelek rośnie w szklaną taflę na cały ekran, a po powrocie w niego wraca.
+  Listy światów i serwerów, opcje, tworzenie świata i paczki leżą na tej samej, zmiękczonej tapecie.
+- Osobna tapeta dla ekranu blokady (domyślnie **Lake**) i ekranu głównego (domyślnie **Liquid**). Sześć nowych, własnych
+  tapet na żywo w stylu macOS: **Liquid**, **Flow** i **Bloom** (miękkie, świecące wstęgi i płatki) oraz **Hills**, **Ridge**
+  i **Lake** (wzgórza, góry i jezioro), które idą za porą dnia u ciebie: świt, dzień, zachód, noc z gwiazdami i księżycem.
+  Do tego wcześniejsze tapety na żywo, wszystkie niebiosa shadera oraz własne obrazy PNG / JPG / animowane GIF, a także
+  **filmy** (MP4, WebM, MKV, MOV, AVI) z `config/v1zir/wallpapers`:
   film gra w pętli jako tapeta, a karta w wyborze tapet pokazuje jego klatkę. Na Windowsie mod ma w sobie małego
   ffmpeg (tylko do czytania filmów, LGPL; H.264, HEVC, AV1, VP8, VP9, MPEG-4), więc niczego nie trzeba instalować;
   gdzie indziej używa ffmpeg z systemu. Film, którego nie da się odtworzyć, mówi na swojej karcie dlaczego (np.
   ffmpeg zablokowany przez antywirusa albo format, którego ffmpeg nie czyta).
-- **Przytrzymaj** lewy przycisk myszy przez 3 s na pustym miejscu ekranu, żeby zmienić jego tapetę:
-  karuzela kart z podglądem na żywo, rozmycie i przyciemnienie, dla obrazów Wypełnij / Dopasuj i ruch,
+- **Przytrzymaj** lewy przycisk myszy przez 3 s na pustym miejscu ekranu (albo kliknij obrazek w rogu), żeby zmienić
+  jego tapetę: karuzela kart z podglądem na żywo, rozmycie i przyciemnienie, dla obrazów Wypełnij / Dopasuj i ruch,
   „Dodaj obraz…”, folder, usuwanie oraz opcja „Na obu ekranach”.
-- U góry ekranu głównego mały zegar z powitaniem.
-- Okrągłe przyciski z ikonami z **liquid glass**: gruba, przejrzysta soczewka, która lekko powiększa tapetę, wygina
-  ją na szerokim brzegu z rozszczepieniem kolorów i ma jasną krawędź, rozświetlony róg i połysk u góry (na ciemnym
-  tle się rozjaśnia, na jasnym przygasa); po najechaniu rozjaśnia się od środka; sterowanie także klawiaturą
-  (Tab / strzałki / Enter). Powiadomienia i szybkie akcje ekranu blokady mają ten sam liquid glass.
+- Całość ma oba wyglądy: **Liquid Glass** (dok, kafelki, zegar i panele z prawdziwego szkła) i **Dark** (czarne, matowe).
 - Ustawienia w module **Main Menu**: ekran blokady, blokada po wyjściu ze świata, widżety
   i powiadomienie ekranu blokady, styl zegara, 12/24 h, sekundy, powitanie.
 - **Ekran ładowania**: przy starcie gry logo AV układa się z drobinek światła, które zlatują się wirem
   z całego ekranu (w kolorach motywu), po czym logo staje się ostre, a wokół krąży kilka drobinek;
   każde późniejsze ładowanie ma zwykły, spokojny ekran.
 
+### Menu w grze
+- **Menu pauzy** (Esc) jest zrobione jak ekran główny i leży nad czystym, nierozmytym światem: u góry szeroki kafelek ze
+  zdjęciem świata, który wraca do gry, pod nim kafelki miejsc (Osiągnięcia, Statystyki, Opcje, LAN, Wiadomości, a także
+  przyciski innych modów), na dole wyjście. Kafelki wchodzą po kolei, a po powrocie do gry miękko znikają.
+- Przejścia między menu w świecie są płynne: rozmycie i przyciemnienie narastają i opadają, a strony przenikają się
+  zamiast przeskakiwać.
+- **Listy, zakładki, pola wyboru, okno osiągnięć, statystyki i kontakty społecznościowe** mają ten sam wygląd co reszta:
+  karta z zaokrąglonymi rogami, płynne przewijanie, podświetlenie, które przepływa z wiersza na wiersz, miękkie krawędzie.
+- **Smooth text**: napisy gry (menu, podpowiedzi, liczby przedmiotów, tytuły, pasek akcji, F3) ostrym, gładkim fontem
+  zamiast pikselowego. Znaki, których ten font nie ma, zostają w foncie gry.
+- Wszystko to włącza i wyłącza się w module **Custom UI** (przyciski, listy, napisy, ekwipunek osobno).
+
 ### Click GUI (Right Shift)
 - Jedno czyste okno i dok pod nim: jedenaście zakładek z ikoną i podpisem (Visuals, Combat, Shaders, HUD, Knives,
   Cosmetics, Characters, Pets, Emotes, Packs, Settings), a pod wybraną zakładką kropla szkła, która płynnie przepływa
   z miejsca na miejsce i rozciąga się po drodze. Strony wjeżdżają od strony, w którą idziesz.
 - Moduły to proste wiersze w dwóch kolumnach, w grupach: nazwa i przełącznik. **Lewy przycisk** włącza i wyłącza,
-  **prawy** wysuwa ustawienia modułu na miejscu, w tym samym wierszu (reszta listy płynnie się rozsuwa), a **środkowy**
+  **prawy** wysuwa ustawienia modułu pod nim, w jego kolumnie (reszta listy idzie dalej obok), a **środkowy**
   przypisuje klawisz (jest też jako **Bind** w ustawieniach). Opis modułu pokazuje się w nagłówku, gdy na niego
   najedziesz.
 - Wyszukiwarka w nagłówku: Ctrl+F albo po prostu pisz, wyniki są ze wszystkich zakładek naraz, z zaznaczonymi literami.
@@ -341,7 +357,8 @@ render/              renderer: pipeline'y, SDF kształty i tekst, rozmycie tła,
   font/              silnik fontów SDF (stb_truetype), atlasy, ikony Lucide
   sky/               Shader Sky + tło menu
   world/             efekty 3D (Target ESP, kółka, kapelusz, smugi, cząsteczki)
-gui/menu/            menu główne i ekran blokady
+gui/menu/            menu główne, ekran blokady i menu pauzy
+gui/custom/          wygląd menu gry (przyciski, listy, napisy, ekwipunek)
 gui/clickgui/        Click GUI i edytor HUD
 gui/hud/             renderowanie HUD i powiadomienia
 module/              moduły i ustawienia

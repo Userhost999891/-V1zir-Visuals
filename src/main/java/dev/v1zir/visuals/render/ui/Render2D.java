@@ -192,6 +192,11 @@ public final class Render2D {
 		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 0, ShapeElement.FILL, 0, tl, tr, br, bl);
 	}
 
+	/** Four corner gradient with only the given corners rounded. */
+	public static void round(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int tl, int tr, int br, int bl) {
+		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), x, y, w, h, radius, 0, 0, ShapeElement.FILL, corners, tl, tr, br, bl);
+	}
+
 	public static void gradientH(DrawContext ctx, float x, float y, float w, float h, float radius, int left, int right) {
 		round(ctx, x, y, w, h, radius, left, right, right, left);
 	}
@@ -322,21 +327,41 @@ public final class Render2D {
 		return reglass(ctx, x, y, w, h, radius, corners, tint, hover, focus, 0f);
 	}
 
+	/** As frost of reglass(): frosted right up to the rim, for glass on something frosted already. */
+	public static final float FULL_FROST = 2f;
+	/** REGLASS's modes for that: past the hundredths that carry focus, which goes on in twentieths. */
+	private static final int FROSTED_RIM = 104;
+
 	/**
 	 * reglass() for a pane with text on it: frost (0 to 1) blurs the world behind its middle, keeps its colours rich and
-	 * its brightness where light text reads; towards the rim the glass stays clear and bends the world as before.
+	 * its brightness where light text reads; towards the rim the glass stays clear and bends the world as before
+	 * (FULL_FROST: frosted there too).
 	 */
 	public static boolean reglass(DrawContext ctx, float x, float y, float w, float h, float radius, int corners, int tint, float hover,
 								  float focus, float frost) {
 		// Hover travels in the softness channel and focus in the mode byte, both in hundredths.
-		return reglassShape(ctx, x, y, w, h, radius, 100f * Math.max(0f, Math.min(1f, hover)), Math.round(100f * Math.max(0f, Math.min(1f, focus))),
+		focus = Math.max(0f, Math.min(1f, focus));
+		int mode = frost > 1f ? FROSTED_RIM + Math.round(20f * focus) : Math.round(100f * focus);
+		return reglassShape(ctx, x, y, w, h, radius, 100f * Math.max(0f, Math.min(1f, hover)), mode,
 			corners & 15 | Math.round(7f * Math.max(0f, Math.min(1f, frost))) << 4, tint);
+	}
+
+	/**
+	 * A large pane of frosted glass under the tint, frosted right up to its rim, in any style (the pane the main menu's
+	 * places open in, nearly black in the dark one); false without a world or a wallpaper behind it.
+	 */
+	public static boolean frosted(DrawContext ctx, float x, float y, float w, float h, float radius, int tint) {
+		return BackdropBlur.behind() && reglassQuad(ctx, x, y, w, h, radius, 0f, FROSTED_RIM, 7 << 4, tint);
 	}
 
 	/** A REGLASS shape with its channels as given (see gui_reglass.fsh); false without the world behind it. */
 	private static boolean reglassShape(DrawContext ctx, float x, float y, float w, float h, float radius, float softness, int mode, int bits,
 										int tint) {
-		if (!BackdropBlur.available()) return false;
+		return BackdropBlur.available() && reglassQuad(ctx, x, y, w, h, radius, softness, mode, bits, tint);
+	}
+
+	private static boolean reglassQuad(DrawContext ctx, float x, float y, float w, float h, float radius, float softness, int mode, int bits,
+									   int tint) {
 		if (w <= 0 || h <= 0 || alpha <= 0.01f) return true;
 		Matrix3x2f pose = pose(ctx);
 		ScreenRect scissor = scissor(ctx);
@@ -483,6 +508,12 @@ public final class Render2D {
 		 * the edge fade.
 		 */
 		public boolean liquid;
+		/**
+		 * Letters cast in liquid glass (core/gui_sdf_glass), for big ones: the world behind them, bent in along their
+		 * strokes, under color at this strength (0 to 1); 0 turns it off, and without a world behind them to show they are
+		 * plain color. Without the sweep fill and the edge fade.
+		 */
+		public float glass;
 
 		public static TextStyle of(int color) {
 			TextStyle style = new TextStyle();
@@ -523,6 +554,11 @@ public final class Render2D {
 
 		public TextStyle liquid() {
 			this.liquid = true;
+			return this;
+		}
+
+		public TextStyle glass(float strength) {
+			this.glass = strength;
 			return this;
 		}
 
@@ -663,6 +699,7 @@ public final class Render2D {
 		}
 		int weight = Math.round(style.weight * 256f);
 		int softness = Math.round(style.softness * 256f);
+		boolean glass = style.glass > 0f && BackdropBlur.available();
 		for (int r = 0; r < runCount; r++) {
 			Run run = runs[r];
 			ScreenRect bounds = bounds(run.minX, run.minY, run.maxX - run.minX, run.maxY - run.minY, pose, scissor);
@@ -672,6 +709,19 @@ public final class Render2D {
 				submit(ctx, new LiquidTextElement(V1zirPipelines.TEXT_LIQUID, setup, pose, scissor, bounds,
 					Arrays.copyOf(run.quads, run.count * 8), run.count, a(style.color), a(style.colorEnd != 0 ? style.colorEnd : style.color),
 					weight, softness, x, baseline, Math.max(font.capHeight(size), 0.5f)));
+				continue;
+			}
+			if (glass) {
+				// The strokes bend in the world from a little further in, so the blur must reach past the letters.
+				float reach = 0.05f * V1zir.mc().getWindow().getScaledHeight();
+				ScreenRect sampled = bounds(run.minX - reach, run.minY - reach, run.maxX - run.minX + 2f * reach,
+					run.maxY - run.minY + 2f * reach, pose, null);
+				BackdropBlur.request(sampled != null ? sampled : bounds);
+				TextureSetup world = BackdropBlur.glassSetup();
+				submit(ctx, new GlassTextElement(V1zirPipelines.TEXT_GLASS,
+					new TextureSetup(setup.texure0(), world.texure0(), world.texure1(), setup.sampler0(), world.sampler0(), world.sampler1()),
+					pose, scissor, bounds, Arrays.copyOf(run.quads, run.count * 8), run.count, a(style.color), weight,
+					Math.round(style.glass * 256f), baseline, Math.max(font.capHeight(size), 0.5f)));
 				continue;
 			}
 			// The element keeps exact-size copies; the scratch run is reused by the next string.

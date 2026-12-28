@@ -1,7 +1,7 @@
 package dev.v1zir.visuals.gui.messages;
 
 import dev.v1zir.visuals.chat.Messages;
-import dev.v1zir.visuals.gui.custom.CustomUi;
+import dev.v1zir.visuals.gui.menu.PauseMenu;
 import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
@@ -24,8 +24,9 @@ import org.lwjgl.glfw.GLFW;
 import java.lang.ref.WeakReference;
 
 /**
- * Where Messages shows outside its own screen: the banners drawn over every screen (and clickable there), and a round
- * Messages button on the left of the pause menu, with the number of unread messages on it.
+ * Where Messages shows outside its own screen: the banners drawn over every screen (and clickable there), and a button in
+ * the pause menu with the number of unread messages on it: a tile of PauseMenu's layout, or a round one on the left of the
+ * game's own.
  */
 public final class MessagesUi {
 	private static final Anim HOVER = new Anim(0f, 20f);
@@ -61,7 +62,7 @@ public final class MessagesUi {
 			ScreenMouseEvents.allowMouseClick(screen).register((s, click) -> {
 				if (click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
 				if (MessageBanners.click(click.x(), click.y())) return false;
-				if (s instanceof GameMenuScreen && overPauseButton(s, click.x(), click.y())) {
+				if (s instanceof GameMenuScreen && !PauseMenu.on(s) && overPauseButton(s, click.x(), click.y())) {
 					Messages.open(s, null, null);
 					return false;
 				}
@@ -91,28 +92,15 @@ public final class MessagesUi {
 		return dx * dx + dy * dy <= r * r;
 	}
 
-	/** The round button's name on liquid glass: white, with a soft shadow over the world. */
-	private static final Render2D.TextStyle PAUSE_LABEL = Render2D.TextStyle.of(0xFFFFFFFF).shadow(0x70000000);
-
-	/** A round frosted button like the main menu's, with its name under it and the unread count on its corner. */
+	/** A round frosted button with its name under it and the unread count on its corner; a tile of the menu in PauseMenu's layout. */
 	private static void renderPauseButton(DrawContext ctx, Screen screen, int mouseX, int mouseY) {
-		if (Messages.service() == null) return;
+		if (Messages.service() == null || PauseMenu.on(screen)) return;
 		float r0 = radius(screen);
 		float cx = centerX(screen);
 		float cy = centerY(screen);
 		ButtonWidget key = pauseKey.get();
 		boolean focused = key != null && key.isFocused();
 		float h = HOVER.target(overPauseButton(screen, mouseX, mouseY) || focused ? 1f : 0f).get();
-		if (CustomUi.liquidGlass() && CustomUi.buttons()) {
-			// In the Glass style a round button of LiquidGlassMC's liquid glass, as the pause menu's other buttons are.
-			float d0 = r0 * 2f;
-			Render2D.reglass(ctx, cx - r0, cy - r0, d0, d0, r0, 0, 0, h, focused ? 1f : 0f);
-			Render2D.icon(ctx, Icons.MESSAGE_CIRCLE, cx, cy, r0 * 0.95f, 0xFFFFFFFF);
-			badge(ctx, cx + r0 * 0.72f, cy - r0 * 0.72f, Messages.unread());
-			SdfFont font = Fonts.medium();
-			Render2D.textCentered(ctx, font, "Messages", cx, Render2D.middle(font, cy + r0 + 8f, 6.2f), 6.2f, PAUSE_LABEL);
-			return;
-		}
 		float r = r0 * (1f + 0.05f * h);
 		float d = r * 2f;
 		Render2D.shadow(ctx, cx - r, cy - r + 1.5f + h, d, d, r, r * 0.8f, ColorUtil.withAlpha(0x000000, Math.round(80 + 25 * h)));

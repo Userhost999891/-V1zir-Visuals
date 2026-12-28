@@ -4,16 +4,15 @@ import net.minecraft.client.gui.screen.Screen;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * How a screen opened from the main menu comes in: out of a dark veil, settling from a slight zoom (ScreenMixin draws it
- * around the screen). The time advances by at most a thirtieth of a second per frame, so a screen that is slow to open
- * the first time (classes loading, world or server icons decoding) still plays its whole entrance after the hitch
- * instead of jumping to its end; the veil covers the moment the hitch happens.
+ * How a screen opened from the main menu comes in: up out of the pane that has just filled the screen ({@link MenuPane}),
+ * settling from slightly smaller (ScreenMixin draws it around the screen). The time advances by at most a thirtieth of a
+ * second per frame, so a screen that is slow to open the first time (classes loading, world or server icons decoding)
+ * still plays its whole entrance after the hitch instead of jumping to its end; the pane covers the moment the hitch
+ * happens.
  */
 public final class ScreenTransition {
-	/** How long the main menu takes to leave, and the next screen to come in. */
-	static final float LEAVE_SECONDS = 0.18f;
 	private static final float ENTER_SECONDS = 0.32f;
-	private static final float MAX_STEP = 1f / 30f;
+	static final float MAX_STEP = 1f / 30f;
 
 	@Nullable
 	private static Screen entering;
@@ -41,5 +40,17 @@ public final class ScreenTransition {
 			return 1f;
 		}
 		return progress;
+	}
+
+	/**
+	 * A spring's way from 0 to 1 over t from 0 to 1, critically damped: it starts softly, is quick in the middle and
+	 * comes to rest without passing its end.
+	 */
+	static float spring(float t) {
+		if (t <= 0f) return 0f;
+		if (t >= 1f) return 1f;
+		float k = 8.5f * t;
+		// The curve ends a hair below 1; the rest is spread over it.
+		return (float) ((1.0 - (1.0 + k) * Math.exp(-k)) / 0.99807);
 	}
 }

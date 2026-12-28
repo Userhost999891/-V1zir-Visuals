@@ -22,8 +22,6 @@ public final class MainMenuModule extends Module {
 	/** Fraction of the screen resolution animated wallpapers are rendered at before they are upsampled. */
 	public final NumberSetting renderScale = add(new NumberSetting("Render scale", 0.5, 0.25, 1.0, 0.05).suffix("x"));
 	public final BoolSetting parallax = add(new BoolSetting("Mouse parallax", true));
-	public final BoolSetting particles = add(new BoolSetting("Particles", true));
-	public final NumberSetting particleCount = add(new NumberSetting("Particle count", 70, 10, 200, 1).visibleIf(particles::on));
 	/** The title screen opens on a phone-style lock screen with a big clock that is swiped up to open. */
 	public final BoolSetting lockScreen = add(new BoolSetting("Lock screen", true));
 	public final BoolSetting lockAfterWorld = add(new BoolSetting("Lock after leaving a world", false).visibleIf(lockScreen::on));

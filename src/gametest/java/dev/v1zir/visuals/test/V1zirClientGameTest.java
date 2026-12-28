@@ -124,6 +124,7 @@ import dev.v1zir.visuals.pack.PackMixer;
 import dev.v1zir.visuals.gui.emote.EmoteWheelScreen;
 import dev.v1zir.visuals.render.emote.Emote;
 import dev.v1zir.visuals.render.emote.EmotePlayer;
+import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.knife.KnifeViewModel;
 import dev.v1zir.visuals.render.sky.SkyPreset;
 import dev.v1zir.visuals.render.ui.Render2D;
@@ -156,6 +157,7 @@ import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
 import net.minecraft.client.network.OtherClientPlayerEntity;
@@ -320,8 +322,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * Back from the world, the lock screen's widget and the menu's Continue pill offer it again, with its picture and
-	 * its name; the test then ends on the vanilla title screen, as the runner expects.
+	 * Back from the world, the lock screen's widget and the dock's wide tile offer it again, with its picture and its
+	 * name; the test then ends on the vanilla title screen, as the runner expects.
 	 */
 	private static void lastPlayed(ClientGameTestContext context) {
 		context.runOnClient(client -> {
@@ -334,7 +336,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.getInput().pressKey(GLFW.GLFW_KEY_SPACE);
 		context.waitTicks(40);
 		context.takeScreenshot("main-menu-continue");
-		// A message while the menu is open: its banner, and the count on the Messages button in the corner.
+		// A message while the menu is open: its banner, and the count on the Messages symbol in the corner.
 		context.runOnClient(client -> {
 			if (bot != null) bot.send(bot.open(client.getSession().getUsername()), "Jestem na serwerze, wbijaj!");
 		});
@@ -431,7 +433,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(20);
 		context.takeScreenshot("messages-banner");
 
-		// The pause menu: the Messages button on the left with the unread count, the banners over it. The mouse goes onto
+		// The pause menu: the Messages tile with the unread count, the banners over the menu. The mouse goes onto
 		// the newest banner (top right) as soon as the menu is open: a banner the mouse is on stays, so it is still there
 		// for the click however slowly the frames come (it goes 5.5 seconds after it came otherwise).
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
@@ -606,18 +608,33 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("main-menu");
 		bench(context, "main-menu");
 
-		// Hover the first round button: its frosted fill lights up.
+		// Hover the dock's Multiplayer tile: the tiles swell under the pointer and its name comes up over it.
 		double[] cursor = context.computeOnClient(client -> {
-			List<?> buttons = (List<?>) field(client.currentScreen, V1zirMainMenu.class, "buttons");
-			Object first = buttons.getFirst();
-			double scale = client.getWindow().getScaleFactor();
-			return new double[]{(float) field(first, first.getClass(), "cx") * scale, (float) field(first, first.getClass(), "cy") * scale};
+			Object dock = field(client.currentScreen, V1zirMainMenu.class, "dock");
+			for (Object item : (List<?>) field(dock, dock.getClass(), "items")) {
+				if ((int) field(item, item.getClass().getSuperclass(), "icon") == Icons.USERS) return center(client, item);
+			}
+			throw new AssertionError("The dock has no Multiplayer tile");
 		});
 		context.getInput().setCursorPos(cursor[0], cursor[1]);
 		context.waitTicks(10);
 		context.takeScreenshot("main-menu-hover");
+		// A click opens its place on a pane that grows out of the tile and, on the way back, goes into it again.
+		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitForScreen(MultiplayerScreen.class);
+		context.waitTicks(3);
+		context.takeScreenshot("main-menu-opening");
+		context.waitTicks(20);
+		context.takeScreenshot("main-menu-opened");
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitForScreen(V1zirMainMenu.class);
+		context.waitTicks(3);
+		context.takeScreenshot("main-menu-closing");
+		context.waitTicks(17);
 
-		// The same on the home screen, below the buttons.
+		// The same on the home screen, beside the dock.
 		openWallpaperPicker(context, 200, 560, "wallpaper-edit-home");
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.waitTicks(20);
@@ -679,12 +696,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	private static void accounts(ClientGameTestContext context) {
 		String launcher = context.computeOnClient(client -> client.getSession().getUsername());
 		double[] pill = context.computeOnClient(client -> {
-			double scale = client.getWindow().getScaleFactor();
-			float x = (float) field(client.currentScreen, V1zirMainMenu.class, "pillX");
-			float y = (float) field(client.currentScreen, V1zirMainMenu.class, "pillY");
-			float w = (float) field(client.currentScreen, V1zirMainMenu.class, "pillW");
-			float h = (float) field(client.currentScreen, V1zirMainMenu.class, "pillH");
-			return new double[]{(x + w / 2f) * scale, (y + h / 2f) * scale};
+			Object bar = field(client.currentScreen, V1zirMainMenu.class, "bar");
+			return center(client, field(bar, bar.getClass(), "account"));
 		});
 		context.getInput().setCursorPos(pill[0], pill[1]);
 		context.waitTicks(8);
@@ -717,7 +730,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		});
 		context.takeScreenshot("main-menu-accounts-added");
 
-		// Back to the launcher's account (the first row): the pill glides up to it.
+		// Back to the launcher's account (the first row): the pill glides up to it. (The panel's lengths are for a screen
+		// 360 high, which this one is.)
 		double[] firstRow = context.computeOnClient(client -> {
 			Object panel = field(client.currentScreen, V1zirMainMenu.class, "accounts");
 			Class<?> type = panel.getClass();
@@ -771,6 +785,15 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.waitTicks(10);
 		context.getInput().setCursorPos(640, 360);
+	}
+
+	/** The middle of something on the home screen that can be clicked (a Spot of the dock or the bar), in window pixels. */
+	private static double[] center(MinecraftClient client, Object spot) {
+		Class<?> type = spot.getClass();
+		while (!type.getSimpleName().equals("Spot")) type = type.getSuperclass();
+		double scale = client.getWindow().getScaleFactor();
+		return new double[]{((float) field(spot, type, "x") + (float) field(spot, type, "w") / 2f) * scale,
+			((float) field(spot, type, "y") + (float) field(spot, type, "h") / 2f) * scale};
 	}
 
 	/** Holds the left mouse button still at (x, y) in window pixels past the three seconds and shoots the picker. */
@@ -1529,8 +1552,8 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("custom-inventory-glass-hover");
 		context.setScreen(() -> null);
 
-		// The pause menu in the Glass style: LiquidGlassMC's buttons over the world, which is neither blurred nor
-		// darkened; the pointer on the first button lights it up.
+		// The pause menu in the Glass style: glass tiles over the world, which is neither blurred nor darkened; the
+		// pointer on the first one lights it up.
 		context.waitTicks(2);
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.waitTicks(10);
@@ -4091,18 +4114,30 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		System.out.println("V1ZIR-DPAD creative " + creative);
 		singleplayer.getServer().runCommand("gamemode survival @a");
 
-		// The pause menu: left of its buttons, the round Messages button takes the focus.
+		// The pause menu: from the wide tile at the top down to the places under it, along them and on to Messages.
 		context.setScreen(() -> null);
 		context.waitTicks(3);
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.waitTicks(10);
 		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+		float[] back = focused(context);
+		context.getInput().pressKey(GLFW.GLFW_KEY_DOWN);
+		float[] below = focused(context);
 		context.getInput().pressKey(GLFW.GLFW_KEY_LEFT);
+		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT);
+		float[] beside = focused(context);
+		boolean messages = false;
+		for (int i = 0; i < 12 && !messages; i++) {
+			messages = context.computeOnClient(client -> client.currentScreen != null && MessagesUi.isPauseKey(client.currentScreen.getFocused()));
+			if (!messages) context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+		}
 		context.waitTicks(5);
-		String pause = context.computeOnClient(client -> client.currentScreen == null ? "no pause menu"
-			: client.currentScreen.getClass().getSimpleName() + ", Messages in focus: " + MessagesUi.isPauseKey(client.currentScreen.getFocused()));
-		System.out.println("V1ZIR-DPAD pause " + pause);
+		System.out.println("V1ZIR-DPAD pause " + Arrays.toString(back) + " down " + Arrays.toString(below) + " beside " + Arrays.toString(beside)
+			+ ", Messages reached: " + messages);
 		context.takeScreenshot("pause-messages-focus");
+		if (below[1] <= back[1]) {
+			throw new AssertionError("Down from the pause menu's wide tile should go to a tile under it: " + Arrays.toString(back) + " to " + Arrays.toString(below));
+		}
 
 		context.setScreen(() -> null);
 		context.setScreen(ClickGuiScreen::new);
@@ -4638,6 +4673,12 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 
 	private static void look(TestSingleplayerContext singleplayer, float yaw, float pitch) {
 		singleplayer.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ " + yaw + " " + pitch);
+	}
+
+	/** Where the middle of the widget in focus is, in GUI pixels; -1, -1 with none. */
+	private static float[] focused(ClientGameTestContext context) {
+		return context.computeOnClient(client -> client.currentScreen != null && client.currentScreen.getFocused() instanceof ClickableWidget widget
+			? new float[]{widget.getX() + widget.getWidth() / 2f, widget.getY() + widget.getHeight() / 2f} : new float[]{-1f, -1f});
 	}
 
 	private static Object field(Object target, Class<?> owner, String name) {

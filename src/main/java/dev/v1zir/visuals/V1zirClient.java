@@ -14,6 +14,8 @@ import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.command.AvCommand;
 import dev.v1zir.visuals.gui.hud.HudRenderer;
+import dev.v1zir.visuals.gui.menu.PauseMenu;
+import dev.v1zir.visuals.gui.menu.WorldMenus;
 import dev.v1zir.visuals.gui.messages.MessagesUi;
 import dev.v1zir.visuals.gui.menu.MainMenus;
 import dev.v1zir.visuals.gui.menu.MenuShots;
@@ -69,6 +71,8 @@ public final class V1zirClient implements ClientModInitializer {
 		// Winter's lying snow, built into the chunks.
 		SnowCover.register();
 		MessagesUi.register();
+		WorldMenus.register();
+		PauseMenu.register();
 		// The cobweb's model, wrapped so Cobwebs can draw it translucent (it stays vanilla's while the module is off).
 		ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) ->
 			context.state().isOf(Blocks.COBWEB) ? new CobwebModel(model) : model));

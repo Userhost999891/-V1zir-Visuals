@@ -1,13 +1,12 @@
 package dev.v1zir.visuals.gui.menu;
 
+import dev.v1zir.visuals.gui.clickgui.Ui;
 import dev.v1zir.visuals.module.impl.client.MainMenuModule;
 import dev.v1zir.visuals.render.font.Fonts;
-import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Dates;
-import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.resource.language.I18n;
@@ -24,9 +23,12 @@ final class MenuClock {
 	private static final String[] ENGLISH = {"Good morning", "Good afternoon", "Good evening", "Good night"};
 	/** Polish has no afternoon greeting: "Dzień dobry" lasts until the evening. */
 	private static final String[] POLISH = {"Dzień dobry", "Dzień dobry", "Dobry wieczór", "Dobranoc"};
-	private static final int[] ICONS = {Icons.SUNRISE, Icons.SUN, Icons.SUNSET, Icons.MOON};
 	/** AM/PM in the time's style (so a soft shadow pass stays soft), refilled per draw. */
 	private static final Render2D.TextStyle PERIOD = new Render2D.TextStyle();
+	/** The big digits, the soft copy of them that is their shadow, and small words' shadow. */
+	private static final Render2D.TextStyle BIG = new Render2D.TextStyle().weight(0f);
+	private static final Render2D.TextStyle DEPTH = new Render2D.TextStyle().weight(0.1f).soft(0.42f);
+	private static final Render2D.TextStyle SHADE = new Render2D.TextStyle().weight(0.12f).soft(0.4f);
 	/** The lock screen notification's tip of the day. */
 	private static final String[] TIPS = {
 		"Hold anywhere for 3 seconds to change the wallpaper.",
@@ -47,7 +49,6 @@ final class MenuClock {
 	String date = "";
 	/** "Good evening, Steve"; empty when the greeting is off. */
 	String greeting = "";
-	int greetingIcon = Icons.SUN;
 	String hint = "";
 	String tip = "";
 	/** "now" next to the notification's title. */
@@ -71,6 +72,11 @@ final class MenuClock {
 	/** Whether the game speaks Polish (the menu's own strings follow it). */
 	boolean polish() {
 		return polish;
+	}
+
+	/** The same before the first update(). */
+	static boolean polish(MinecraftClient client) {
+		return client.getLanguageManager().getLanguage().startsWith("pl_");
 	}
 
 	void update(MinecraftClient client, MainMenuModule module) {
@@ -107,7 +113,6 @@ final class MenuClock {
 		period = twelve ? (hour < 12 ? "AM" : "PM") : "";
 		date = dateFormat.format(t);
 		int slot = hour < 5 ? 3 : hour < 12 ? 0 : hour < 18 ? 1 : hour < 22 ? 2 : 3;
-		greetingIcon = ICONS[slot];
 		greeting = hello ? (polish ? POLISH : ENGLISH)[slot] + ", " + user : "";
 		tip = (polish ? POLISH_TIPS : TIPS)[t.getDayOfYear() % TIPS.length];
 	}
@@ -142,13 +147,30 @@ final class MenuClock {
 		return x;
 	}
 
-	/** Draws the greeting with its time-of-day icon, centred on (cx, cy). */
-	void drawGreeting(DrawContext ctx, float cx, float cy, float size, int color) {
+	/**
+	 * The time as the screens show it, big: its digits cast in liquid glass over the wallpaper (plain white in the dark
+	 * look), on a soft shadow of their own. Shrunk to keep room beside it (seconds, 12-hour time); returns the size drawn.
+	 */
+	float big(DrawContext ctx, float cx, float baseline, float size, float opacity) {
+		float room = ctx.getScaledWindowWidth() * 0.86f;
+		float w = font().width(time, size);
+		if (w > room) size *= room / w;
+		boolean glass = Ui.glass();
+		// A light wallpaper would swallow light glass: the shadow round the digits holds them out of it.
+		DEPTH.color = ColorUtil.withAlpha(0x000000, Math.round((glass ? 74 : 64) * opacity));
+		drawTime(ctx, cx, baseline + size * 0.022f, size, DEPTH);
+		BIG.color = ColorUtil.withAlpha(0xFFFFFF, Math.round((glass ? 255 : 247) * opacity));
+		BIG.glass(glass ? 0.42f : 0f);
+		drawTime(ctx, cx, baseline, size, BIG);
+		return size;
+	}
+
+	/** A line of small words over the wallpaper, centred on (cx, cy), on a soft shadow. */
+	void caption(DrawContext ctx, String text, float cx, float cy, float size, int color) {
 		SdfFont font = Fonts.semibold();
-		float icon = size * 1.15f;
-		float gap = size * 0.5f;
-		float x = cx - (icon + gap + font.width(greeting, size)) / 2f;
-		Render2D.icon(ctx, greetingIcon, x + icon / 2f, cy, icon, ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFF, Theme.accent2(), 0.55f), ColorUtil.alpha(color)));
-		Render2D.textMiddle(ctx, font, greeting, x + icon + gap, cy, size, color);
+		float y = Render2D.middle(font, cy, size);
+		SHADE.color = ColorUtil.withAlpha(0x000000, Math.round(ColorUtil.alpha(color) * 0.34f));
+		Render2D.textCentered(ctx, font, text, cx, y + size * 0.06f, size, SHADE);
+		Render2D.textCentered(ctx, font, text, cx, y, size, color);
 	}
 }

@@ -80,9 +80,13 @@ public final class BackdropBlur {
 	private BackdropBlur() {
 	}
 
-	/** Blur needs something behind the GUI: the world, or outside a world the title screen's wallpaper. */
+	/** Whether the Theme's glass can be drawn: the Glass style, with something behind the GUI to see through it. */
 	public static boolean available() {
-		if (Theme.style() == Theme.Style.NORMAL) return false;
+		return Theme.style() != Theme.Style.NORMAL && behind();
+	}
+
+	/** Blur needs something behind the GUI: the world, or outside a world the title screen's wallpaper. */
+	public static boolean behind() {
 		return V1zir.mc().world != null || WallpaperRenderer.backdropReady();
 	}
 
@@ -259,23 +263,26 @@ public final class BackdropBlur {
 		GpuTextureView source = fb.getColorAttachmentView();
 		int sw = fb.textureWidth;
 		int sh = fb.textureHeight;
+		float dim = 0f;
 		WallpaperTarget wallpaper = V1zir.mc().world == null ? WallpaperRenderer.backdropTarget() : null;
 		if (wallpaper != null) {
 			// Outside a world the GUI draws over a wallpaper, which lives in its own texture.
 			source = wallpaper.view();
 			sw = wallpaper.width();
 			sh = wallpaper.height();
+			// Drawn darker than it is, it is darker behind the glass too.
+			dim = 1f - WallpaperRenderer.backdropLight();
 		}
 		boolean scissored = !fullFrame && regionCount > 0;
 		if (scissored) prepareRegions(sigma);
 		// Down to half, then to a quarter, each a smooth five tap step.
-		pass(V1zirPipelines.BLUR_DOWN, source, 1f / sw, 1f / sh, 1f, views[0], widths[0], heights[0], 2, scissored);
-		pass(V1zirPipelines.BLUR_DOWN, views[0], 1f / widths[0], 1f / heights[0], 1f, softView, widths[1], heights[1], 4, scissored);
+		pass(V1zirPipelines.BLUR_DOWN, source, 1f / sw, 1f / sh, 1f, dim, views[0], widths[0], heights[0], 2, scissored);
+		pass(V1zirPipelines.BLUR_DOWN, views[0], 1f / widths[0], 1f / heights[0], 1f, 0f, softView, widths[1], heights[1], 4, scissored);
 		// The Gaussian at a quarter: from the soft step across into the spare texture, then down into the quarter.
-		pass(V1zirPipelines.BLUR_GAUSS, softView, 1f / widths[1], 0f, sigma, spareView, widths[1], heights[1], 4, scissored);
-		pass(V1zirPipelines.BLUR_GAUSS, spareView, 0f, 1f / heights[1], sigma, views[1], widths[1], heights[1], 4, scissored);
+		pass(V1zirPipelines.BLUR_GAUSS, softView, 1f / widths[1], 0f, sigma, 0f, spareView, widths[1], heights[1], 4, scissored);
+		pass(V1zirPipelines.BLUR_GAUSS, spareView, 0f, 1f / heights[1], sigma, 0f, views[1], widths[1], heights[1], 4, scissored);
 		// Up to half size for the glass, with a tent filter.
-		pass(V1zirPipelines.BLUR_UP, views[1], 1f / widths[1], 1f / heights[1], 1f, views[0], widths[0], heights[0], 2, scissored);
+		pass(V1zirPipelines.BLUR_UP, views[1], 1f / widths[1], 1f / heights[1], 1f, 0f, views[0], widths[0], heights[0], 2, scissored);
 		fullFrame = false;
 		regionCount = 0;
 	}
@@ -318,9 +325,9 @@ public final class BackdropBlur {
 	 * One blur pass from source into target (texel: frame pixels per target texel), over the whole target or (scissored)
 	 * only around the requested regions: one render pass, one draw per region.
 	 */
-	private static void pass(RenderPipeline pipeline, GpuTextureView source, float stepX, float stepY, float param, GpuTextureView target,
-							 int targetW, int targetH, int texel, boolean scissored) {
-		BLUR.set(stepX, stepY, param);
+	private static void pass(RenderPipeline pipeline, GpuTextureView source, float stepX, float stepY, float param, float dim,
+							 GpuTextureView target, int targetW, int targetH, int texel, boolean scissored) {
+		BLUR.set(stepX, stepY, param, dim);
 		GpuBufferSlice params = storage.write(BLUR);
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "V1zir backdrop blur", target, OptionalInt.empty())) {
 			pass.setPipeline(pipeline);
@@ -348,16 +355,18 @@ public final class BackdropBlur {
 		private float texelX;
 		private float texelY;
 		private float offset;
+		private float dim;
 
-		void set(float texelX, float texelY, float offset) {
+		void set(float texelX, float texelY, float offset, float dim) {
 			this.texelX = texelX;
 			this.texelY = texelY;
 			this.offset = offset;
+			this.dim = dim;
 		}
 
 		@Override
 		public void write(ByteBuffer buffer) {
-			Std140Builder.intoBuffer(buffer).putVec4(texelX, texelY, offset, 0f);
+			Std140Builder.intoBuffer(buffer).putVec4(texelX, texelY, offset, dim);
 		}
 
 		@Override

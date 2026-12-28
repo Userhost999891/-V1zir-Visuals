@@ -1,18 +1,21 @@
 package dev.v1zir.visuals.gui.custom;
 
+import dev.v1zir.visuals.gui.clickgui.Ui;
+import dev.v1zir.visuals.gui.menu.PauseMenu;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.CustomUiModule;
 import dev.v1zir.visuals.module.impl.client.ThemeModule;
 import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.font.Fonts;
+import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.GlassFade;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
@@ -62,9 +65,24 @@ public final class CustomUi {
 		return m != null && m.tooltips.on();
 	}
 
+	public static boolean smoothText() {
+		CustomUiModule m = module();
+		return m != null && m.smoothText.on();
+	}
+
+	public static boolean lists() {
+		CustomUiModule m = module();
+		return m != null && m.lists.on();
+	}
+
 	public static boolean toasts() {
 		CustomUiModule m = module();
 		return m != null && m.toasts.on();
+	}
+
+	/** The menus outside a world lie on a frosted pane already (MenuPane): their glass must not show the sharp picture under it. */
+	private static float frost() {
+		return MinecraftClient.getInstance().world == null ? Render2D.FULL_FROST : FROST;
 	}
 
 	private static void applyTheme() {
@@ -78,21 +96,22 @@ public final class CustomUi {
 	}
 
 	/**
-	 * Whether the screen leaves the world behind it as it is (no blur, no darkening), as LiquidGlassMC's screens do: the
-	 * pause menu with liquid glass buttons and the restyled inventories, in the Glass style over a world.
+	 * Whether the screen leaves the world behind it as it is (none of the game's blur and darkening): the pause menu
+	 * (PauseMenu) and, in the Glass style, the restyled inventories, as LiquidGlassMC's screens do.
 	 */
 	public static boolean clearsBackground(Screen screen) {
-		if (MinecraftClient.getInstance().world == null || !liquidGlass()) return false;
-		return screen instanceof GameMenuScreen && buttons() || CustomInventory.handles(screen);
+		if (MinecraftClient.getInstance().world == null) return false;
+		return PauseMenu.on(screen) || liquidGlass() && CustomInventory.handles(screen);
 	}
 
 	/** The smoke in the glass of a widget, and in a disabled one's (LiquidGlassMC's black at 0.4). */
 	private static final int GLASS = 0x3C0A0A0E;
 	private static final int GLASS_DISABLED = 0x66000000;
-	/** How frosted the widgets' glass is. */
+	/** How frosted the widgets' glass is over a world. */
 	private static final float FROST = 0.75f;
 	/** The labels on liquid glass: white as LiquidGlassMC leaves them (grey when disabled), with a soft shadow. */
 	private static final Render2D.TextStyle GLASS_LABEL = new Render2D.TextStyle().shadow(0x70000000);
+	private static final Render2D.TextStyle HEADING = new Render2D.TextStyle().shadow(0x50000000);
 
 	/** Rounded button with a centred SDF label. */
 	public static void button(DrawContext ctx, int x, int y, int w, int h, Text message, boolean hovered, boolean active) {
@@ -105,7 +124,7 @@ public final class CustomUi {
 			// LiquidGlassMC's button: a pill of glass that lights up under the pointer; frosted in its middle, where its
 			// label reads over any world.
 			GlassFade.State fade = GlassFade.ease(GlassFade.key(x, y, w, h), hovered && active, false);
-			Render2D.reglass(ctx, x, y, w, h, Math.min(w, h) / 2f, 0, active ? GLASS : GLASS_DISABLED, 0.6f * fade.hover, fade.focus, FROST);
+			Render2D.reglass(ctx, x, y, w, h, Math.min(w, h) / 2f, 0, active ? GLASS : GLASS_DISABLED, 0.6f * fade.hover, fade.focus, frost());
 			glassLabel(ctx, message, x + w / 2f, y + h / 2f, w - 8f, active);
 			return;
 		}
@@ -121,97 +140,54 @@ public final class CustomUi {
 		label(ctx, message, x + w / 2f, y + h / 2f, w - 8f, color);
 	}
 
-	/**
-	 * Slider: the filled part shows the value, a slim handle marks it. Where the handle passes the label it steps
-	 * aside, above and below the letters, so it never cuts through them. hovered: the pointer is over it; focused: it
-	 * has the keys (mouseX and mouseY tell whether the pointer is on the handle).
-	 */
-	public static void slider(DrawContext ctx, int x, int y, int w, int h, double value, Text message, boolean pointer, boolean focused,
-							  boolean active, int mouseX, int mouseY) {
-		applyTheme();
-		boolean hovered = pointer || focused;
-		if (Theme.ps5()) {
-			ConsoleUi.slider(ctx, x, y, w, h, value, label(message), hovered, active);
-			return;
-		}
-		if (liquidGlass()) {
-			glassSlider(ctx, x, y, w, h, value, message, pointer, focused, active, mouseX, mouseY);
-			return;
-		}
-		float r = Math.min(6f, h / 2f);
-		int accent = Theme.accent();
-		int accent2 = Theme.accent2();
-		float v = (float) Math.max(0.0, Math.min(1.0, value));
-		Render2D.shadow(ctx, x, y + 1f, w, h, r, 6f, 0x3A000000);
-		Render2D.panel(ctx, x, y, w, h, r);
-		float fill = Math.max(r * 2f, w * v);
-		Render2D.gradientH(ctx, x, y, fill, h, r, ColorUtil.withAlpha(accent, 70), ColorUtil.withAlpha(accent2, 70));
-		if (hovered && active) Render2D.outline(ctx, x, y, w, h, r, 1f, ColorUtil.withAlpha(accent, 210));
-		float hx = Math.max(x + 3f, Math.min(x + w - 5f, x + w * v - 1f));
-		int handle = active ? 0xF2FFFFFF : 0x80FFFFFF;
-		String text = message == null ? "" : string(message);
-		SdfFont font = Fonts.medium();
-		float size = labelSize(font, text, w - 8f);
-		float half = font.width(text, size) / 2f + 2f;
-		float cx = x + w / 2f;
-		float cy = y + h / 2f;
-		if (text.isEmpty() || hx + 2.5f < cx - half || hx > cx + half) {
-			Render2D.round(ctx, hx, y + 3f, 2.5f, h - 6f, 1.25f, handle);
-		} else {
-			// Beside the letters: from the slider's edge to a pixel and a half off the label's caps.
-			float gap = font.capHeight(size) / 2f + 2.5f;
-			float top = cy - gap - (y + 3f);
-			float bottom = y + h - 3f - (cy + gap);
-			if (top >= 1.5f) Render2D.round(ctx, hx, y + 3f, 2.5f, top, Math.min(1.25f, top / 2f), handle);
-			if (bottom >= 1.5f) Render2D.round(ctx, hx, cy + gap, 2.5f, bottom, Math.min(1.25f, bottom / 2f), handle);
-		}
-		int color = !active ? Theme.textFaint() : hovered ? 0xFFFFFFFF : Theme.text();
-		label(ctx, message, cx, cy, w - 8f, color);
+	/** A button with a symbol in place of a label. */
+	public static void iconButton(DrawContext ctx, int x, int y, int w, int h, int icon, boolean hovered, boolean active) {
+		button(ctx, x, y, w, h, Text.empty(), hovered, active);
+		Render2D.icon(ctx, icon, x + w / 2f, y + h / 2f, Math.min(w, h) * 0.48f, active ? hovered ? 0xFFFFFFFF : 0xE6FFFFFF : 0x80FFFFFF);
 	}
 
 	/**
-	 * LiquidGlassMC's slider: a pill of glass for the track and a slim glass knob four pixels wide at the value, a
-	 * little darker. The knob cuts the track apart, a gap of half a percent of the screen's height each side of it
-	 * (ReGlass's repulsion), so the track ends square where it meets the gap.
+	 * Slider: a lighter fill up to the value and a slim handle at it, which dims as it passes behind the label. pointer: it
+	 * is over the slider; focused: the slider has the keys.
 	 */
-	private static void glassSlider(DrawContext ctx, int x, int y, int w, int h, double value, Text message, boolean pointer,
-									boolean focused, boolean active, int mouseX, int mouseY) {
-		float v = (float) Math.max(0.0, Math.min(1.0, value));
-		float knobX = x + v * (w - 4);
-		boolean onKnob = mouseX >= knobX && mouseX < knobX + 4f && mouseY >= y && mouseY < y + h;
-		long key = GlassFade.key(x, y, w, h);
-		GlassFade.State track = GlassFade.ease(key, pointer, focused);
-		float trackHover = track.hover;
-		float trackFocus = track.focus;
-		GlassFade.State knob = GlassFade.ease(~key, onKnob, focused);
-		MinecraftClient client = MinecraftClient.getInstance();
-		float scale = (float) client.getWindow().getScaleFactor();
-		// ReGlass cuts 0.005 of the framebuffer's height around the knob; both grow by hover and focus (in framebuffer
-		// pixels), the track's cut end with them, so the gap keeps its width.
-		float grow = (1.5f * (knob.hover + trackHover) + 2.5f * (knob.focus + trackFocus)) / scale;
-		float gap = 0.005f * client.getWindow().getScaledHeight() + grow;
-		float r = h / 2f;
-		int tint = active ? GLASS : GLASS_DISABLED;
-		float left = knobX - gap - x;
-		if (left >= 0.5f) Render2D.reglass(ctx, x, y, left, h, r, Render2D.CORNERS_LEFT, tint, 0.6f * trackHover, trackFocus, FROST);
-		float right = x + w - (knobX + 4f + gap);
-		if (right >= 0.5f) Render2D.reglass(ctx, x + w - right, y, right, h, r, Render2D.CORNERS_RIGHT, tint, 0.6f * trackHover, trackFocus, FROST);
-		// The part up to the value carries the accent, and the knob is a bright drop of glass.
-		if (left >= 2f && active) {
-			Render2D.round(ctx, x + 2f, y + h - 3.5f, Math.max(1.5f, left - 2f), 1.5f, 0.75f, ColorUtil.withAlpha(Theme.accent(), 200));
+	public static void slider(DrawContext ctx, int x, int y, int w, int h, double value, Text message, boolean pointer, boolean focused,
+							  boolean active) {
+		applyTheme();
+		if (Theme.ps5()) {
+			ConsoleUi.slider(ctx, x, y, w, h, value, label(message), pointer || focused, active);
+			return;
 		}
-		Render2D.reglass(ctx, knobX, y, 4f, h, 2f, 0, active ? 0x70FFFFFF : GLASS_DISABLED, 0.3f + 0.5f * knob.hover, knob.focus, FROST);
-		glassLabel(ctx, message, x + w / 2f, y + h / 2f, w - 8f, active);
+		boolean glass = liquidGlass();
+		float r = glass ? h / 2f : Math.min(6f, h / 2f);
+		GlassFade.State fade = GlassFade.ease(GlassFade.key(x, y, w, h), pointer && active, focused);
+		float lit = Math.max(fade.hover, fade.focus);
+		if (glass) {
+			Render2D.reglass(ctx, x, y, w, h, r, 0, active ? GLASS : GLASS_DISABLED, 0.5f * fade.hover, fade.focus, frost());
+		} else {
+			Render2D.shadow(ctx, x, y + 1f, w, h, r, 6f, 0x3A000000);
+			Render2D.panel(ctx, x, y, w, h, r);
+		}
+		// Where the game puts the value under the pointer: four pixels in at either end.
+		float at = x + 4f + (float) Math.max(0.0, Math.min(1.0, value)) * (w - 8);
+		ctx.enableScissor(x, y, Math.round(at), y + h);
+		Render2D.round(ctx, x + 1f, y + 1f, w - 2f, h - 2f, r - 1f, ColorUtil.withAlpha(0xFFFFFF, Math.round((active ? 36 : 16) + 16 * lit)));
+		ctx.disableScissor();
+		String text = label(message);
+		SdfFont font = Fonts.medium();
+		float half = font.width(text, labelSize(font, text, w - 8f)) / 2f;
+		float cx = x + w / 2f;
+		float cy = y + h / 2f;
+		float hw = 2.5f + 0.6f * lit;
+		// Beside the label it is at its brightest, behind it only a hint.
+		float clear = text.isEmpty() ? 1f : Anim.clamp01((Math.abs(at - cx) - half - 1f) / 5f);
+		float shown = (active ? 0.86f + 0.14f * lit : 0.4f) * (0.26f + 0.74f * clear);
+		Render2D.round(ctx, at - hw / 2f, y + 4f, hw, h - 8f, hw / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(255 * shown)));
+		if (glass) glassLabel(ctx, message, cx, cy, w - 8f, active);
+		else label(ctx, message, cx, cy, w - 8f, !active ? Theme.textFaint() : lit > 0.5f ? 0xFFFFFFFF : Theme.text());
 	}
 
 	/** Background of a text field; vanilla still draws the text, selection and cursor on top. */
 	public static void textField(DrawContext ctx, int x, int y, int w, int h, boolean focused, boolean hovered, boolean active) {
-		textField(ctx, x, y, w, h, focused, hovered, active, false);
-	}
-
-	/** As textField; search: a search bar, which LiquidGlassMC makes a pill. */
-	public static void textField(DrawContext ctx, int x, int y, int w, int h, boolean focused, boolean hovered, boolean active,
-								 boolean search) {
 		applyTheme();
 		if (Theme.ps5()) {
 			ConsoleUi.textField(ctx, x, y, w, h, focused, hovered, active);
@@ -219,7 +195,7 @@ public final class CustomUi {
 		}
 		if (liquidGlass()) {
 			GlassFade.State fade = GlassFade.ease(GlassFade.key(x, y, w, h), hovered, focused);
-			Render2D.reglass(ctx, x, y, w, h, search ? h / 2f : 6f, 0, GLASS, 0.5f * fade.hover, fade.focus, FROST);
+			Render2D.reglass(ctx, x, y, w, h, Math.min(h / 2f, 11f), 0, GLASS, 0.5f * fade.hover, fade.focus, frost());
 			return;
 		}
 		float r = Math.min(5f, h / 2f);
@@ -231,6 +207,31 @@ public final class CustomUi {
 			: hovered ? ColorUtil.withAlpha(0xFFFFFF, 70) : ColorUtil.withAlpha(0xFFFFFF, 26),
 			focused ? ColorUtil.withAlpha(Theme.accent2(), 200) : hovered ? ColorUtil.withAlpha(0xFFFFFF, 45) : ColorUtil.withAlpha(0xFFFFFF, 16),
 			ColorUtil.withAlpha(0xFFFFFF, focused ? 40 : 12), ColorUtil.withAlpha(0xFFFFFF, focused ? 60 : 20));
+	}
+
+	/** A check box, side by side pixels: a soft plate that fills with the accent, its tick growing in. */
+	public static void checkbox(DrawContext ctx, int x, int y, int side, boolean checked, boolean hovered, int alpha) {
+		applyTheme();
+		GlassFade.State fade = GlassFade.ease(GlassFade.key(x, y, side, side), hovered, checked);
+		float t = fade.focus;
+		float s = side - 3f;
+		float left = x + 1.5f;
+		float top = y + 1.5f;
+		float r = s * 0.32f;
+		int off = ColorUtil.withAlpha(0xFFFFFF, Math.round((30 + 26 * fade.hover) * alpha / 255f));
+		Render2D.round(ctx, left, top, s, s, r, ColorUtil.lerp(off, ColorUtil.withAlpha(Theme.accent(), alpha), t));
+		if (t < 0.99f) Render2D.outline(ctx, left, top, s, s, r, 1f, ColorUtil.withAlpha(0xFFFFFF, Math.round((40 + 60 * fade.hover) * (1f - t) * alpha / 255f)));
+		if (t > 0.01f) Render2D.icon(ctx, Icons.CHECK, x + side / 2f, y + side / 2f, s * 0.72f * (0.5f + 0.5f * t), ColorUtil.withAlpha(Ui.onAccent(), Math.round(alpha * t)));
+	}
+
+	/** The name of one of the game's screens, larger than the text under it. */
+	public static void heading(DrawContext ctx, Text title, float cx, float cy, float maxWidth) {
+		String text = string(title);
+		SdfFont font = Fonts.semibold();
+		float size = 12f;
+		float width = font.width(text, size);
+		if (width > maxWidth && width > 0f) size = Math.max(8f, size * maxWidth / width);
+		Render2D.textCentered(ctx, font, text, cx, Render2D.middle(font, cy, size), size, HEADING);
 	}
 
 	/** Tooltip background (x, y, w, h are the text area, as vanilla passes them). */

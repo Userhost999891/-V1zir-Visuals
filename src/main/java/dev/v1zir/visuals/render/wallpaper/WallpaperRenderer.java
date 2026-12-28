@@ -21,6 +21,7 @@ import net.minecraft.client.gl.Framebuffer;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.ByteBuffer;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
@@ -53,6 +54,7 @@ public final class WallpaperRenderer {
 	private static int advancedFrame = -1;
 	@Nullable
 	private static WallpaperTarget backdrop;
+	private static float backdropLight = 1f;
 	private static int backdropFrame = -1;
 
 	static {
@@ -60,6 +62,11 @@ public final class WallpaperRenderer {
 	}
 
 	private WallpaperRenderer() {
+	}
+
+	/** The local time of day in hours, 0 to 24, for the wallpapers that follow it. */
+	private static float hour() {
+		return LocalTime.now().toSecondOfDay() / 3600f;
 	}
 
 	/** Advances the shared animation clock by the real time since the last frame; only the first call of a frame counts. */
@@ -71,11 +78,15 @@ public final class WallpaperRenderer {
 		last = now;
 	}
 
-	/** Resolution scale of a wallpaper covering the screen: the menu's render scale, full for a sharp picture. */
+	/**
+	 * Resolution scale of a wallpaper covering the screen: the menu's render scale, twice that for one that is quick to
+	 * draw (it is sharp at the usual half), full for a sharp picture.
+	 */
 	public static float scale(Wallpaper wallpaper, WallpaperStyle style) {
 		if (wallpaper.kind == Wallpaper.Kind.IMAGE && style.blur <= 0f) return 1f;
 		MainMenuModule menu = ModuleManager.get(MainMenuModule.class);
-		return menu != null ? menu.renderScale.f() : 0.5f;
+		float scale = menu != null ? menu.renderScale.f() : 0.5f;
+		return wallpaper.quick() && style.blur <= 0f ? Math.min(1f, scale * 2f) : scale;
 	}
 
 	/** Queues a screen target to show the wallpaper over the whole framebuffer this frame. */
@@ -112,7 +123,7 @@ public final class WallpaperRenderer {
 				job.params = SkyUniforms.write(SKY);
 			}
 			case SHADER -> {
-				PARAMS.set(time, aspect, wallpaper.shader, 0f, parallaxX, parallaxY, width, height);
+				PARAMS.set(time, aspect, wallpaper.shader, hour(), parallaxX, parallaxY, width, height);
 				job.pipeline = V1zirPipelines.WALLPAPER;
 				job.uniform = "WallpaperParams";
 				job.params = storage.write(PARAMS);
@@ -160,10 +171,16 @@ public final class WallpaperRenderer {
 		PARAMS.contain(containX * zoom, containY * zoom, (1f - containX * zoom) * 0.5f + panX * containX, (1f - containY * zoom) * 0.5f + panY * containY);
 	}
 
-	/** Glass panels drawn this frame blur this target (the screen behind them). */
-	public static void backdrop(WallpaperTarget target) {
+	/** Glass panels drawn this frame blur this target (the screen behind them), which is drawn in tint (WallpaperStyle.tint). */
+	public static void backdrop(WallpaperTarget target, int tint) {
 		backdrop = target;
+		backdropLight = (tint & 0xFF) / 255f;
 		backdropFrame = frame;
+	}
+
+	/** How bright the backdrop is drawn (1 as it is): the glass over it shows it as bright. */
+	public static float backdropLight() {
+		return backdropLight;
 	}
 
 	/** Whether a backdrop for glass panels was rendered this frame. */

@@ -2,18 +2,17 @@ package dev.v1zir.visuals.gui.menu;
 
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.account.Accounts;
+import dev.v1zir.visuals.gui.clickgui.Ui;
 import dev.v1zir.visuals.media.AlbumArt;
 import dev.v1zir.visuals.media.Media;
 import dev.v1zir.visuals.media.NowPlaying;
 import dev.v1zir.visuals.media.Track;
-import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Heads;
 import dev.v1zir.visuals.render.ui.Logo;
 import dev.v1zir.visuals.render.ui.Render2D;
-import dev.v1zir.visuals.render.ui.ShapeElement;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
@@ -299,7 +298,7 @@ final class LockWidgets {
 	 * out under it like a phone's stack; its bottom edge at bottom. Clicked, it opens the menu.
 	 */
 	void renderCard(DrawContext ctx, MenuClock clock, int width, int height, float bottom, int mouseX, int mouseY) {
-		float h = Math.max(30f, Math.min(56f, height * 0.1f));
+		float h = Math.max(30f, Math.min(88f, height * 0.1f));
 		float w = Math.min(width * 0.46f, h * 7.2f);
 		float peek = h * 0.2f;
 		float x = width / 2f - w / 2f;
@@ -367,27 +366,11 @@ final class LockWidgets {
 		}
 	}
 
-	/**
-	 * The liquid glass of the menu's round buttons and the lock screen's notifications and quick actions: the theme's
-	 * base thinly over the lens, lighter as it is hovered (lit), darker as it is pressed.
-	 */
-	static int liquidTint(int base, float lit, float pressed) {
-		int fill = ColorUtil.lerp(ColorUtil.withAlpha(base, 96), ColorUtil.withAlpha(ColorUtil.lerp(base, 0xFFFFFF, 0.3f), 104), lit);
-		return ColorUtil.lerp(fill, ColorUtil.withAlpha(base, 160), pressed * 0.7f);
-	}
-
-	/**
-	 * A lock screen surface in the same liquid glass as the menu's round buttons (lit lightens it), or a light veil
-	 * without the backdrop.
-	 */
+	/** A surface of the lock screen: the glass of the home screen's dock (solid dark in the dark look), lit as it is hovered. */
 	private static void frost(DrawContext ctx, float x, float y, float w, float h, float r, float lit) {
-		if (BackdropBlur.available()) {
-			Render2D.shadow(ctx, x, y + 1.5f, w, h, r, Math.min(w, h) * 0.35f, ColorUtil.withAlpha(0x000000, Math.round(60 + 20 * lit)));
-			Render2D.liquid(ctx, x, y, w, h, r, liquidTint(Theme.preset().base(), lit, 0f));
-		} else {
-			Render2D.matte(ctx, x, y, w, h, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(34 + 22 * lit)), 0);
-			Render2D.rim(ctx, x, y, w, h, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(24 + 26 * lit)), 0);
-		}
+		Ui.panelShadow(ctx, x, y, w, h, r);
+		Ui.panel(ctx, x, y, w, h, r);
+		if (lit > 0.004f) Render2D.round(ctx, x, y, w, h, r, ColorUtil.withAlpha(0xFFFFFF, Math.round(26 * lit)));
 	}
 
 	/** A text fitted to a width; measured again only when the text, font, size or width changes. */

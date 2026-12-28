@@ -122,6 +122,11 @@ public final class SdfFont {
 		return STBTruetype.stbtt_FindGlyphIndex(info, codepoint) != 0;
 	}
 
+	/** Whether this font or the one it falls back to has the letter. */
+	public boolean covers(int codepoint) {
+		return has(codepoint) || fallback != null && fallback.has(codepoint);
+	}
+
 	public Glyph glyph(int codepoint) {
 		Glyph glyph = glyphs.get(codepoint);
 		if (glyph == null) {

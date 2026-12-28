@@ -34,12 +34,12 @@ void main() {
 	if (coverage <= 0.0) discard;
 	vec3 col = texels > 0.9 ? texture(Sampler0, texCoord).rgb : vTextureBicubic(Sampler0, texCoord).rgb;
 
-	// Soft vignette and a very light film grain.
+	// The faintest vignette, and dither against banding.
 	vec2 v = screenUv - 0.5;
-	float vignette = 1.0 - smoothstep(0.35, 0.95, length(v * vec2(1.15, 1.0)));
-	col *= mix(0.55, 1.0, vignette);
+	float vignette = 1.0 - smoothstep(0.4, 1.0, length(v * vec2(1.1, 1.0)));
+	col *= mix(0.88, 1.0, vignette);
 	float grain = vGrainHash(gl_FragCoord.xy + fract(GuiTime.x * 13.7) * 311.0) - 0.5;
-	col += grain * 0.01 + vUpsampleDither(gl_FragCoord.xy);
+	col += grain * 0.004 + vUpsampleDither(gl_FragCoord.xy);
 	col *= vertexColor.rgb;
 	fragColor = vec4(col, vertexColor.a * coverage) * ColorModulator;
 }

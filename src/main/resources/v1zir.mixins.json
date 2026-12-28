@@ -90,7 +90,24 @@
     "RecipeToastMixin",
     "StatusEffectsDisplayMixin",
     "SystemToastMixin",
-    "TutorialToastMixin"
+    "TutorialToastMixin",
+    "TextRendererMixin",
+    "GlyphGuiElementRenderStateMixin",
+    "EntryListWidgetMixin",
+    "ScrollableWidgetMixin",
+    "ListRowsMixin",
+    "PackListWidgetMixin",
+    "AdvancementsScreenMixin",
+    "AdvancementTabMixin",
+    "AdvancementTabTypeMixin",
+    "AdvancementWidgetMixin",
+    "SocialInteractionsPlayerListEntryMixin",
+    "SocialInteractionsScreenMixin",
+    "LockButtonWidgetMixin",
+    "TabNavigationWidgetMixin",
+    "TabButtonWidgetMixin",
+    "CheckboxWidgetMixin",
+    "AbstractTextWidgetMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -36,6 +36,10 @@ import net.minecraft.client.render.VertexFormats;
  *     UV1    short2  second colour: red and green, blue and alpha
  *     UV2    short2  weight shift * 256, extra softness * 256
  *     Normal byte3   x: height over the text's baseline in cap heights, halved
+ *   TEXT_GLASS (entity vertex format)
+ *     UV0    float2  SDF atlas coordinates
+ *     UV1    short2  height over the text's baseline in cap heights * 256
+ *     UV2    short2  weight shift * 256, strength of the tint * 256
  * </pre>
  * WORLD_TEXT uses the TEXT layout with camera-relative positions; UV2.y gains 16384 on additive layers.
  */
@@ -108,6 +112,19 @@ public final class V1zirPipelines {
 		.withFragmentShader(V1zir.id("core/gui_sdf_liquid"))
 		.withVertexFormat(VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS)
 		.withSampler("Sampler0")
+		.withUniform("V1zirGui", UniformType.UNIFORM_BUFFER)
+		.withCull(false)
+		.build();
+
+	/** Text cast in liquid glass (render/ui/GlassTextElement): Sampler0 the atlas, 1 and 2 BackdropBlur.glassSetup's. */
+	public static final RenderPipeline TEXT_GLASS = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+		.withLocation(V1zir.id("pipeline/gui_sdf_glass"))
+		.withVertexShader(V1zir.id("core/gui_sdf_glass"))
+		.withFragmentShader(V1zir.id("core/gui_sdf_glass"))
+		.withVertexFormat(VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS)
+		.withSampler("Sampler0")
+		.withSampler("Sampler1")
+		.withSampler("Sampler2")
 		.withUniform("V1zirGui", UniformType.UNIFORM_BUFFER)
 		.withCull(false)
 		.build();
@@ -579,6 +596,7 @@ public final class V1zirPipelines {
 		RenderPipelines.register(IMAGE);
 		RenderPipelines.register(TEXT);
 		RenderPipelines.register(TEXT_LIQUID);
+		RenderPipelines.register(TEXT_GLASS);
 		RenderPipelines.register(MENU_BACKGROUND);
 		RenderPipelines.register(SKY);
 		RenderPipelines.register(SKY_UPSAMPLE);

@@ -76,7 +76,8 @@ public final class GpuOption {
 
 	/** The row at the top of Video Settings, under a header of its own as the game's sections have (VideoOptionsScreenMixin). */
 	public static void list(Screen screen, OptionListWidget body) {
-		body.addHeader(Text.literal("Graphics Card"));
+		boolean polish = MinecraftClient.getInstance().getLanguageManager().getLanguage().startsWith("pl");
+		body.addHeader(Text.literal(polish ? "Karta graficzna" : "Graphics Card"));
 		body.addWidgetEntry(button(310), null);
 		listed = new WeakReference<>(screen);
 	}

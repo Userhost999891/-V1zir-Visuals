@@ -24,7 +24,7 @@ public abstract class SliderWidgetMixin {
 		if (!CustomUi.sliders()) return;
 		ClickableWidget widget = (ClickableWidget) (Object) this;
 		CustomUi.slider(context, widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(), value, widget.getMessage(),
-			widget.isHovered(), widget.isFocused(), widget.active, mouseX, mouseY);
+			widget.isHovered(), widget.isFocused(), widget.active);
 		if (widget.isHovered()) context.setCursor(dragging ? StandardCursors.RESIZE_EW : StandardCursors.POINTING_HAND);
 		ci.cancel();
 	}

@@ -150,7 +150,7 @@ public final class Ui {
 	}
 
 	/** The colour of a label on the accent: near black on a light accent, white on a dark one. */
-	static int onAccent() {
+	public static int onAccent() {
 		int accent = Theme.accent();
 		float l = (0.299f * (accent >> 16 & 0xFF) + 0.587f * (accent >> 8 & 0xFF) + 0.114f * (accent & 0xFF)) / 255f;
 		return l > 0.58f ? 0xFF17130E : 0xFFFFFFFF;

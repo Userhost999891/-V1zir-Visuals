@@ -73,6 +73,8 @@ void main() {
 	vec2 b = shape.xy * scale;
 	int bits = int(style.z + 0.5);
 	float frost;
+	// How frosted a pane still is at its very rim: enough that what bends there does not stand out as a hard smudge.
+	float rimFrost = 0.62;
 	float hover = 0.0;
 	float focus = 0.0;
 	vec3 g;
@@ -94,7 +96,13 @@ void main() {
 		}
 		g = sdgBox(p, b, vec4(corner.y, corner.z, corner.x, corner.w) * scale);
 		hover = clamp(shape.w / 100.0, 0.0, 1.0);
-		focus = clamp(style.y / 100.0, 0.0, 1.0);
+		// Past the hundredths of focus: glass frosted right up to its rim (Render2D.FULL_FROST), its focus in twentieths.
+		if (style.y > 102.0) {
+			rimFrost = 1.0;
+			focus = clamp((style.y - 104.0) / 20.0, 0.0, 1.0);
+		} else {
+			focus = clamp(style.y / 100.0, 0.0, 1.0);
+		}
 	}
 	float merged = g.x - (HOVER_GROW * hover + FOCUS_GROW * focus);
 	// ReGlass's edge: a smoothstep over a thousandth of the framebuffer's height each way.
@@ -122,7 +130,7 @@ void main() {
 	// A pane is frosted behind what lies on it and turns clear towards its rim, where it bends the world like a lens; on a
 	// small one the clear rim is narrower, so that its text has calm glass behind it.
 	float clearRim = side * mix(0.3, 0.6, smoothstep(8.0, 20.0, side / scale));
-	frosted = frost * smoothstep(0.0, min(1.5 * thickness, clearRim), nmerged);
+	frosted = frost * mix(rimFrost, 1.0, smoothstep(0.0, min(1.5 * thickness, clearRim), nmerged));
 	vec3 blurred = sampleAt(frag + refr);
 	// Dispersion: red, green and blue bent by slightly different amounts.
 	vec3 col = vec3(

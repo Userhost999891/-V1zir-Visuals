@@ -41,7 +41,7 @@ final class WallpaperEditor {
 	/** Scale of the cards beside the focused one. */
 	private static final float SIDE = 0.86f;
 	/** Brightness the title screen draws its wallpapers at (the cards show the same). */
-	static final int LEVEL = 0xD2;
+	static final int LEVEL = 0xF6;
 	private static final long CONFIRM_NANOS = 4_000_000_000L;
 	private static final float CONTROL_H = 16f;
 
@@ -319,7 +319,7 @@ final class WallpaperEditor {
 			Wallpaper wallpaper = list.get(zoomIndex);
 			// The mouse parallax of the screen fades out as the card shrinks, so the card matches its small preview.
 			bigReady = WallpaperRenderer.queueScreen(big(), wallpaper, style(zoomIndex), px * (1f - e), py * (1f - e));
-			if (bigReady) WallpaperRenderer.backdrop(big());
+			if (bigReady) WallpaperRenderer.backdrop(big(), style(zoomIndex).tint(LEVEL));
 		}
 	}
 

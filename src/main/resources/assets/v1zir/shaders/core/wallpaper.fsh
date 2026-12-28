@@ -16,6 +16,12 @@ const int SILK = 2;
 const int STARDUST = 3;
 const int GLOW = 4;
 const int DUNES = 5;
+const int LIQUID = 6;
+const int FLOW = 7;
+const int BLOOM = 8;
+const int HILLS = 9;
+const int RIDGE = 10;
+const int LAKE = 11;
 
 float wHash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -172,6 +178,8 @@ vec3 dunes(vec2 p, vec2 parallax, float t) {
 	return col;
 }
 
+#moj_import <v1zir:wallpaper_scenes.glsl>
+
 void main() {
 	float t = WallInfo.x;
 	vec2 p = (texCoord - 0.5) * vec2(WallInfo.y, 1.0);
@@ -190,8 +198,22 @@ void main() {
 		col = stardust(p, parallax, t);
 	} else if (index == GLOW) {
 		col = glow(p, parallax, t);
+	} else if (index == LIQUID) {
+		col = liquid(p, parallax, t);
+	} else if (index == FLOW) {
+		col = flow(p, parallax, t);
+	} else if (index == BLOOM) {
+		col = bloom(p, parallax, t);
+	} else if (index == HILLS) {
+		col = hills(p, parallax, t, WallInfo.w);
+	} else if (index == RIDGE) {
+		col = ridge(p, parallax, t, WallInfo.w);
+	} else if (index == LAKE) {
+		col = lake(p, parallax, t, WallInfo.w);
 	} else {
 		col = dunes(p, parallax, t);
 	}
+	// A grain far below what one can see: the soft gradients show no steps.
+	col += (wHash(gl_FragCoord.xy) - 0.5) / 255.0;
 	fragColor = vec4(col, 1.0);
 }

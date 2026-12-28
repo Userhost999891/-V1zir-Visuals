@@ -7,7 +7,6 @@ import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
-import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.TextureSetup;
@@ -16,7 +15,7 @@ import org.joml.Matrix3x2fStack;
 
 /**
  * Phone-style lock screen the title screen opens on, over its own wallpaper: a padlock, the date over a big clock
- * tinted with the theme, glass widgets and a notification ({@link LockWidgets}), two quick actions in the bottom
+ * cast in glass, glass widgets and a notification ({@link LockWidgets}), two quick actions in the bottom
  * corners and a shimmering "swipe up to open" hint above a handle that hops now and then while nothing moves. It is a
  * sheet: dragged up it follows the cursor with some resistance, and let go past a threshold (or flicked) it slides
  * away with a spring while its content swells and fades and the main menu comes in; let go early and it springs back.
@@ -37,10 +36,6 @@ public final class LockScreen {
 	private static final float ACTION_AT = 0.5f;
 	/** The content fades out over the first 1 / FADE of the slide. */
 	private static final float FADE = 2.6f;
-	private static final Render2D.TextStyle CLOCK = new Render2D.TextStyle().weight(0f);
-	/** A soft, slightly offset copy of the digits under them gives the clock depth. */
-	private static final Render2D.TextStyle DEPTH = new Render2D.TextStyle().weight(0.06f).soft(0.3f);
-	private static final Render2D.TextStyle SHINE = new Render2D.TextStyle().weight(0f);
 	private static final Render2D.TextStyle SHIMMER = new Render2D.TextStyle();
 
 	/** Locked on every game start and, when set, after leaving a world, until the player opens it. */
@@ -168,10 +163,14 @@ public final class LockScreen {
 		if (pending == null || progress < ACTION_AT) return;
 		Runnable action = pending;
 		pending = null;
-		// Back from that screen the menu is at rest instead of finishing the slide.
+		action.run();
+	}
+
+	/** Back from the screen it was opened into: the menu is at rest instead of finishing the slide. */
+	void settle() {
+		if (locked) return;
 		open.snap(1f);
 		progress = 1f;
-		action.run();
 	}
 
 	/** Lets the media backend go (the screen was closed). */
@@ -358,33 +357,24 @@ public final class LockScreen {
 			matrices.translate(-cx, -pivot);
 		}
 		Render2D.setAlpha(alpha);
-		int tint = ColorUtil.withAlpha(ColorUtil.lerp(0xFFFFFFFF, Theme.accent(), 0.12f), 0xF2);
-
 		// The padlock opens as soon as the sheet moves.
-		float lockSize = Math.max(7f, Math.min(14f, height * 0.026f));
+		float lockSize = Math.max(7f, Math.min(22f, height * 0.026f));
 		float lockY = height * 0.075f + lift;
 		float opened = Anim.clamp01(Math.abs(progress) * 12f);
 		Render2D.icon(ctx, Icons.LOCK, cx, lockY, lockSize, ColorUtil.withAlpha(0xFFFFFF, Math.round(220 * (1f - opened))));
 		if (opened > 0.004f) Render2D.icon(ctx, Icons.UNLOCK, cx, lockY, lockSize, ColorUtil.withAlpha(0xFFFFFF, Math.round(220 * opened)));
 
-		// The date in a small semibold over the time.
-		SdfFont semibold = Fonts.semibold();
-		float dateSize = Math.max(7.5f, Math.min(16f, height * 0.031f));
+		// The date in a small semibold over the time, the time in big digits.
+		float dateSize = Math.max(7.5f, Math.min(28f, height * 0.031f));
 		float dateY = height * 0.15f + lift;
-		Render2D.textCentered(ctx, semibold, clock.date, cx, Render2D.middle(semibold, dateY, dateSize), dateSize, ColorUtil.fade(tint, 0.9f));
-
-		// The time: big display digits standing on a soft shadow, with a band of light sweeping across now and then.
-		float size = Math.min(height * 0.26f, width * 0.19f);
-		float baseline = dateY + dateSize * 0.9f + height * 0.012f + clock.digitHeight(size);
-		DEPTH.color = 0x38000000;
-		clock.drawTime(ctx, cx, baseline + size * 0.02f, size, DEPTH);
-		CLOCK.color = tint;
-		float x = clock.drawTime(ctx, cx, baseline, size, CLOCK);
-		renderShine(ctx, clock, x, baseline, size, time);
+		clock.caption(ctx, clock.date, cx, dateY, dateSize, 0xF5FFFFFF);
+		float size = Math.min(height * 0.27f, width * 0.2f);
+		float baseline = dateY + dateSize * 0.9f + height * 0.016f + clock.digitHeight(size);
+		clock.big(ctx, cx, baseline, size, 1f);
 
 		if (showWidgets) {
 			Render2D.setAlpha(alpha * Anim.easeOutCubic(Anim.progress(t, 0.55f, 0.6f)));
-			float h = Math.max(24f, Math.min(48f, height * 0.085f));
+			float h = Math.max(24f, Math.min(74f, height * 0.085f));
 			widgets.renderRow(ctx, client, clock, cx, baseline + height * 0.05f, h, mouseX, mouseY);
 		}
 		if (showCard) {
@@ -392,23 +382,11 @@ public final class LockScreen {
 			widgets.renderCard(ctx, clock, width, height, height - Math.max(46f, height * 0.18f) + lift, mouseX, mouseY);
 		}
 		Render2D.setAlpha(alpha * Anim.easeOutCubic(Anim.progress(t, 0.85f, 0.6f)));
-		float radius = Math.max(12f, Math.min(24f, height * 0.044f));
+		float radius = Math.max(12f, Math.min(38f, height * 0.044f));
 		float inset = Math.max(16f, height * 0.075f);
 		widgets.renderActions(ctx, clock, width, height, height - inset - radius + lift, radius, inset, mouseX, mouseY);
 		if (swell) matrices.popMatrix();
 		Render2D.setAlpha(1f);
-	}
-
-	/** A soft band of light sweeps across the digits once they have appeared, then every ten seconds. */
-	private static void renderShine(DrawContext ctx, MenuClock clock, float x, float baseline, float size, float time) {
-		float phase = (time + 8.8f) % 10f;
-		if (time < 1.2f || phase > 1.4f) return;
-		SdfFont font = clock.font();
-		float w = font.width(clock.time, size);
-		float band = size * 0.75f;
-		float bx = x - band + (w + band * 2f) * Anim.easeInOutSine(phase / 1.4f);
-		SHINE.color = 0xFFFFFFFF;
-		Render2D.text(ctx, font, clock.time, x, baseline - font.ascent(size), size, SHINE.fadeEdges(bx - band, bx + band, band));
 	}
 
 	/**
@@ -431,12 +409,13 @@ public final class LockScreen {
 		float hop = (time % 2.8f) / 0.7f;
 		float bob = hop < 1f ? (0.5f - 0.5f * (float) Math.cos(hop * Math.PI * 2.0)) * rest : 0f;
 		float cx = width / 2f;
-		float handleW = Math.max(40f, Math.min(64f, width * 0.1f));
-		float handleY = height - 10f + lift - bob * Math.max(2f, height * 0.008f);
-		Render2D.round(ctx, cx - handleW / 2f, handleY, handleW, 3f, 1.5f, 0xCCFFFFFF);
+		float handleW = Math.max(40f, Math.min(width * 0.16f, height * 0.178f));
+		float handleH = handleW * 0.047f;
+		float handleY = height - 2f * handleH - Math.max(4f, height * 0.012f) + lift - bob * Math.max(2f, height * 0.008f);
+		Render2D.round(ctx, cx - handleW / 2f, handleY, handleW, handleH, handleH / 2f, 0xCCFFFFFF);
 
 		SdfFont font = Fonts.medium();
-		float size = Math.max(6.5f, Math.min(9f, height * 0.022f));
+		float size = Math.max(6.5f, Math.min(19f, height * 0.022f));
 		float w = font.width(hint, size);
 		float x = cx - w / 2f;
 		float y = Render2D.middle(font, handleY - size * 1.6f - bob * Math.max(1f, height * 0.004f), size);

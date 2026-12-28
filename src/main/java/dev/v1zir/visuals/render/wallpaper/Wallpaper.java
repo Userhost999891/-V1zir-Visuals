@@ -68,6 +68,11 @@ public final class Wallpaper {
 		return polish ? polishName : name;
 	}
 
+	/** Quick to draw: the flat scenes of wallpaper_scenes.glsl, which are worth the screen's full resolution. */
+	boolean quick() {
+		return kind == Kind.SHADER && shader >= Wallpapers.FIRST_SCENE;
+	}
+
 	/** An animated picture (its frames are small already, and cards share them). */
 	public boolean gif() {
 		return gif;

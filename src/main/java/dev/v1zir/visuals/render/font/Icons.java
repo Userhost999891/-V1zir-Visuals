@@ -212,6 +212,18 @@ public final class Icons {
 	public static final int CIRCLE_CHECK = 0xe226;
 	public static final int KEY_ROUND = 0xe4a3;
 	public static final int CLIPBOARD_PASTE = 0xe3e8;
+	public static final int TROPHY = 0xe373;
+	public static final int LOG_OUT = 0xe10e;
+	public static final int RADIO_TOWER = 0xe404;
+	public static final int UNDO_2 = 0xe2a1;
+	public static final int REDO_2 = 0xe2a0;
+	public static final int ERASER = 0xe28f;
+	public static final int GRID_3X3 = 0xe0e9;
+	public static final int COPY_PLUS = 0xe3fd;
+	public static final int DOWNLOAD = 0xe0b2;
+	public static final int UPLOAD = 0xe19e;
+	public static final int FOLDER_OPEN = 0xe247;
+	public static final int FILM = 0xe0d0;
 
 	// Pieces of the click GUI's tab icons (TabIcons), so each can move on its own. Stroked from Lucide's SVGs into the
 	// font beside the whole icons; unlike those they keep the SVG's 24-unit grid: draw them with Render2D.iconPiece.

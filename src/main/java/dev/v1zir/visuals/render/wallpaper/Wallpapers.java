@@ -32,9 +32,18 @@ public final class Wallpapers {
 		LOCK, HOME
 	}
 
-	public static final Wallpaper EMBER = Wallpaper.shader("ember", "Ember", "Żar", 0);
+	/** The first of the scenes of wallpaper_scenes.glsl among the shaders wallpaper.fsh switches on. */
+	static final int FIRST_SCENE = 6;
+	public static final Wallpaper LIQUID = Wallpaper.shader("liquid", "Liquid", "Płynne szkło", 6);
 	private static final List<Wallpaper> BUILT_IN = List.of(
-		EMBER,
+		LIQUID,
+		Wallpaper.shader("flow", "Flow", "Przypływ", 7),
+		Wallpaper.shader("bloom", "Bloom", "Płatki", 8),
+		// These three follow the hour of the day: dawn, day, dusk and night.
+		Wallpaper.shader("lake", "Lake", "Jezioro", 11),
+		Wallpaper.shader("ridge", "Ridge", "Góry", 10),
+		Wallpaper.shader("hills", "Hills", "Wzgórza", 9),
+		Wallpaper.shader("ember", "Ember", "Żar", 0),
 		Wallpaper.shader("tide", "Tide", "Toń", 1),
 		Wallpaper.shader("silk", "Silk", "Jedwab", 2),
 		Wallpaper.shader("stardust", "Stardust", "Gwiezdny pył", 3),
@@ -51,8 +60,11 @@ public final class Wallpapers {
 		Wallpaper.sky(SkyPreset.LAGOON),
 		Wallpaper.sky(SkyPreset.REALISTIC)
 	);
-	/** The new mesh gradient greets on the lock screen; Magma, the long-time favourite, stays behind the buttons. */
-	private static final String[] DEFAULTS = {"live:ember", "sky:magma"};
+	/** The lake at the hour of the day greets on the lock screen, the sheets of glass lie behind the menu. */
+	private static final String[] DEFAULTS = {"live:lake", "live:liquid"};
+	/** What the screens showed by default before (configs without a version): replaced by today's defaults. */
+	private static final String[] OLD_DEFAULTS = {"live:ember", "sky:magma"};
+	private static final int VERSION = 2;
 	private static final WallpaperStyle NO_STYLE = new WallpaperStyle();
 	private static final String[] EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".mp4", ".webm", ".mkv", ".mov", ".m4v", ".avi"};
 
@@ -234,6 +246,7 @@ public final class Wallpapers {
 			styleJson.add(key, map);
 		}
 		json.add("styles", styleJson);
+		json.addProperty("version", VERSION);
 		return json;
 	}
 
@@ -248,9 +261,12 @@ public final class Wallpapers {
 			if (legacy != null) selected[Screen.HOME.ordinal()] = "sky:" + SkyPreset.byTitle(legacy.getAsString()).name().toLowerCase(Locale.ROOT);
 		} else {
 			JsonObject styleJson = json.has("styles") ? json.getAsJsonObject("styles") : new JsonObject();
+			boolean old = !json.has("version");
 			for (Screen screen : Screen.values()) {
 				String key = screen.name().toLowerCase(Locale.ROOT);
-				if (json.has(key)) selected[screen.ordinal()] = json.get(key).getAsString();
+				int i = screen.ordinal();
+				if (json.has(key)) selected[i] = json.get(key).getAsString();
+				if (old && OLD_DEFAULTS[i].equals(selected[i])) selected[i] = DEFAULTS[i];
 				Map<String, WallpaperStyle> map = styles[screen.ordinal()];
 				map.clear();
 				if (!styleJson.has(key)) continue;

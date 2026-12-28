@@ -11,3 +11,4 @@ accessible field net/minecraft/client/render/OverlayTexture texture Lnet/minecra
 accessible field net/minecraft/client/model/ModelPart cuboids Ljava/util/List;
 accessible field net/minecraft/client/model/ModelPart children Ljava/util/Map;
 accessible field net/minecraft/client/gui/hud/InGameHud currentBar Lorg/apache/commons/lang3/tuple/Pair;
+accessible	class	net/minecraft/client/gui/widget/EntryListWidget$Entry

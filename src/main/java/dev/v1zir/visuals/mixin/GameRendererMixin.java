@@ -5,7 +5,9 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.v1zir.visuals.gui.custom.SmoothText;
 import dev.v1zir.visuals.gui.menu.MenuShots;
+import dev.v1zir.visuals.gui.menu.WorldMenus;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.optimize.GpuTimer;
 import dev.v1zir.visuals.optimize.HitchMonitor;
@@ -46,6 +48,30 @@ public abstract class GameRendererMixin {
 	private static final String CULLING_PROJECTION = "Lnet/minecraft/client/render/GameRenderer;getProjectionMatrix(F)Lorg/joml/Matrix4f;";
 	private static final String HAND_PROJECTION = "Lnet/minecraft/client/render/ProjectionMatrix3;set(IIF)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;";
 	private static final String WORLD_RENDER = "Lnet/minecraft/client/render/WorldRenderer;render(Lnet/minecraft/client/util/ObjectAllocator;Lnet/minecraft/client/render/RenderTickCounter;ZLnet/minecraft/client/render/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V";
+
+	/** The game's text on the screen may be Smooth text's (the one in the world never is); its menus come and go smoothly. */
+	@Inject(method = "render", at = @At("HEAD"))
+	private void v1zir$interfaceFrame(CallbackInfo ci) {
+		SmoothText.frame();
+		WorldMenus.frame();
+	}
+
+	/** The world behind a menu grows blurred, and clear again ({@link WorldMenus}). */
+	@ModifyArg(method = "render", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/gl/GlobalSettings;set(IIDJLnet/minecraft/client/render/RenderTickCounter;ILnet/minecraft/client/render/Camera;Z)V"), index = 5)
+	private int v1zir$menuBlur(int radius) {
+		return WorldMenus.blur(radius);
+	}
+
+	@Inject(method = RENDER_WORLD, at = @At("HEAD"))
+	private void v1zir$worldText(CallbackInfo ci) {
+		SmoothText.world(true);
+	}
+
+	@Inject(method = RENDER_WORLD, at = @At("RETURN"))
+	private void v1zir$screenText(CallbackInfo ci) {
+		SmoothText.world(false);
+	}
 
 	/** Only the world FOV zooms (changingFov); the hand keeps its own FOV. */
 	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))

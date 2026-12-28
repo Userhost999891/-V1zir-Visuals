@@ -3,14 +3,12 @@ package dev.v1zir.visuals.gui.menu;
 import dev.v1zir.visuals.account.Accounts;
 import dev.v1zir.visuals.gui.UiSounds;
 import dev.v1zir.visuals.gui.clickgui.Ui;
-import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
 import dev.v1zir.visuals.render.ui.Heads;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.render.ui.TypingText;
-import dev.v1zir.visuals.render.ui.ShapeElement;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
 import dev.v1zir.visuals.util.Theme;
@@ -41,6 +39,7 @@ final class AccountsPanel {
 	private static final float CONSOLE_HEADER = 56f;
 	private static final float CONSOLE_ROW = 25f;
 	private static final int INK = 0xFF121215;
+	private static final float RADIUS = 14f;
 	private static final float ROW = 22f;
 	private static final float HEADER = 20f;
 	private static final float FIELD = 20f;
@@ -236,12 +235,9 @@ final class AccountsPanel {
 		ctx.getMatrices().scale(pop, pop);
 		ctx.getMatrices().translate(-(x + 14f), -y);
 		int accent = Theme.accent();
-		boolean glass = BackdropBlur.available();
-		Render2D.shadow(ctx, x, y + 3f, WIDTH, drawnH, 12f, 18f, 0x66000000);
-		int base = Theme.preset().base();
-		// The panel frosted (the menu's background does not show through sharp), its buttons and rows liquid glass.
-		if (glass) Render2D.glass(ctx, x, y, WIDTH, drawnH, 12f, 0, ShapeElement.MATTE | ShapeElement.FROSTED, ColorUtil.withAlpha(base, 150));
-		else Render2D.matte(ctx, x, y, WIDTH, drawnH, 12f, ColorUtil.withAlpha(base, 235), 0);
+		// A pane as the capsule it drops out of; what lies on it is flat.
+		Ui.panelShadow(ctx, x, y, WIDTH, drawnH, RADIUS);
+		Ui.panel(ctx, x, y, WIDTH, drawnH, RADIUS);
 		ctx.enableScissor((int) Math.floor(x), (int) Math.floor(y), (int) Math.ceil(x + WIDTH), (int) Math.ceil(y + drawnH));
 
 		SdfFont bold = Fonts.semibold();
@@ -256,19 +252,16 @@ final class AccountsPanel {
 		ctx.enableScissor((int) Math.floor(x), (int) Math.floor(listY - 1f), (int) Math.ceil(x + WIDTH), (int) Math.ceil(listY + listH));
 		float rw = WIDTH - 8f;
 		float pill = ROW - 2f;
-		// The account in use sits on a pill of liquid glass with the theme's colour in it, which glides over to the account
-		// picked, drawn out a little the way it goes while it moves.
+		// The account in use lies on a drop of glass, which glides over to the account picked, drawn out a little the way it
+		// goes while it moves.
 		if (using >= 0) {
 			float to = (using - first) * ROW;
 			float at = activeY.target(to).get();
 			float stretch = Math.min(7f, Math.abs(to - at) * 0.3f);
 			float top = listY + at - (to < at ? stretch : 0f);
 			float slide = slideIn(a, using - first);
-			float lit = hover(key(current)).value();
 			Render2D.setAlpha(shownAlpha * slide);
-			float rx = x + 4f + (1f - slide) * 12f;
-			if (glass) Render2D.liquid(ctx, rx, top, rw, pill + stretch, pill / 2f, LockWidgets.liquidTint(accent, 0.25f + 0.35f * lit, 0f));
-			else Render2D.round(ctx, rx, top, rw, pill + stretch, pill / 2f, ColorUtil.withAlpha(accent, Math.round(50 + 20 * lit)));
+			Ui.lens(ctx, x + 4f + (1f - slide) * 12f, top, rw, pill + stretch, pill / 2f, Anim.clamp01(Math.abs(to - at) / ROW));
 		}
 		boolean inList = Ui.inside(mouseX, mouseY, x, listY, WIDTH, listH);
 		for (int i = 0; i < count; i++) {
@@ -285,21 +278,14 @@ final class AccountsPanel {
 			float tick = ticks.computeIfAbsent(key, k -> new Anim(inUse ? 1f : 0f, 14f)).target(inUse ? 1f : 0f).get();
 			float rowAlpha = shownAlpha * slide * come;
 			Render2D.setAlpha(rowAlpha);
-			// The light under the pointer, on the rows not in use (the one in use has its pill). The whole of its glass
-			// fades with it, rim and lens too, so it goes from a row as the pointer leaves it (or as the row is picked and
-			// the pill comes over) instead of staying there whole for a moment and then vanishing.
+			// The light under the pointer, on the rows not in use (the one in use has its drop).
 			float light = lights.computeIfAbsent(key, k -> new Anim(0f, 20f)).target(over && !inUse ? 1f : 0f).get();
-			if (light > 0.01f) {
-				Render2D.setAlpha(rowAlpha * light);
-				if (glass) Render2D.liquid(ctx, rx, ry, rw, pill, pill / 2f, LockWidgets.liquidTint(base, light, 0f));
-				else Render2D.round(ctx, rx, ry, rw, pill, pill / 2f, ColorUtil.withAlpha(0xFFFFFF, 16));
-				Render2D.setAlpha(rowAlpha);
-			}
+			if (light > 0.01f) Render2D.round(ctx, rx, ry, rw, pill, pill / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(24 * light)));
 			// A click makes the row give a little, as a button pressed.
 			float give = key.equals(pressedKey) ? (float) Math.sin(Math.PI * since(pressedAt, PRESS_NS)) : 0f;
 			boolean onCross = over && !account.launcher() && Ui.inside(mouseX, mouseY, rx + rw - pill / 2f - 7f, ry + pill / 2f - 7f, 14f, 14f);
 			float shownTick = inUse && key.equals(pickedKey) ? Anim.easeOutBack(since(pickedAt, TICK_NS)) : tick;
-			row(ctx, client, account, rx, ry, rw, lit, shownTick, onCross, give, glass, base, bold, font);
+			row(ctx, client, account, rx, ry, rw, lit, shownTick, onCross, give, bold, font);
 		}
 		// Forgotten accounts close up where they were: they fade and slide off to the left while the rows under them move up.
 		for (Iterator<Leaving> it = leaving.iterator(); it.hasNext(); ) {
@@ -310,7 +296,7 @@ final class AccountsPanel {
 				continue;
 			}
 			Render2D.setAlpha(shownAlpha * left);
-			row(ctx, client, gone.account(), x + 4f - (1f - left) * 18f, listY + gone.y(), rw, 0f, 0f, false, 0f, glass, base, bold, font);
+			row(ctx, client, gone.account(), x + 4f - (1f - left) * 18f, listY + gone.y(), rw, 0f, 0f, false, 0f, bold, font);
 		}
 		ctx.disableScissor();
 		Render2D.setAlpha(shownAlpha);
@@ -325,7 +311,7 @@ final class AccountsPanel {
 
 		// The field for a new nickname, under the rows (it moves with the panel's height as rows come and go).
 		fieldY = y + h - FIELD - HINT - PAD;
-		field(ctx, x, fieldY, mouseX, mouseY, glass, base, accent, bold, font, shownAlpha);
+		field(ctx, x, fieldY, mouseX, mouseY, accent, bold, font, shownAlpha);
 		String hint = !Accounts.available() ? "Switching accounts is unavailable"
 			: typing && !draft.isEmpty() && !Accounts.valid(draft) ? "3 to 16 letters, digits or _"
 			: "Offline names join servers without premium login";
@@ -348,7 +334,7 @@ final class AccountsPanel {
 	 * row a little (a click).
 	 */
 	private void row(DrawContext ctx, MinecraftClient client, Accounts.Account account, float rx, float ry, float rw, float lit, float tick,
-					 boolean onCross, float give, boolean glass, int base, SdfFont bold, SdfFont font) {
+					 boolean onCross, float give, SdfFont bold, SdfFont font) {
 		float pill = ROW - 2f;
 		boolean pressed = give > 0.001f;
 		if (pressed) {
@@ -382,8 +368,7 @@ final class AccountsPanel {
 		if (cross > 0.02f) {
 			float r = 6.5f * (0.6f + 0.4f * cross);
 			Render2D.setAlpha(rowAlpha * cross);
-			if (glass) Render2D.liquid(ctx, ix - r, iy - r, r * 2f, r * 2f, r, LockWidgets.liquidTint(onCross ? DANGER : base, onCross ? 0.5f : 0.2f, 0f));
-			else Render2D.circle(ctx, ix, iy, r * 0.92f, onCross ? DANGER : ColorUtil.withAlpha(0xFFFFFF, 26));
+			Render2D.circle(ctx, ix, iy, r * 0.92f, onCross ? DANGER : ColorUtil.withAlpha(0xFFFFFF, 30));
 			Render2D.icon(ctx, Icons.X, ix, iy, 6f * (0.6f + 0.4f * cross), onCross ? 0xFFFFFFFF : 0xCCFFFFFF);
 		}
 		float check = tick * (1f - cross);
@@ -418,12 +403,12 @@ final class AccountsPanel {
 	}
 
 	/**
-	 * The field for a new nickname, a pill of liquid glass: a ring of the theme's colour while it is typed in, the
+	 * The field for a new nickname, a pill: a ring of the theme's colour while it is typed in, the
 	 * placeholder giving way to the name as it is typed, a soft blinking caret, the add button popping in with the first
 	 * letter (its plus turning) and taking the theme's colour once the name is good, a glow spreading from it when a
 	 * name was added; a rejected name shakes it red.
 	 */
-	private void field(DrawContext ctx, float px, float py, int mouseX, int mouseY, boolean glass, int base, int accent, SdfFont bold, SdfFont font,
+	private void field(DrawContext ctx, float px, float py, int mouseX, int mouseY, int accent, SdfFont bold, SdfFont font,
 					   float alpha) {
 		boolean error = System.nanoTime() < errorUntil;
 		float jolt = shake.target(0f).get();
@@ -432,8 +417,7 @@ final class AccountsPanel {
 		boolean overField = Ui.inside(mouseX, mouseY, fx, py, fw, FIELD);
 		float fieldLit = field.target(typing ? 1f : overField ? 0.5f : 0f).get();
 		float focused = focus.target(typing ? 1f : 0f).get();
-		if (glass) Render2D.liquid(ctx, fx, py, fw, FIELD, FIELD / 2f, LockWidgets.liquidTint(base, 0.1f + 0.4f * fieldLit, 0f));
-		else Render2D.round(ctx, fx, py, fw, FIELD, FIELD / 2f, ColorUtil.withAlpha(0x000000, Math.round(55 + 35 * fieldLit)));
+		Render2D.round(ctx, fx, py, fw, FIELD, FIELD / 2f, ColorUtil.withAlpha(0xFFFFFF, Math.round(22 + 16 * fieldLit)));
 		if (error) Render2D.outline(ctx, fx, py, fw, FIELD, FIELD / 2f, 0.8f, DANGER);
 		else if (focused > 0.01f) Render2D.outline(ctx, fx, py, fw, FIELD, FIELD / 2f, 0.8f, ColorUtil.withAlpha(accent, Math.round(150 * focused)));
 		// A name just added: a ring of the theme's colour spreading out from the field and fading.
@@ -470,11 +454,7 @@ final class AccountsPanel {
 			boolean overButton = ok && Ui.inside(mouseX, mouseY, bx - FIELD / 2f, py, FIELD, FIELD);
 			float br = (FIELD / 2f - 3f) * (0.5f + 0.5f * button);
 			Render2D.setAlpha(alpha * button);
-			if (glass) {
-				Render2D.liquid(ctx, bx - br, cy - br, br * 2f, br * 2f, br, LockWidgets.liquidTint(ColorUtil.lerp(base, accent, ready), overButton ? 0.6f : 0.3f, 0f));
-			} else {
-				Render2D.circle(ctx, bx, cy, br, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, 26), ColorUtil.lerp(accent, 0xFFFFFFFF, overButton ? 0.18f : 0f), ready));
-			}
+			Render2D.circle(ctx, bx, cy, br, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, 26), ColorUtil.lerp(accent, 0xFFFFFFFF, overButton ? 0.18f : 0f), ready));
 			// The plus turns a quarter round as it comes.
 			ctx.getMatrices().pushMatrix();
 			ctx.getMatrices().translate(bx, cy);
