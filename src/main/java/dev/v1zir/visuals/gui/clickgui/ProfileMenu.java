@@ -48,6 +48,11 @@ final class ProfileMenu {
 		return shown;
 	}
 
+	/** Whether a profile's name is being typed. */
+	boolean typing() {
+		return shown && renaming >= 0;
+	}
+
 	void toggle() {
 		shown = !shown;
 		renaming = -1;

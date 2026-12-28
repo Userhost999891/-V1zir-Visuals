@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.module.impl.world;
 
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
@@ -138,7 +139,13 @@ public final class TntTimerModule extends Module {
 			// The fuse counts down in whole ticks; between them the time runs on smoothly.
 			float ticks = Math.max(0f, fuse - tickDelta);
 			float full = Math.max(fuse, fuses.getOrDefault(e.getId(), fuse));
+			// Behind the click GUI in the world it is behind it.
+			float shown = 1f - WorldGui.hides(sx - 22f * size, sy - HEIGHT * size, 44f * size, HEIGHT * size, distance);
+			if (shown < 0.01f) continue;
+			float alpha = Render2D.alpha();
+			Render2D.setAlpha(alpha * shown);
 			label(ctx, sx, sy, size, ticks, ticks / full);
+			Render2D.setAlpha(alpha);
 		}
 	}
 
@@ -178,7 +185,7 @@ public final class TntTimerModule extends Module {
 		}
 		Render2D.panel(ctx, x, y, w, h, r);
 		float textY = fuseBar.on() ? y + h / 2f - 1f : y + h / 2f;
-		if (icon.on()) {
+		if (icon.on() && Render2D.opacity() >= 0.5f) {
 			m.pushMatrix();
 			m.translate(x + 5f + 5f, textY);
 			m.scale(0.62f, 0.62f);

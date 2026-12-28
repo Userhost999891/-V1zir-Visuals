@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.module.impl.hud;
 
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.gui.hud.EffectIcons;
 import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.module.Category;
@@ -8,7 +9,6 @@ import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.util.Anim;
 import dev.v1zir.visuals.util.ColorUtil;
-import dev.v1zir.visuals.util.Theme;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.item.ItemStack;
 import org.joml.Matrix3x2fStack;
@@ -25,6 +25,8 @@ public abstract class HudModule extends Module {
 	protected float height = 14;
 	/** How far the element is let down out from under the game's status effect icons (EffectIcons), eased. */
 	private final Anim underEffects = new Anim(0f, 14f);
+	/** Fades while the element would cover the click GUI in the world, as long as that is pointed at. */
+	private final Anim shown = new Anim(1f, 16f);
 
 	protected HudModule(String name, String description, float fx, float fy) {
 		super(name, description, Category.HUD);
@@ -95,6 +97,12 @@ public abstract class HudModule extends Module {
 			if (bottom > 0f && placed < bottom + 3f) drop = bottom + 3f - placed;
 		}
 		underEffects.target(drop);
+	}
+
+	/** How much of the element shows now: it makes way for the click GUI in the world where that is seen behind it. */
+	public float shown(int screenWidth, int screenHeight) {
+		boolean covers = WorldGui.aimed() && WorldGui.behind(x(screenWidth), y(screenHeight), width, height);
+		return shown.target(covers ? 0f : 1f).get();
 	}
 
 	/** Moves the element so its top-left lands at (x, y). */
@@ -190,8 +198,9 @@ public abstract class HudModule extends Module {
 		return t < 0.5f ? ColorUtil.lerp(GOOD, WARN, t * 2f) : ColorUtil.lerp(WARN, BAD, t * 2f - 1f);
 	}
 
-	/** Draws a 16x16 item icon with its top-left at (x, y), scaled around its centre. */
+	/** Draws a 16x16 item icon with its top-left at (x, y), scaled around its centre; it cannot fade, so it goes halfway. */
 	protected static void item(DrawContext ctx, ItemStack stack, float x, float y, float scale) {
+		if (Render2D.opacity() < 0.5f) return;
 		Matrix3x2fStack matrices = ctx.getMatrices();
 		matrices.pushMatrix();
 		matrices.translate(x + 8f, y + 8f);

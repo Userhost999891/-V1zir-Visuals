@@ -54,7 +54,7 @@ public final class ClickGuiScreen extends Screen {
 	private static final float HEADER = 34f;
 	private static final float TITLE = 11.5f;
 	/** Space between the window and the dock under it. */
-	private static final float DOCK_GAP = 7f;
+	static final float DOCK_GAP = 7f;
 	private static final float BUTTON = 18f;
 	private static final int DISCORD = 0xFF5865F2;
 	/** Selected tab (Category ordinal); static so it is remembered between openings. */
@@ -104,6 +104,9 @@ public final class ClickGuiScreen extends Screen {
 	private int boundKey = GLFW.GLFW_KEY_UNKNOWN;
 	private boolean initialized;
 	private boolean hudEditor;
+	/** Hung in the world (WorldGui), never the game's screen; or its HUD editor, after which it hangs itself up again. */
+	private final boolean inWorld;
+	private boolean backToWorld;
 	private int lastMouseX;
 	private int lastMouseY;
 	/** Dragging the window by its header: where the drag began (screen) and the offset then; when it was last pressed. */
@@ -124,8 +127,16 @@ public final class ClickGuiScreen extends Screen {
 	private float profileW;
 	private float discordX = -10000f;
 
+	private final float[] windowPart = new float[4];
+	private final float[] dockPart = new float[4];
+
 	public ClickGuiScreen() {
+		this(false);
+	}
+
+	ClickGuiScreen(boolean inWorld) {
 		super(Text.literal(V1zir.NAME));
+		this.inWorld = inWorld;
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		float speed = gui != null ? gui.speed() : 1f;
 		open = new Anim(0f, 9f * speed);
@@ -161,6 +172,13 @@ public final class ClickGuiScreen extends Screen {
 		ClickGuiScreen screen = new ClickGuiScreen();
 		screen.hudEditor = true;
 		screen.editor.snap(1f);
+		return screen;
+	}
+
+	/** The HUD editor as the GUI in the world opens it: leaving it, the GUI hangs itself up in the world again. */
+	static ClickGuiScreen hudEditor(boolean backToWorld) {
+		ClickGuiScreen screen = hudEditor();
+		screen.backToWorld = backToWorld;
 		return screen;
 	}
 
@@ -221,7 +239,7 @@ public final class ClickGuiScreen extends Screen {
 		return (my - height / 2.0) / baseScale() + spaceH() / 2.0;
 	}
 
-	private void layout() {
+	void layout() {
 		float sw = spaceW();
 		float sh = spaceH();
 		float under = DOCK_GAP + Dock.HEIGHT;
@@ -229,6 +247,12 @@ public final class ClickGuiScreen extends Screen {
 		winH = Math.round(Math.min(sh - 16f - under, Math.max(230f, Math.min(380f, sh * 0.64f))));
 		float baseX = (sw - winW) / 2f;
 		float baseY = (sh - winH - under) / 2f;
+		if (inWorld) {
+			// It is moved in the world, not on the screen it is laid out for.
+			winX = Math.round(baseX);
+			winY = Math.round(baseY);
+			return;
+		}
 		// Where its header dragged it, never so far that the header leaves the screen.
 		offsetX = Math.max(-(baseX + winW - 80f), Math.min(sw - 80f - baseX, offsetX));
 		offsetY = Math.max(-baseY, Math.min(sh - HEADER - baseY, offsetY));
@@ -279,10 +303,7 @@ public final class ClickGuiScreen extends Screen {
 		}
 		float t = open.target(1f).get();
 		float edit = editor.target(hudEditor ? 1f : 0f).get();
-		// The keyboard's focus goes as soon as the mouse moves.
-		if ((mouseX != lastMouseX || mouseY != lastMouseY) && list() != null) list().clearFocus();
-		lastMouseX = mouseX;
-		lastMouseY = mouseY;
+		pointerMoved(mouseX, mouseY);
 		if (edit < 0.999f) FrameUniforms.cursor(mouseX, mouseY);
 
 		// The world behind the window, only a little dimmed; the HUD editor shows the plain game.
@@ -309,9 +330,21 @@ public final class ClickGuiScreen extends Screen {
 	/** Draws the window and the dock in their own space, shrunk about the screen's middle by scale; the mouse in screen coordinates. */
 	void drawWindow(DrawContext ctx, int mouseX, int mouseY, float alpha, float scale) {
 		layout();
+		// Nothing in the window reacts while the HUD editor is in front of it.
+		double mx = hudEditor ? -1000 : toSpaceX(mouseX);
+		double my = hudEditor ? -1000 : toSpaceY(mouseY);
+		enterSpace(ctx, scale);
+		pane(ctx, mx, my, alpha);
+		// The dock rises from below as the window has opened a little.
+		float d = open.value() > 0.25f ? dockIn.target(1f).get() : dockIn.get();
+		dock(ctx, mx, my, alpha * d, (1f - d) * 16f);
+		Render2D.setAlpha(alpha);
+		leaveSpace(ctx);
+	}
+
+	/** Into window space, shrunk about the screen's middle by scale. */
+	private void enterSpace(DrawContext ctx, float scale) {
 		float s = baseScale();
-		double mx = toSpaceX(mouseX);
-		double my = toSpaceY(mouseY);
 		// The window's places, for a controller's D-pad, in the screen's coordinates.
 		Targets.scale(s);
 		ctx.getMatrices().pushMatrix();
@@ -319,29 +352,90 @@ public final class ClickGuiScreen extends Screen {
 		ctx.getMatrices().scale(s * scale, s * scale);
 		ctx.getMatrices().translate(-spaceW() / 2f, -spaceH() / 2f);
 		Render2D.setIconWeight(Ui.ICON_WEIGHT);
-		if (hudEditor) {
-			// Nothing in the window reacts while the HUD editor is in front of it.
-			mx = -1000;
-			my = -1000;
-		}
+	}
 
+	private void leaveSpace(DrawContext ctx) {
+		Render2D.setIconWeight(0f);
+		ctx.getMatrices().popMatrix();
+		Targets.scale(1f);
+	}
+
+	private void pane(DrawContext ctx, double mx, double my, float alpha) {
 		Render2D.setAlpha(alpha);
 		Ui.panelShadow(ctx, winX, winY, winW, winH, Ui.RADIUS);
 		Ui.panel(ctx, winX, winY, winW, winH, Ui.RADIUS);
 		WinterGui.cap(ctx, winX, winY, winW, Ui.RADIUS);
 		renderHeader(ctx, mx, my);
 		renderPages(ctx, mx, my);
-
-		// The dock rises from below as the window has opened a little.
-		float d = open.value() > 0.25f ? dockIn.target(1f).get() : dockIn.get();
-		float dockW = Dock.width(winW);
-		Render2D.setAlpha(alpha * d);
-		dock.render(ctx, winX + (winW - dockW) / 2f, winY + winH + DOCK_GAP + (1f - d) * 16f, dockW, tab, searching(), mx, my);
-		Render2D.setAlpha(alpha);
-		Render2D.setIconWeight(0f);
-		ctx.getMatrices().popMatrix();
-		Targets.scale(1f);
 	}
+
+	private void dock(DrawContext ctx, double mx, double my, float alpha, float below) {
+		float dockW = Dock.width(winW);
+		Render2D.setAlpha(alpha);
+		dock.render(ctx, winX + (winW - dockW) / 2f, winY + winH + DOCK_GAP + below, dockW, tab, searching(), mx, my);
+	}
+
+	// ------------------------------------------------------------------ in the world (WorldGui)
+
+	/** The window alone, at full size, for its pane in the world; the pointer in the coordinates of the screen it is laid out for. */
+	void drawWindow(DrawContext ctx, float pointerX, float pointerY, float alpha) {
+		enterSpace(ctx, 1f);
+		pane(ctx, toSpaceX(pointerX), toSpaceY(pointerY), alpha);
+		leaveSpace(ctx);
+	}
+
+	/** The dock alone, for its own pane. */
+	void drawDock(DrawContext ctx, float pointerX, float pointerY, float alpha) {
+		enterSpace(ctx, 1f);
+		dock(ctx, toSpaceX(pointerX), toSpaceY(pointerY), alpha, 0f);
+		leaveSpace(ctx);
+	}
+
+	/** Where the window is on the screen it is laid out for (x, y, w, h); the array is reused. */
+	float[] windowPart() {
+		return part(windowPart, winX, winY, winW, winH);
+	}
+
+	float[] dockPart() {
+		float dockW = Dock.width(winW);
+		return part(dockPart, winX + (winW - dockW) / 2f, winY + winH + DOCK_GAP, dockW, Dock.HEIGHT);
+	}
+
+	private float[] part(float[] out, float x, float y, float w, float h) {
+		float s = baseScale();
+		out[0] = width / 2f + (x - spaceW() / 2f) * s;
+		out[1] = height / 2f + (y - spaceH() / 2f) * s;
+		out[2] = w * s;
+		out[3] = h * s;
+		return out;
+	}
+
+	boolean overWindow(double x, double y) {
+		return in(toSpaceX(x), toSpaceY(y), winX, winY, winW, winH);
+	}
+
+	boolean overDock(double x, double y) {
+		float dockW = Dock.width(winW);
+		return in(toSpaceX(x), toSpaceY(y), winX + (winW - dockW) / 2f, winY + winH + DOCK_GAP, dockW, Dock.HEIGHT);
+	}
+
+	/** The keyboard's focus goes as soon as the pointer moves. */
+	void pointerMoved(int x, int y) {
+		if ((x != lastMouseX || y != lastMouseY) && list() != null) list().clearFocus();
+		lastMouseX = x;
+		lastMouseY = y;
+	}
+
+	/** Whether the keyboard is the GUI's: something is being typed, or a key waits to be bound (or let go after it). */
+	boolean takesKeys() {
+		return searchFocused || waiting() || profiles.typing() || boundKey != GLFW.GLFW_KEY_UNKNOWN;
+	}
+
+	void unfocus() {
+		searchFocused = false;
+	}
+
+	// ------------------------------------------------------------------ the header and the pages
 
 	/** The tab's name and what the module under the pointer does; at the right the search and what the tab has to offer. */
 	private void renderHeader(DrawContext ctx, double mx, double my) {
@@ -542,11 +636,12 @@ public final class ClickGuiScreen extends Screen {
 		}
 		if (in(mx, my, discordX, top, BUTTON, BUTTON)) {
 			// Discord's window; closing it comes back here.
-			if (client != null) client.setScreen(DiscordScreen.entry(this));
+			if (client != null) client.setScreen(DiscordScreen.entry(inWorld ? null : this));
 			return true;
 		}
 		if (in(mx, my, editX, top, editW, BUTTON)) {
-			hudEditor = true;
+			if (inWorld) WorldGui.editLayout();
+			else hudEditor = true;
 			return true;
 		}
 		if (in(mx, my, profileX, top, profileW, BUTTON)) {
@@ -559,11 +654,19 @@ public final class ClickGuiScreen extends Screen {
 		if (now - pressedAt < 320L) {
 			// A double click puts the window back in the middle.
 			pressedAt = 0L;
+			if (inWorld) {
+				WorldGui.recall();
+				return true;
+			}
 			offsetX = 0f;
 			offsetY = 0f;
 			return true;
 		}
 		pressedAt = now;
+		if (inWorld) {
+			WorldGui.grab();
+			return true;
+		}
 		draggingWindow = true;
 		grabX = click.x();
 		grabY = click.y();
@@ -584,8 +687,13 @@ public final class ClickGuiScreen extends Screen {
 	}
 
 	private void leaveEditor() {
-		hudEditor = false;
 		hud.mouseReleased();
+		if (backToWorld) {
+			close();
+			WorldGui.open();
+			return;
+		}
+		hudEditor = false;
 	}
 
 	@Override
@@ -779,14 +887,23 @@ public final class ClickGuiScreen extends Screen {
 	/** Closes at once (the game takes input again); the close animation plays from a snapshot of the window. */
 	@Override
 	public void close() {
-		ConfigManager.save();
-		// Textures picked in the Packs tab and not applied yet are put in as the GUI closes: picking is enough.
-		if (PackMixer.dirty() && !PackMixer.reloading()) PackMixer.apply();
+		if (inWorld) {
+			WorldGui.close();
+			return;
+		}
+		keep();
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		if (gui != null && gui.animations.on() && !hudEditor) {
 			WindowTransition.close(this, gui.closeAnimation.get(), lastMouseX, lastMouseY, gui.speed(), gui.dimBackground.on() ? dim() : 0);
 		}
 		super.close();
+	}
+
+	/** Keeps what was set, as the GUI closes. */
+	void keep() {
+		ConfigManager.save();
+		// Textures picked in the Packs tab and not applied yet are put in as the GUI closes: picking is enough.
+		if (PackMixer.dirty() && !PackMixer.reloading()) PackMixer.apply();
 	}
 
 	@Override

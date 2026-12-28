@@ -152,7 +152,7 @@ final class BkEffects {
 			int faded = BkHud.fade(color, a);
 			// The effect's icon, pixel art: on whole pixels.
 			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, InGameHud.getEffectTexture(row.type), Math.round(x + 8f * anim), Math.round(rowY + 4f), 10, 10,
-				a * Render2D.alpha());
+				a * Render2D.opacity());
 			Render2D.textMiddle(ctx, font, row.name, x + 21f * anim, rowY + BkHud.ROW / 2f, BkHud.LABEL, faded);
 			float right = x + w - 7f * anim;
 			float textTop = Render2D.middle(font, rowY + BkHud.ROW / 2f, BkHud.LABEL);

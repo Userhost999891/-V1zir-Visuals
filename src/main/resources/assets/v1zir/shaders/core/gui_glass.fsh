@@ -3,13 +3,14 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <v1zir:v1zir_gui.glsl>
 #moj_import <v1zir:sdf_shapes.glsl>
+#moj_import <v1zir:plane.glsl>
 
 uniform sampler2D Sampler0;
 
 in vec4 vertexColor;
 in vec2 localPos;
-in vec4 shape;
-in vec3 style;
+flat in vec4 shape;
+flat in vec3 style;
 
 out vec4 fragColor;
 
@@ -87,6 +88,7 @@ void main() {
 		vec2 n = v1zirRoundBoxNormal(localPos, hs, corner);
 		float scale = GuiTime.y;
 		vec2 shift = vec2(-n.x, n.y) * bend * band * 0.55 * scale + vec2(-localPos.x, localPos.y) * 0.03 * scale;
+		shift = v1zirSeen(shift, GuiTime.y);
 		vec2 px = ScreenInfo.zw;
 		vec3 c;
 		c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
@@ -117,6 +119,7 @@ void main() {
 		// The rounded edge bends the light like a lens: the world is drawn in from further inside, more towards the rim,
 		// its colours split a little there as thick glass splits them.
 		vec2 shift = vec2(-n.x, n.y) * pow(t, 2.2) * bevel * (clear ? 0.6 : 1.6) * GuiTime.y;
+		shift = v1zirSeen(shift, GuiTime.y);
 		vec2 px = ScreenInfo.zw;
 		vec3 c;
 		c.r = texture(Sampler0, (gl_FragCoord.xy + shift) * px).r;
@@ -156,5 +159,5 @@ void main() {
 	col += v1zirGrain(gl_FragCoord.xy) * (1.0 / 255.0);
 	// Vertex alpha is the tint strength; the fade of the whole panel arrives in the thickness channel.
 	float fade = clamp(style.x / 16.0, 0.0, 1.0);
-	fragColor = vec4(col, coverage * fade) * ColorModulator;
+	fragColor = vec4(col, coverage * fade * v1zirCut()) * ColorModulator;
 }

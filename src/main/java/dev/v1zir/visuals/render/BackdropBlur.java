@@ -76,6 +76,13 @@ public final class BackdropBlur {
 	/** Outside a world, the title screen's wallpaper, which clear glass reads as it is. */
 	private static GpuTextureView wallpaperView;
 	private static TextureSetup wallpaperSetup;
+	/**
+	 * While a GUI hung in the world is put together (collectWorld): what its glass asks for is noted here, since the places
+	 * it names are on its panes and not on the screen; runWorld then does it for where the panes are seen.
+	 */
+	private static boolean inWorld;
+	private static boolean worldBlur;
+	private static boolean worldSharp;
 
 	private BackdropBlur() {
 	}
@@ -92,12 +99,20 @@ public final class BackdropBlur {
 
 	/** Requests the blur of the whole frame (the click GUI's transitions). */
 	public static void request() {
+		if (inWorld) {
+			worldBlur = true;
+			return;
+		}
 		requested = true;
 		fullFrame = true;
 	}
 
 	/** Requests the blur behind a glass panel with these GUI bounds. */
 	public static void request(ScreenRect bounds) {
+		if (inWorld) {
+			worldBlur = true;
+			return;
+		}
 		requested = true;
 		if (fullFrame) return;
 		Window window = V1zir.mc().getWindow();
@@ -195,7 +210,36 @@ public final class BackdropBlur {
 
 	/** Asks for this frame's copy of what lies behind the GUI: a clear glass panel is being drawn. */
 	public static void requestSharp() {
-		sharpRequested = true;
+		if (inWorld) worldSharp = true;
+		else sharpRequested = true;
+	}
+
+	/** Until it is called with false, the glass drawn is that of a GUI hung in the world (WorldPlane). */
+	public static void collectWorld(boolean on) {
+		inWorld = on;
+	}
+
+	/**
+	 * What the glass of a GUI hung in the world asked for, right before it is drawn: the world as it is behind it, for the
+	 * box (framebuffer pixels from the bottom left) in which its panes are seen. The screen's GUI has its own later on.
+	 */
+	public static void runWorld(int x0, int y0, int x1, int y1) {
+		if (worldSharp) {
+			sharpRequested = true;
+			copySharpIfRequested();
+		}
+		if (worldBlur) {
+			requested = true;
+			fullFrame = false;
+			regionCount = 1;
+			regions[0] = x0;
+			regions[1] = y0;
+			regions[2] = x1;
+			regions[3] = y1;
+			runIfRequested();
+		}
+		worldBlur = false;
+		worldSharp = false;
 	}
 
 	/** What clear glass samples: the frame behind the GUI, sharp (outside a world, the title screen's wallpaper). */

@@ -3,11 +3,12 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <v1zir:v1zir_gui.glsl>
 #moj_import <v1zir:sdf_shapes.glsl>
+#moj_import <v1zir:plane.glsl>
 
 in vec4 vertexColor;
 in vec2 localPos;
-in vec4 shape;
-in vec3 style;
+flat in vec4 shape;
+flat in vec3 style;
 
 out vec4 fragColor;
 
@@ -41,5 +42,5 @@ void main() {
 	}
 	// Matte surfaces are clean now: only half a step of dither against banding, below visible grain.
 	if ((flags & V1ZIR_MATTE) != 0) color.rgb += v1zirGrain(gl_FragCoord.xy) * (1.0 / 255.0);
-	fragColor = vec4(color.rgb, color.a * coverage) * ColorModulator;
+	fragColor = vec4(color.rgb, color.a * coverage * v1zirCut()) * ColorModulator;
 }

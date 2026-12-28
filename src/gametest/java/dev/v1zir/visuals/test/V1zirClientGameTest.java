@@ -16,6 +16,7 @@ import dev.v1zir.visuals.controller.Controller;
 import dev.v1zir.visuals.gui.hud.ScoreboardHud;
 import dev.v1zir.visuals.gui.EntityPicture;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.gui.custom.CustomUi;
 import dev.v1zir.visuals.gui.menu.AddAccountScreen;
 import dev.v1zir.visuals.gui.menu.BootScreen;
@@ -131,6 +132,7 @@ import dev.v1zir.visuals.render.sky.SkyPreset;
 import dev.v1zir.visuals.render.ui.Render2D;
 import dev.v1zir.visuals.render.world.Effects;
 import dev.v1zir.visuals.util.Theme;
+import dev.v1zir.visuals.util.Spring;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -176,6 +178,8 @@ import net.minecraft.particle.ParticlesMode;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.profiler.log.MultiValueDebugSampleLog;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import jdk.jfr.Recording;
@@ -4185,14 +4189,10 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 	}
 
 	private static void clickGui(ClientGameTestContext context) {
+		worldGui(context);
+		keyOpensScreen(context);
 		context.runOnClient(client -> setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal()));
-		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
-		context.waitTicks(5);
-		boolean opened = context.computeOnClient(client -> client.currentScreen instanceof ClickGuiScreen);
-		if (!opened) {
-			System.err.println("[v1zir-gametest] Right Shift did not open the Click GUI, opening it directly");
-			context.setScreen(ClickGuiScreen::new);
-		}
+		context.setScreen(ClickGuiScreen::new);
 		context.waitTicks(30);
 		windowCrops(context, context.takeScreenshot("clickgui-modules"));
 		bench(context, "clickgui");
@@ -4465,6 +4465,128 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		if (!makers.isEmpty()) System.out.printf(Locale.ROOT, "V1ZIR-GUITEX %-18s %s%n", scene, String.join(" | ", makers.subList(0, Math.min(4, makers.size()))));
 	}
 
+	/**
+	 * The GUI's key hangs it up in the world, without a screen, with the crosshair as its pointer: a left click turns a
+	 * module on or off, the wheel leaves the hotbar alone, W is typed into the search once that is clicked; turned away
+	 * from it the mouse is the game's and the key brings it back, then folds it away.
+	 */
+	private static void worldGui(ClientGameTestContext context) {
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			setStatic(ClickGuiScreen.class, "tab", Category.VISUALS.ordinal());
+			ModuleManager.get(ClickGuiModule.class).window.set(ClickGuiModule.IN_WORLD);
+			client.player.setPitch(0f);
+			client.player.getInventory().setSelectedSlot(4);
+		});
+		context.waitTicks(3);
+		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+		hungUp(context);
+		String screen = context.computeOnClient(client -> client.currentScreen == null ? null : client.currentScreen.getClass().getSimpleName());
+		if (screen != null) throw new AssertionError("Right Shift should open the Click GUI in the world, not " + screen);
+		if (!context.computeOnClient(client -> WorldGui.aimed())) throw new AssertionError("The Click GUI in the world should hang where the player looks");
+		for (Theme.Style style : new Theme.Style[]{Theme.Style.NORMAL, Theme.Style.GLASS}) {
+			context.runOnClient(client -> ModuleManager.get(ThemeModule.class).style.set(style.title()));
+			context.waitTicks(8);
+			context.takeScreenshot("clickgui-world-" + style.name().toLowerCase());
+		}
+
+		float[] at = context.computeOnClient(client -> {
+			Object row = row(worldGuiScreen(), FreeLookModule.class);
+			return new float[]{(float) field(row, row.getClass(), "x") + 30f, (float) field(row, row.getClass(), "y") + 10f};
+		});
+		aim(context, at[0], at[1]);
+		boolean before = context.computeOnClient(client -> ModuleManager.get(FreeLookModule.class).isEnabled());
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		boolean once = context.computeOnClient(client -> ModuleManager.get(FreeLookModule.class).isEnabled());
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		boolean twice = context.computeOnClient(client -> ModuleManager.get(FreeLookModule.class).isEnabled());
+		if (once == before || twice != before) throw new AssertionError("A click on a module of the GUI in the world should turn it on or off: " + before + ", " + once + ", " + twice);
+		context.getInput().scroll(-1.0);
+		context.waitTicks(2);
+		int slot = context.computeOnClient(client -> client.player.getInventory().getSelectedSlot());
+		if (slot != 4) throw new AssertionError("The wheel on the GUI in the world turned the hotbar to slot " + slot);
+
+		at = context.computeOnClient(client -> {
+			Object search = field(worldGuiScreen(), ClickGuiScreen.class, "searchField");
+			return new float[]{(float) field(search, search.getClass(), "x") + 30f, (float) field(search, search.getClass(), "y") + 9f};
+		});
+		aim(context, at[0], at[1]);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		double[] from = context.computeOnClient(client -> new double[]{client.player.getX(), client.player.getZ()});
+		context.getInput().holdKey(GLFW.GLFW_KEY_W);
+		context.getInput().typeChars("w");
+		context.waitTicks(6);
+		context.getInput().releaseKey(GLFW.GLFW_KEY_W);
+		String search = context.computeOnClient(client -> (String) field(worldGuiScreen(), ClickGuiScreen.class, "search"));
+		double walked = context.computeOnClient(client -> Math.hypot(client.player.getX() - from[0], client.player.getZ() - from[1]));
+		if (!"w".equals(search) || walked > 0.05) throw new AssertionError("W should be typed into the search, which says \"" + search + "\"; the player walked " + walked);
+		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitTicks(2);
+		if (!context.computeOnClient(client -> WorldGui.isOpen())) throw new AssertionError("Escape with something in the search should only empty it");
+
+		context.runOnClient(client -> client.player.setYaw(client.player.getYaw() + 130f));
+		context.waitTicks(5);
+		if (context.computeOnClient(client -> WorldGui.aimed())) throw new AssertionError("Turned away from the GUI in the world, the mouse should be the game's");
+		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+		hungUp(context);
+		if (!context.computeOnClient(client -> WorldGui.aimed())) throw new AssertionError("Its key should bring the GUI in the world back before the player");
+		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+		context.waitFor(client -> field(null, WorldGui.class, "current") == null, 400);
+		if (context.computeOnClient(client -> client.currentScreen != null)) throw new AssertionError("Folded away, the GUI in the world should leave no screen");
+	}
+
+	/** With its Window setting on "On the screen" the key opens the GUI as a screen. */
+	private static void keyOpensScreen(ClientGameTestContext context) {
+		context.runOnClient(client -> ModuleManager.get(ClickGuiModule.class).window.set(ClickGuiModule.ON_SCREEN));
+		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+		context.waitTicks(5);
+		boolean opened = context.computeOnClient(client -> client.currentScreen instanceof ClickGuiScreen);
+		context.setScreen(() -> null);
+		context.runOnClient(client -> ModuleManager.get(ClickGuiModule.class).window.set(ClickGuiModule.IN_WORLD));
+		if (!opened) throw new AssertionError("Right Shift did not open the Click GUI on the screen");
+		context.waitTicks(20);
+	}
+
+	/** Waits until the GUI in the world has opened and come to rest. */
+	private static void hungUp(ClientGameTestContext context) {
+		context.waitFor(client -> {
+			Object gui = field(null, WorldGui.class, "current");
+			if (gui == null || !WorldGui.isOpen()) return false;
+			Spring open = (Spring) field(gui, WorldGui.class, "open");
+			return open.value > 0.98f && Math.abs(open.speed) < 0.1f;
+		}, 600);
+		context.waitTicks(10);
+	}
+
+	/** The GUI hanging in the world. */
+	private static ClickGuiScreen worldGuiScreen() {
+		return (ClickGuiScreen) field(field(null, WorldGui.class, "current"), WorldGui.class, "gui");
+	}
+
+	/** Turns the player so that the crosshair is on a point of the GUI in the world (its own pixels). */
+	private static void aim(ClientGameTestContext context, float x, float y) {
+		context.runOnClient(client -> {
+			Object gui = field(null, WorldGui.class, "current");
+			try {
+				Method stand = WorldGui.class.getDeclaredMethod("stand", boolean.class);
+				Method pane = WorldGui.class.getDeclaredMethod("pane", boolean.class);
+				stand.setAccessible(true);
+				pane.setAccessible(true);
+				stand.invoke(gui, false);
+				Vector3f to = ((Matrix4f) pane.invoke(gui, false)).transformPosition(x, y, 0f, new Vector3f());
+				client.player.setYaw((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
+				client.player.setPitch((float) -Math.toDegrees(Math.asin(to.y / to.length())));
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+		});
+		context.waitTicks(4);
+	}
+
 	/** A letter typed by chance (W, trying to walk) goes into the search; the GUI's own key (Right Shift) still closes it. */
 	private static void closesWhileSearching(ClientGameTestContext context) {
 		context.setScreen(ClickGuiScreen::new);
@@ -4480,7 +4602,11 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 
 	/** A row of the click GUI's Visuals tab, by its module (package private there). */
 	private static Object row(MinecraftClient client, Class<? extends Module> type) {
-		Object list = ((Object[]) field(client.currentScreen, ClickGuiScreen.class, "lists"))[Category.VISUALS.ordinal()];
+		return row(client.currentScreen, type);
+	}
+
+	private static Object row(Screen gui, Class<? extends Module> type) {
+		Object list = ((Object[]) field(gui, ClickGuiScreen.class, "lists"))[Category.VISUALS.ordinal()];
 		for (Object row : (List<?>) field(list, list.getClass(), "rows")) {
 			if (type.isInstance(field(row, row.getClass(), "module"))) return row;
 		}

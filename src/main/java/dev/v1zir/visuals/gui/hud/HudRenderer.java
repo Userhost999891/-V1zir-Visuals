@@ -3,6 +3,7 @@ package dev.v1zir.visuals.gui.hud;
 import dev.v1zir.visuals.render.winter.WinterGui;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.gui.hud.bk.BkChat;
 import dev.v1zir.visuals.gui.hud.bk.BkIsland;
 import dev.v1zir.visuals.gui.messages.MessageBanners;
@@ -131,6 +132,8 @@ public final class HudRenderer {
 			}
 		});
 		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (ctx, tickCounter) -> {
+			// On the click GUI in the world it is a pointer, which the GUI draws.
+			if (WorldGui.aimed()) return;
 			CrosshairModule crosshair = ModuleManager.get(CrosshairModule.class);
 			if (crosshair != null && crosshair.isEnabled()) crosshair.render(ctx, tickCounter.getTickProgress(false));
 			else vanilla.render(ctx, tickCounter);
@@ -144,6 +147,7 @@ public final class HudRenderer {
 				if (indicators == null || !indicators.replaces(row)) vanilla.render(ctx, tickCounter);
 			});
 		}
+		HudAside.register();
 	}
 
 	/**
@@ -253,12 +257,16 @@ public final class HudRenderer {
 			if (!hud.isEnabled() || !(editing || hud.hasContent())) continue;
 			try {
 				hud.keepClearOfEffects(w, h);
+				float shown = hud.shown(w, h);
+				if (shown < 0.01f) continue;
+				Render2D.setOuterAlpha(shown);
 				hud.renderAt(ctx, tickDelta, w, h);
 			} catch (RuntimeException | LinkageError | StackOverflowError e) {
 				AntiCrashModule.moduleFailed(hud, "drawing", e);
 				hud.setEnabled(false, false);
 			}
 		}
+		Render2D.setOuterAlpha(1f);
 		CameraIndicator.render(ctx, w, h);
 		Notifications.render(ctx, w, h);
 		// With a screen open they are drawn over it instead (MessagesUi), where they can be clicked.

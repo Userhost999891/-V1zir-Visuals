@@ -125,6 +125,7 @@ final class EmotesPage extends LibraryPage {
 		if (index < 0 || module == null) return true;
 		// Played in the world, as from the wheel: the GUI steps aside.
 		if (!module.isEnabled()) module.toggle();
+		WorldGui.close();
 		MinecraftClient.getInstance().setScreen(null);
 		EmotePlayer.play(Emote.ALL.get(index));
 		return true;

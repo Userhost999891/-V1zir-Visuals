@@ -12,13 +12,23 @@ in vec3 Normal;
 
 out vec4 vertexColor;
 out vec2 localPos;
-out vec4 shape;
-out vec3 style;
-out vec4 uvRect;
-out float flags;
+// The same at all four corners; not interpolated, since a quad seen in perspective (a GUI in the world) would get them a
+// hair off, and whole numbers are read out of them.
+flat out vec4 shape;
+flat out vec3 style;
+flat out vec4 uvRect;
+flat out float flags;
+
+#ifdef V1ZIR_IN_WORLD
+// Where on a pane in the world the corner is (plane.glsl).
+out vec2 guiPos;
+#endif
 
 void main() {
 	gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+#ifdef V1ZIR_IN_WORLD
+	guiPos = Position.xy;
+#endif
 	vertexColor = Color;
 	localPos = UV0;
 	// Every corner sits 2 px (ImageElement.PAD) past the image, so the half size is the same at all four.

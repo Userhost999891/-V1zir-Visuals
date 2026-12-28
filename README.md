@@ -54,6 +54,14 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
 - Wszystko to włącza i wyłącza się w module **Custom UI** (przyciski, listy, napisy, ekwipunek osobno).
 
 ### Click GUI (Right Shift)
+- **Wisi w świecie** jak prawdziwa rzecz: prawy Shift zawiesza okno w powietrzu przed tobą, podnosi się ono i rozkłada
+  w 3D, a pod nim odchyla się dok z zakładkami. Gra toczy się dalej: chodzisz wokół, widzisz okno z boku, chowa się za
+  blokami, a jego szkło rozmywa to, co naprawdę za nim stoi. Celownik jest jego kursorem: gdy na nie patrzysz, przyciski
+  i kółko myszy należą do niego, a ręka i te części HUD, które by je zasłaniały, usuwają się na bok; gdy patrzysz obok,
+  wszystko należy do gry. Za nagłówek przenosisz je tam, gdzie patrzysz (kółko przysuwa je i odsuwa), a podwójne
+  kliknięcie w nagłówek stawia je z powrotem przed tobą. Obraca się do ciebie, gdy obejdziesz je z boku, i jedzie z tobą
+  wagonikiem, łódką, konno i na elytrze. Składa je prawy Shift (gdy masz je za plecami, najpierw wraca przed ciebie)
+  albo Esc, gdy na nie patrzysz. Zwykłe okno na ekranie: Settings → Click GUI → **Window** → On the screen.
 - Jedno czyste okno i dok pod nim: jedenaście zakładek z ikoną i podpisem (Visuals, Combat, Shaders, HUD, Knives,
   Cosmetics, Characters, Pets, Emotes, Packs, Settings), a pod wybraną zakładką kropla szkła, która płynnie przepływa
   z miejsca na miejsce i rozciąga się po drodze. Strony wjeżdżają od strony, w którą idziesz.
@@ -63,7 +71,8 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   najedziesz.
 - Wyszukiwarka w nagłówku: Ctrl+F albo po prostu pisz, wyniki są ze wszystkich zakładek naraz, z zaznaczonymi literami.
   Wszystko działa też z klawiatury (strzałki, Enter włącza, Shift+Enter otwiera ustawienia, Tab zmienia zakładkę)
-  i z pada. Okno przesuwa się za nagłówek, podwójne kliknięcie w nagłówek stawia je z powrotem na środku.
+  i z pada (pad otwiera okno na ekranie). Okno na ekranie też przesuwa się za nagłówek, a podwójne kliknięcie stawia je
+  z powrotem na środku.
 - **Dwa wyglądy**: **Liquid Glass** (domyślny) – okno, dok i wiersze to prawdziwe szkło: świat za nimi jest zmiękczony
   i lekko przydymiony, krawędź załamuje go jak soczewka i łapie światło – oraz **Dark**, zwykły, ciemny i matowy. Przełącza
   się je na górze zakładki Settings, a obok nich 14 motywów kolorów (domyślny Aesthetic; także Midnight, Sakura, Ocean,
@@ -72,7 +81,8 @@ krawędzie w każdej skali GUI), rozmyte "szklane" panele i własne fonty render
   pauzy, HUD, czat i powiadomienia. Siłę odcienia ustawia Panel opacity, a rozmycie Blur strength.
 - Animacje liczą się na sprężynach, więc nic nie przeskakuje, nawet przerwane w połowie: wiersze wchodzą po kolei,
   przełącznik rozciąga się w ruchu, ikony doka ruszają się częściami (oko mruga, miecze się zderzają, zębatka się obraca).
-  Zamykanie (Esc albo prawy Shift): **Smooth** – okno lekko odpływa i znika – albo **Shatter** – pęka jak tafla szkła.
+  Okno na ekranie zamyka się (Esc albo prawy Shift) na dwa sposoby: **Smooth** – lekko odpływa i znika – albo
+  **Shatter** – pęka jak tafla szkła.
 - **Profile konfiguracji** (nagłówek zakładki Settings): przełączanie, nowy profil (kopia obecnych ustawień), zmiana
   nazwy i usuwanie; zapisywane w `config/v1zir/configs`. **Edit layout** na zakładce HUD otwiera edytor HUD.
 
@@ -363,7 +373,7 @@ render/              renderer: pipeline'y, SDF kształty i tekst, rozmycie tła,
   world/             efekty 3D (Target ESP, kółka, kapelusz, smugi, cząsteczki)
 gui/menu/            menu główne, ekran blokady i menu pauzy
 gui/custom/          wygląd menu gry (przyciski, listy, napisy, ekwipunek)
-gui/clickgui/        Click GUI i edytor HUD
+gui/clickgui/        Click GUI (na ekranie i w świecie: WorldGui) i edytor HUD
 gui/hud/             renderowanie HUD i powiadomienia
 module/              moduły i ustawienia
 optimize/            to, z czego składa się FPS Booster

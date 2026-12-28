@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.module.impl.visuals;
 
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.render.font.Fonts;
 import dev.v1zir.visuals.render.font.Icons;
 import dev.v1zir.visuals.render.font.SdfFont;
@@ -153,9 +154,12 @@ final class BkNametags {
 			float distance = (float) Math.sqrt(x * x + y * y + z * z);
 			// Coming in, the tag also grows the last bit to its size.
 			float scale = settings.scale.f() * UNIT * MathHelper.clamp(1.25f - distance / 48f, 0.55f, 1f) * (0.9f + 0.1f * s.shown);
+			// Behind the click GUI in the world it is behind it, as its player is.
+			float shown = s.shown * (1f - WorldGui.hides(sx - 60f * scale, sy - 12f * scale, 120f * scale, 24f * scale, distance));
+			if (shown < 0.01f) continue;
 			float alpha = Render2D.alpha();
-			Render2D.setAlpha(alpha * s.shown);
-			fade = s.shown;
+			Render2D.setAlpha(alpha * shown);
+			fade = shown;
 			if (settings.pills()) pills.draw(ctx, player, distance, sx, sy, scale);
 			else draw(ctx, font, player, s, distance, sx, sy, scale);
 			Render2D.setAlpha(alpha);

@@ -60,6 +60,7 @@ public final class FrameUniforms {
 		dev.v1zir.visuals.render.winter.SnowRenderer.flip();
 		CosmeticPreview.flip();
 		GuiCapture.flip();
+		WorldPlane.flip();
 		Optimizations.endFrame();
 		// A controller is read once a frame, so its sticks turn the view and move the pointer smoothly.
 		Controller.frame(V1zir.mc());
@@ -74,13 +75,16 @@ public final class FrameUniforms {
 	}
 
 	public static GpuBufferSlice gui() {
-		if (guiSlice == null) {
-			if (guiStorage == null) guiStorage = new DynamicUniformStorage<>("V1zir GUI UBO", GUI_SIZE, 4);
-			Window window = V1zir.mc().getWindow();
-			guiSlice = guiStorage.write(new GuiData(V1zir.time(), window.getScaleFactor(), cursorX, cursorY,
-				Math.max(window.getFramebufferWidth(), 1), Math.max(window.getFramebufferHeight(), 1)));
-		}
+		if (guiSlice == null) guiSlice = gui(cursorX, cursorY);
 		return guiSlice;
+	}
+
+	/** The GUI's block for a pane of its own (WorldPlane), its pointer at these framebuffer pixels, negative for none. */
+	static GpuBufferSlice gui(float pointerX, float pointerY) {
+		if (guiStorage == null) guiStorage = new DynamicUniformStorage<>("V1zir GUI UBO", GUI_SIZE, 4);
+		Window window = V1zir.mc().getWindow();
+		return guiStorage.write(new GuiData(V1zir.time(), window.getScaleFactor(), pointerX, pointerY,
+			Math.max(window.getFramebufferWidth(), 1), Math.max(window.getFramebufferHeight(), 1)));
 	}
 
 	private record GuiData(float time, float scale, float cursorX, float cursorY, int width, int height) implements DynamicUniformStorage.Uploadable {

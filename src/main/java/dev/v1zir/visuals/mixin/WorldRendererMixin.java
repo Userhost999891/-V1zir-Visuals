@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.PetsModule;
 import dev.v1zir.visuals.module.impl.world.BlockHighlightModule;
@@ -108,11 +109,11 @@ public abstract class WorldRendererMixin {
 
 	/**
 	 * Block Highlight draws its own outline; it is only told here that vanilla wanted one this frame. Grass and the
-	 * like under Winter's snow are not drawn, so they get no outline from either.
+	 * like under Winter's snow are not drawn, so they get no outline from either; nor does what is behind the click GUI.
 	 */
 	@Inject(method = "drawBlockOutline", at = @At("HEAD"), cancellable = true)
 	private void v1zir$blockOutline(CallbackInfo ci) {
-		if (SnowCover.targetBuried() || BlockHighlightModule.replacesOutline()) ci.cancel();
+		if (SnowCover.targetBuried() || WorldGui.aimed() || BlockHighlightModule.replacesOutline()) ci.cancel();
 	}
 
 	/** Winter's snow and the reflections know of a block changing at once (SurfaceMap), not a moment later. */

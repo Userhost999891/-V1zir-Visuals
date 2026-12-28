@@ -10,6 +10,7 @@ import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.entity.EntityType;
 import dev.v1zir.visuals.config.ConfigManager;
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.command.AvCommand;
@@ -140,7 +141,8 @@ public final class V1zirClient implements ClientModInitializer {
 		if (mc.currentScreen != null || mc.world == null) return false;
 		ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
 		if (gui != null && key == gui.key()) {
-			mc.setScreen(new ClickGuiScreen());
+			if (WorldGui.chosen()) WorldGui.open();
+			else mc.setScreen(new ClickGuiScreen());
 			return true;
 		}
 		ModuleManager.onKey(key);

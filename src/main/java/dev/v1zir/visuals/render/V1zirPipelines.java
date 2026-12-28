@@ -10,6 +10,10 @@ import dev.v1zir.visuals.V1zir;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.util.Identifier;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 /**
  * Every custom pipeline of the mod.
@@ -139,6 +143,21 @@ public final class V1zirPipelines {
 		.withUniform("V1zirGui", UniformType.UNIFORM_BUFFER)
 		.withCull(false)
 		.build();
+
+	/**
+	 * The GUI's pipelines as a GUI hung in the world is drawn with (render/WorldPlane): tested against the world's depth and
+	 * cut to their clip rectangle by the shader (plane.glsl).
+	 */
+	private static final Map<RenderPipeline, RenderPipeline> IN_WORLD = new IdentityHashMap<>();
+
+	static {
+		for (RenderPipeline flat : new RenderPipeline[]{SHAPE, GLASS, REGLASS, IMAGE, TEXT, TEXT_LIQUID, TEXT_GLASS}) {
+			IN_WORLD.put(flat, inWorld(flat, flat.getVertexShader(), flat.getFragmentShader()));
+		}
+		// The game's pictures of players and items.
+		RenderPipeline picture = RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA;
+		IN_WORLD.put(picture, inWorld(picture, V1zir.id("core/plane_picture"), V1zir.id("core/plane_picture")));
+	}
 
 	/** Full screen sky, drawn from inside the vanilla sky pass. */
 	public static final RenderPipeline SKY = RenderPipeline.builder()
@@ -600,6 +619,7 @@ public final class V1zirPipelines {
 		RenderPipelines.register(TEXT_LIQUID);
 		RenderPipelines.register(TEXT_GLASS);
 		RenderPipelines.register(MENU_BACKGROUND);
+		IN_WORLD.values().forEach(RenderPipelines::register);
 		RenderPipelines.register(SKY);
 		RenderPipelines.register(SKY_UPSAMPLE);
 		RenderPipelines.register(WALLPAPER);
@@ -640,6 +660,28 @@ public final class V1zirPipelines {
 		RenderPipelines.register(COSMETIC_GLOW);
 		RenderPipelines.register(COSMETIC_PREVIEW);
 		RenderPipelines.register(COSMETIC_PREVIEW_GLOW);
+	}
+
+	/** What draws in a GUI hung in the world what this pipeline draws on the screen; itself if there is nothing for it. */
+	public static RenderPipeline inWorld(RenderPipeline pipeline) {
+		return IN_WORLD.getOrDefault(pipeline, pipeline);
+	}
+
+	private static RenderPipeline inWorld(RenderPipeline flat, Identifier vertexShader, Identifier fragmentShader) {
+		RenderPipeline.Builder builder = RenderPipeline.builder()
+			.withLocation(V1zir.id(flat.getLocation().getPath() + "_in_world"))
+			.withVertexShader(vertexShader)
+			.withFragmentShader(fragmentShader)
+			.withShaderDefine("V1ZIR_IN_WORLD")
+			.withVertexFormat(flat.getVertexFormat(), flat.getVertexFormatMode())
+			.withUniform("V1zirPlane", UniformType.UNIFORM_BUFFER)
+			.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+			.withDepthWrite(false)
+			.withCull(false);
+		for (RenderPipeline.UniformDescription uniform : flat.getUniforms()) builder.withUniform(uniform.name(), uniform.type());
+		flat.getSamplers().forEach(builder::withSampler);
+		flat.getBlendFunction().ifPresent(builder::withBlend);
+		return builder.build();
 	}
 
 	public static boolean isOurs(RenderPipeline pipeline) {

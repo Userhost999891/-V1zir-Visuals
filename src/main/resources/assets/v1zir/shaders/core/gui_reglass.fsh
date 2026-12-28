@@ -9,6 +9,7 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <v1zir:v1zir_gui.glsl>
 #moj_import <v1zir:sdf_shapes.glsl>
+#moj_import <v1zir:plane.glsl>
 
 // The world behind the GUI, softened (what ReGlass's 12 pixel Gaussian blur gives it), and blurred as the Theme's blur
 // strength says, for the frosted glass of the panes (BackdropBlur.glassSetup).
@@ -17,8 +18,8 @@ uniform sampler2D Sampler1;
 
 in vec4 vertexColor;
 in vec2 localPos;
-in vec4 shape;
-in vec3 style;
+flat in vec4 shape;
+flat in vec3 style;
 
 out vec4 fragColor;
 
@@ -130,7 +131,7 @@ void main() {
 	}
 	float merged = g.x - (HOVER_GROW * hover + FOCUS_GROW * focus);
 	// ReGlass's edge: a smoothstep over a thousandth of the framebuffer's height each way.
-	float aa = max(0.001 * H, 0.5);
+	float aa = max(0.001 * H, 0.5) * v1zirFootprint(scale);
 	float body = 1.0 - smoothstep(-aa, aa, merged);
 	if (body <= 0.0) discard;
 
@@ -149,7 +150,7 @@ void main() {
 	float thetaI = asin(clamp(xR * xR, 0.0, 1.0));
 	float thetaT = asin(clamp(sin(thetaI) / REF_FACTOR, -1.0, 1.0));
 	float edgeFactor = nmerged >= thickness ? 0.0 : -tan(thetaT - thetaI);
-	vec2 refr = -normal * edgeFactor * 0.08 * H;
+	vec2 refr = v1zirSeen(-normal * edgeFactor * 0.08 * H, scale);
 	// A pane is frosted behind what lies on it and turns clear towards its rim, where it bends the world like a lens; on a
 	// small one the clear rim is narrower, so that its text has calm glass behind it.
 	float clearRim = side * mix(0.3, 0.6, smoothstep(8.0, 20.0, side / scale));
@@ -195,8 +196,8 @@ void main() {
 		float edgeProx = exp(-abs(merged) / 9.0);
 		vec2 tangent = vec2(-normal.y, normal.x);
 		float refBoost = 1.0 + 0.35 * hover * edgeProx;
-		vec2 refrHover = -normal * edgeFactor * 0.08 * refBoost * H;
-		vec2 chroma = tangent * 0.0008 * hover * edgeProx * H;
+		vec2 refrHover = v1zirSeen(-normal * edgeFactor * 0.08 * refBoost * H, scale);
+		vec2 chroma = v1zirSeen(tangent * 0.0008 * hover * edgeProx * H, scale);
 		vec3 subtle = vec3(
 			sampleAt(frag + refrHover + chroma).r,
 			sampleAt(frag + refrHover).g,
@@ -208,5 +209,5 @@ void main() {
 	float fade = clamp(style.x / 16.0, 0.0, 1.0);
 	// Half a step of dither: the blurred world is smooth enough to band.
 	if (frost > 0.0) col += (fract(sin(dot(frag, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-	fragColor = vec4(col, body * fade) * ColorModulator;
+	fragColor = vec4(col, body * fade * v1zirCut()) * ColorModulator;
 }

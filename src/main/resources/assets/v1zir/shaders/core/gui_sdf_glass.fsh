@@ -8,6 +8,7 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <v1zir:v1zir_gui.glsl>
 #moj_import <v1zir:sdf_text.glsl>
+#moj_import <v1zir:plane.glsl>
 
 // The glyph atlas, and the world behind the GUI softened and blurred (BackdropBlur.glassSetup).
 uniform sampler2D Sampler0;
@@ -59,7 +60,7 @@ void main() {
 
 	float thetaI = asin(round * round);
 	float thetaT = asin(sin(thetaI) / REF_FACTOR);
-	vec2 bend = normal * tan(thetaT - thetaI) * edge * REACH * ScreenInfo.y;
+	vec2 bend = v1zirSeen(normal * tan(thetaT - thetaI) * edge * REACH * ScreenInfo.y, GuiTime.y);
 	vec2 frag = gl_FragCoord.xy;
 	frosted = 0.75 * (1.0 - round);
 	vec3 col = vec3(world(frag + bend * (1.0 - DISPERSION)).r, world(frag + bend).g, world(frag + bend * (1.0 + DISPERSION)).b);
@@ -80,5 +81,5 @@ void main() {
 	col += (1.0 - col) * line * (0.16 + 0.70 * pow(max(facing, 0.0), 1.5) + 0.44 * pow(max(-facing, 0.0), 2.0));
 
 	col += (fract(sin(dot(frag, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-	fragColor = vec4(clamp(col, 0.0, 1.0), tint.a * a) * ColorModulator;
+	fragColor = vec4(clamp(col, 0.0, 1.0), tint.a * a * v1zirCut()) * ColorModulator;
 }

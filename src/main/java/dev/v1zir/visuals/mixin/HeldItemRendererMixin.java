@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.SwingAnimationsModule;
 import dev.v1zir.visuals.module.impl.visuals.ViewModelModule;
@@ -30,11 +31,11 @@ public abstract class HeldItemRendererMixin {
 	@Unique
 	private boolean v1zir$handsLowered;
 
-	/** Zoom: both hands slide down out of view as the zoom grows. */
+	/** Zoom, and the click GUI in the world while it is pointed at: both hands slide down out of view. */
 	@Inject(method = "renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V", at = @At("HEAD"))
 	private void v1zir$lowerHands(float tickProgress, MatrixStack matrices, OrderedRenderCommandQueue queue, ClientPlayerEntity player, int light, CallbackInfo ci) {
 		ZoomModule zoom = ModuleManager.get(ZoomModule.class);
-		float drop = zoom != null && zoom.isEnabled() ? zoom.handDrop() : 0f;
+		float drop = Math.max(zoom != null && zoom.isEnabled() ? zoom.handDrop() : 0f, WorldGui.handDrop());
 		v1zir$handsLowered = drop > 0f;
 		if (!v1zir$handsLowered) return;
 		matrices.push();

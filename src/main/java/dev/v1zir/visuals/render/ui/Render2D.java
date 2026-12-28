@@ -42,6 +42,10 @@ public final class Render2D {
 	private static final TextStyle SHADOW = new TextStyle();
 
 	/** Global alpha multiplier, used for fade in/out animations of whole screens. */
+	private static float own = 1f;
+	/** Another over it, for what is drawn as a whole while it sets its own: a HUD element making way (HudModule.shown). */
+	private static float outer = 1f;
+	/** What the two come to. */
 	private static float alpha = 1f;
 	private static Matrix3x2f lastPose = new Matrix3x2f();
 	/** Scratch glyph runs of the text being laid out (one per atlas page), reused for every string. */
@@ -53,10 +57,22 @@ public final class Render2D {
 	}
 
 	public static void setAlpha(float value) {
-		alpha = Math.max(0f, Math.min(1f, value));
+		own = Math.max(0f, Math.min(1f, value));
+		alpha = own * outer;
 	}
 
 	public static float alpha() {
+		return own;
+	}
+
+	/** Over all that is drawn until it is 1 again, whatever setAlpha says. */
+	public static void setOuterAlpha(float value) {
+		outer = Math.max(0f, Math.min(1f, value));
+		alpha = own * outer;
+	}
+
+	/** How much of what is drawn now shows, for what the game draws itself. */
+	public static float opacity() {
 		return alpha;
 	}
 

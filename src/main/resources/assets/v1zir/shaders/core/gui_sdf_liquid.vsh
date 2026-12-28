@@ -18,6 +18,11 @@ out vec3 labLight;
 out vec2 alphas;
 out vec2 glyphStyle;
 
+#ifdef V1ZIR_IN_WORLD
+// Where on a pane in the world the corner is (plane.glsl).
+out vec2 guiPos;
+#endif
+
 // The colours are mixed in OKLab, where a blend between two of them stays as bright and clear as they are instead of
 // going grey in the middle: worked out here once per corner, not for every pixel.
 vec3 toLinear(vec3 c) {
@@ -38,6 +43,9 @@ vec3 toLab(vec3 srgb) {
 void main() {
 	// z is not depth here: with the normal it carries the place on the text (render/ui/LiquidTextElement).
 	gl_Position = ProjMat * ModelViewMat * vec4(Position.xy, 0.0, 1.0);
+#ifdef V1ZIR_IN_WORLD
+	guiPos = Position.xy;
+#endif
 	texCoord0 = UV0;
 	// Across from the text's left and up from its baseline, in cap heights (the height halved to fit the normal).
 	place = vec2(Position.z, Normal.x * 2.0);

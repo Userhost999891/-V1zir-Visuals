@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.gui.hud;
 
 import dev.v1zir.visuals.V1zir;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.gui.hud.bk.BkHud;
 import dev.v1zir.visuals.mixin.InGameHudAccessor;
 import dev.v1zir.visuals.module.ModuleManager;
@@ -188,6 +189,12 @@ public final class ScoreboardHud {
 			SCORES[i] = null;
 		}
 		m.popMatrix();
+	}
+
+	/** Whether it lies over the click GUI in the world (where the game would draw its own, if it does). */
+	static boolean overGui(float screenWidth, float screenHeight) {
+		if (module != null && module.isEnabled() && BOUNDS[2] > 0f) return WorldGui.behind(BOUNDS[0], BOUNDS[1], BOUNDS[2], BOUNDS[3]);
+		return WorldGui.behind(screenWidth - 110f, screenHeight * 0.3f, 110f, screenHeight * 0.35f);
 	}
 
 	/** Where it was drawn last: x, y, width and height on the scaled screen. */

@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.gui.custom.SmoothText;
 import dev.v1zir.visuals.gui.menu.MenuShots;
 import dev.v1zir.visuals.gui.menu.WorldMenus;
@@ -24,9 +25,12 @@ import dev.v1zir.visuals.render.HandFx;
 import dev.v1zir.visuals.render.PostFx;
 import dev.v1zir.visuals.render.finisher.Shake;
 import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -49,6 +53,10 @@ public abstract class GameRendererMixin {
 	private static final String CULLING_PROJECTION = "Lnet/minecraft/client/render/GameRenderer;getProjectionMatrix(F)Lorg/joml/Matrix4f;";
 	private static final String HAND_PROJECTION = "Lnet/minecraft/client/render/ProjectionMatrix3;set(IIF)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;";
 	private static final String WORLD_RENDER = "Lnet/minecraft/client/render/WorldRenderer;render(Lnet/minecraft/client/util/ObjectAllocator;Lnet/minecraft/client/render/RenderTickCounter;ZLnet/minecraft/client/render/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V";
+
+	@Shadow
+	@Final
+	private FogRenderer fogRenderer;
 
 	/** The game's text on the screen may be Smooth text's (the one in the world never is); its menus come and go smoothly. */
 	@Inject(method = "render", at = @At("HEAD"))
@@ -158,6 +166,8 @@ public abstract class GameRendererMixin {
 		MenuShots.afterWorld();
 		MotionBlurModule.renderIfEnabled();
 		GpuTimer.end(GpuTimer.POST);
+		// The click GUI hanging in the world: sharp whatever the blur does, and behind the hand.
+		WorldGui.render(fogRenderer.getFogBuffer(FogRenderer.FogType.NONE));
 		HitchMonitor.end(HitchMonitor.WORLD, begun);
 	}
 

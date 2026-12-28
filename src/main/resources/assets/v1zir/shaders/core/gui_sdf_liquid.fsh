@@ -3,6 +3,7 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <v1zir:v1zir_gui.glsl>
 #moj_import <v1zir:sdf_text.glsl>
+#moj_import <v1zir:plane.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -58,5 +59,5 @@ void main() {
 	// Where the light tint pools, crossing the colours at another angle and pace.
 	float g = 0.5 + 0.5 * sin(0.7 * p.x - 1.2 * p.y + t * 13.0 + 1.0);
 	vec3 lab = mix(mix(labFrom, labTo, f), labLight, LIGHT * g * g * g);
-	fragColor = vec4(fromLab(lab), mix(alphas.x, alphas.y, f) * a) * ColorModulator;
+	fragColor = vec4(fromLab(lab), mix(alphas.x, alphas.y, f) * a * v1zirCut()) * ColorModulator;
 }

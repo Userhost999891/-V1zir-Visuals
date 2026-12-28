@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.module.impl.hud;
 
 import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.module.setting.ModeSetting;
 import dev.v1zir.visuals.render.window.WindowFeed;
 import dev.v1zir.visuals.render.window.WindowLookup;
@@ -40,7 +41,7 @@ public final class AppSetting extends ModeSetting {
 	 * later; both window modules share each look.
 	 */
 	public void tick(MinecraftClient client) {
-		if (!(client.currentScreen instanceof ClickGuiScreen) || !WindowLookup.supported()) {
+		if (!(client.currentScreen instanceof ClickGuiScreen) && !WorldGui.isOpen() || !WindowLookup.supported()) {
 			showing = false;
 			return;
 		}

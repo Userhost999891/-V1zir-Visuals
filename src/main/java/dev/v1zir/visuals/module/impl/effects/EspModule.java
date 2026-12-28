@@ -1,5 +1,6 @@
 package dev.v1zir.visuals.module.impl.effects;
 
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.module.Category;
 import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.setting.BoolSetting;
@@ -204,6 +205,9 @@ public final class EspModule extends Module implements WorldEffect {
 			float x = minX - open, y = minY - open, w = maxX - minX + open * 2f, h = maxY - minY + open * 2f;
 			float health = target.health.get();
 			int top = boxColor(health, true), bottom = boxColor(health, false);
+			// Behind the click GUI in the world it is behind it.
+			shown *= 1f - WorldGui.hides(x, y, w, h, target.entity.getEntityPos().distanceTo(mc.gameRenderer.getCamera().getCameraPos()));
+			if (shown <= 0.01f) continue;
 			Render2D.setAlpha(alpha * shown);
 			if (corners) corners(ctx, x, y, w, h, t, top, bottom);
 			else box(ctx, x, y, w, h, t, top, bottom);

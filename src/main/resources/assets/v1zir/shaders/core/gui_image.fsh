@@ -2,15 +2,16 @@
 
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <v1zir:sdf_shapes.glsl>
+#moj_import <v1zir:plane.glsl>
 
 uniform sampler2D Sampler0;
 
 in vec4 vertexColor;
 in vec2 localPos;
-in vec4 shape;
-in vec3 style;
-in vec4 uvRect;
-in float flags;
+flat in vec4 shape;
+flat in vec3 style;
+flat in vec4 uvRect;
+flat in float flags;
 
 out vec4 fragColor;
 
@@ -75,5 +76,5 @@ void main() {
 		}
 		texel /= float(n * n);
 	}
-	fragColor = vec4(texel.rgb * vertexColor.rgb, texel.a * vertexColor.a * coverage) * ColorModulator;
+	fragColor = vec4(texel.rgb * vertexColor.rgb, texel.a * vertexColor.a * coverage * v1zirCut()) * ColorModulator;
 }

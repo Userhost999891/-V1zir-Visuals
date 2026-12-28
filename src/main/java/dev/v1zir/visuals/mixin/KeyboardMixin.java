@@ -1,6 +1,7 @@
 package dev.v1zir.visuals.mixin;
 
 import dev.v1zir.visuals.V1zirClient;
+import dev.v1zir.visuals.gui.clickgui.WorldGui;
 import dev.v1zir.visuals.module.impl.hud.WindowHudModule;
 import net.minecraft.client.Keyboard;
 import net.minecraft.client.input.CharInput;
@@ -19,12 +20,12 @@ public abstract class KeyboardMixin {
 			ci.cancel();
 			return;
 		}
-		if (V1zirClient.onKey(input.key(), action)) ci.cancel();
+		if (WorldGui.key(input, action) || V1zirClient.onKey(input.key(), action)) ci.cancel();
 	}
 
-	/** Characters typed go to an app on the Window HUD taking the keys, instead of the chat's line. */
+	/** Characters typed go to an app on the Window HUD taking the keys, instead of the chat's line, or into the GUI in the world. */
 	@Inject(method = "onChar", at = @At("HEAD"), cancellable = true)
 	private void v1zir$onChar(long window, CharInput input, CallbackInfo ci) {
-		if (input.isValidChar() && WindowHudModule.chars(input.asString())) ci.cancel();
+		if (input.isValidChar() && WindowHudModule.chars(input.asString()) || WorldGui.chars(input)) ci.cancel();
 	}
 }
