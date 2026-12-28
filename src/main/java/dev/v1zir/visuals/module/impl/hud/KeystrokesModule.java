@@ -156,7 +156,7 @@ public final class KeystrokesModule extends HudModule {
 			Render2D.round(ctx, x, y, w, h, 5f, ColorUtil.withAlpha(accent, Math.round(190 * p)), ColorUtil.withAlpha(accent2, Math.round(170 * p)),
 				ColorUtil.withAlpha(accent2, Math.round(140 * p)), ColorUtil.withAlpha(accent, Math.round(160 * p)));
 		}
-		int color = ColorUtil.lerp(Theme.text(), 0xFFFFFFFF, p);
+		int color = ColorUtil.lerp(Theme.text(), Theme.onAccent(), p);
 		if (index == JUMP) {
 			Render2D.round(ctx, x + w / 2f - 9f, y + h / 2f - 0.75f, 18f, 1.5f, 0.75f, ColorUtil.withAlpha(color, 200));
 			return;
@@ -174,7 +174,7 @@ public final class KeystrokesModule extends HudModule {
 			SdfFont small = Fonts.medium();
 			float tw = text.width(small, 5.5f);
 			Render2D.textMiddle(ctx, small, text.text(), x + (w - tw) / 2f, y + h / 2f + 4f, 5.5f,
-				ColorUtil.lerp(Theme.textDim(), 0xFFFFFFFF, p));
+				ColorUtil.lerp(Theme.textDim(), Theme.onAccent(), p));
 		}
 	}
 

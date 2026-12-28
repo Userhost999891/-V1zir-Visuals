@@ -224,7 +224,7 @@ public final class BkHud {
 	public static void badge(DrawContext ctx, float x, float y, String value, int color, float alpha) {
 		float w = badgeWidth(value);
 		Render2D.round(ctx, x, y, w, 10f, 4f, ColorUtil.withAlpha(color, Math.round(190f * alpha)));
-		centred(ctx, Fonts.medium(), value, x + w / 2f, y + 5f, VALUE, white(alpha));
+		centred(ctx, Fonts.medium(), value, x + w / 2f, y + 5f, VALUE, fade(ColorUtil.on(color), alpha));
 	}
 
 	/**

@@ -319,8 +319,9 @@ final class LockWidgets {
 		float icon = h * 0.56f;
 		float ix = x + h * 0.22f;
 		float iy = y + (h - icon) / 2f;
-		int accent = Theme.accent();
-		int accent2 = Theme.accent2();
+		// The logo on it is white.
+		int accent = ColorUtil.underWhite(Theme.accent());
+		int accent2 = ColorUtil.underWhite(Theme.accent2());
 		Render2D.round(ctx, ix, iy, icon, icon, icon * 0.27f, accent, ColorUtil.lerp(accent, accent2, 0.5f), accent2, ColorUtil.lerp(accent, accent2, 0.5f));
 		Logo.draw(ctx, ix + icon * 0.18f, iy + icon * 0.18f, icon * 0.64f);
 

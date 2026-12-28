@@ -103,6 +103,26 @@ public final class ColorUtil {
 		return lerp(a, b, k);
 	}
 
+	/** What reads on a plate of that colour: white where it does, on a light plate a deep shade of the plate's own hue. */
+	public static int on(int fill) {
+		float light = 0.2126f * linear(red(fill)) + 0.7152f * linear(green(fill)) + 0.0722f * linear(blue(fill));
+		if (1.05f / (light + 0.05f) >= 2.2f) return 0xFFFFFFFF;
+		float[] hsv = toHsv(fill);
+		return fromHsv(hsv[0], Math.min(0.75f, hsv[1] * 1.3f), 0.15f, 255);
+	}
+
+	/** That colour as a plate under white words: a light one is deepened until they read on it. */
+	public static int underWhite(int fill) {
+		if (on(fill) == 0xFFFFFFFF) return fill;
+		float[] hsv = toHsv(fill);
+		return fromHsv(hsv[0], Math.min(1f, hsv[1] * 1.3f), 0.5f, alpha(fill));
+	}
+
+	private static float linear(int channel) {
+		float c = channel / 255f;
+		return c <= 0.04045f ? c / 12.92f : (float) Math.pow((c + 0.055f) / 1.055f, 2.4);
+	}
+
 	public static float[] rgbFloats(int argb) {
 		return new float[]{red(argb) / 255f, green(argb) / 255f, blue(argb) / 255f, alpha(argb) / 255f};
 	}

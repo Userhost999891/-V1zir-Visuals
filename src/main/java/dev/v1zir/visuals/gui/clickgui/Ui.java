@@ -123,7 +123,7 @@ public final class Ui {
 
 	/**
 	 * Toggle switch: a track that fills with the accent as t goes from 0 (off) to 1 (on), a white knob gliding over and
-	 * stretching a little on its way, as if pulled across.
+	 * stretching a little on its way, as if pulled across; on a light accent it turns dark, so that it shows.
 	 */
 	static void toggle(DrawContext ctx, float x, float y, float t, float hover) {
 		float r = SWITCH_H / 2f;
@@ -133,8 +133,10 @@ public final class Ui {
 		float stretch = 13f * t * (1f - t);
 		float kx = x + r + t * (SWITCH_W - SWITCH_H);
 		float kw = 2f * kr + stretch;
-		Render2D.shadow(ctx, kx - kw / 2f, y + r - kr + 0.6f, kw, 2f * kr, kr, 2f, 0x48000000);
-		Render2D.round(ctx, kx - kw / 2f, y + r - kr, kw, 2f * kr, kr, 0xFFFFFFFF);
+		// A dark knob on a light track hardly needs its shadow.
+		int under = Theme.onAccent() == 0xFFFFFFFF ? 72 : Math.round(72 - 54 * t);
+		Render2D.shadow(ctx, kx - kw / 2f, y + r - kr + 0.6f, kw, 2f * kr, kr, 2f, under << 24);
+		Render2D.round(ctx, kx - kw / 2f, y + r - kr, kw, 2f * kr, kr, ColorUtil.lerp(0xFFFFFFFF, Theme.onAccent(), t));
 	}
 
 	/**
@@ -145,15 +147,8 @@ public final class Ui {
 		int accent = Theme.accent();
 		Render2D.round(ctx, x, y, w, h, Math.min(CELL_RADIUS, h / 2f), ColorUtil.lerp(cell(0.35f + 0.9f * hover), accent, chosen));
 		SdfFont font = Fonts.medium();
-		int ink = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hover), onAccent(), chosen);
+		int ink = ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hover), Theme.onAccent(), chosen);
 		Render2D.textCentered(ctx, font, label, x + w / 2f, Render2D.middle(font, y + h / 2f, size), size, ink);
-	}
-
-	/** The colour of a label on the accent: near black on a light accent, white on a dark one. */
-	public static int onAccent() {
-		int accent = Theme.accent();
-		float l = (0.299f * (accent >> 16 & 0xFF) + 0.587f * (accent >> 8 & 0xFF) + 0.114f * (accent & 0xFF)) / 255f;
-		return l > 0.58f ? 0xFF17130E : 0xFFFFFFFF;
 	}
 
 	/** Small key chip ("RShift") on a quiet plate; returns its width. */

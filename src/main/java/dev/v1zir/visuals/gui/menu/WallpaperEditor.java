@@ -664,7 +664,7 @@ final class WallpaperEditor {
 	private static void toggle(DrawContext ctx, float x, float y, float t, float hover) {
 		Render2D.round(ctx, x, y, 16f, 8f, 4f, ColorUtil.withAlpha(0xFFFFFF, Math.round(30 + 16 * hover)));
 		if (t > 0.01f) Render2D.round(ctx, x, y, 16f, 8f, 4f, ColorUtil.fade(Theme.accent(), t));
-		Render2D.circle(ctx, x + 4f + t * 8f, y + 4f, 3f, ColorUtil.lerp(0xFFC9CACF, 0xFFFFFFFF, Math.max(t, hover)));
+		Render2D.circle(ctx, x + 4f + t * 8f, y + 4f, 3f, ColorUtil.lerp(ColorUtil.lerp(0xFFC9CACF, 0xFFFFFFFF, hover), Theme.onAccent(), t));
 	}
 
 	/** Cancel on the left, Done on the right; between them "use for both" and, for pictures, the folder tools. */
@@ -724,7 +724,7 @@ final class WallpaperEditor {
 		if (primary) Render2D.shadow(ctx, x, y + 2f, w, h, h / 2f, 10f, ColorUtil.withAlpha(Theme.accent(), Math.round(70 * hover * enabled)));
 		Render2D.round(ctx, x, y, w, h, h / 2f, fill);
 		if (!primary) Render2D.outline(ctx, x, y, w, h, h / 2f, 1f, ColorUtil.withAlpha(0xFFFFFF, Math.round(22 + 16 * hover)));
-		int textColor = ColorUtil.withAlpha(0xFFFFFF, Math.round((primary ? 255 : 210 + 45 * hover) * (0.5f + 0.5f * enabled)));
+		int textColor = ColorUtil.withAlpha(primary ? Theme.onAccent() : 0xFFFFFF, Math.round((primary ? 255 : 210 + 45 * hover) * (0.5f + 0.5f * enabled)));
 		float tx = x + 10f;
 		if (icon != 0) {
 			Render2D.icon(ctx, icon, tx + 4f, y + h / 2f, 8f, textColor);

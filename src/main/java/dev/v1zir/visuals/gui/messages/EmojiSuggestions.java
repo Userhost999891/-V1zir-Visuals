@@ -88,9 +88,9 @@ final class EmojiSuggestions {
 			int at = name.indexOf(query);
 			tx += Render2D.textMiddle(ctx, font, ":", tx, cy, 6f, 0xFF8C8C96);
 			if (at >= 0) {
-				tx += Render2D.textMiddle(ctx, font, name.substring(0, at), tx, cy, 6f, 0xFFE8E8EC);
+				tx += Render2D.textMiddle(ctx, font, name.substring(0, at), tx, cy, 6f, 0xFFB4B5BD);
 				tx += Render2D.textMiddle(ctx, font, query, tx, cy, 6f, accent);
-				tx += Render2D.textMiddle(ctx, font, name.substring(at + query.length()), tx, cy, 6f, 0xFFE8E8EC);
+				tx += Render2D.textMiddle(ctx, font, name.substring(at + query.length()), tx, cy, 6f, 0xFFB4B5BD);
 			} else {
 				tx += Render2D.textMiddle(ctx, font, name, tx, cy, 6f, 0xFFE8E8EC);
 			}

@@ -71,7 +71,8 @@ public final class ConsoleUi {
 		float th = Math.max(1.5f, h * 0.08f);
 		Render2D.round(ctx, x + inset, trackY - th / 2f, trackW, th, th / 2f, lit ? 0x33000000 : 0x33FFFFFF);
 		float fill = trackW * v;
-		int accent = Theme.accent();
+		// In focus the pill is white: a light accent would not show on it.
+		int accent = lit && Theme.onAccent() != 0xFFFFFFFF ? INK : Theme.accent();
 		if (fill > 0.5f) Render2D.round(ctx, x + inset, trackY - th / 2f, fill, th, th / 2f, active ? accent : ColorUtil.fade(accent, 0.5f));
 		float kw = Math.max(6f, h * 0.36f), kh = Math.max(3.5f, h * 0.2f);
 		float kx = x + inset + fill;

@@ -8,8 +8,8 @@ public final class Theme {
 	public enum Preset {
 		// Each one is two colours close on the colour wheel (the second a little deeper) over a near black tinted with
 		// them, so panels, glows and accents read as one.
-		/** The default: warm amber into a soft coral over a warm matte dark. */
-		V1ZIR("Aesthetic", 0xFFF7A94F, 0xFFEE6A43, 0xFF100D0B),
+		/** The default: clear white into the blue of ice, which goes with any world behind the glass, over a neutral dark. */
+		V1ZIR("Aesthetic", 0xFFF3F5FA, 0xFF9DB8F5, 0xFF0B0C10),
 		MIDNIGHT("Midnight", 0xFF6B93FF, 0xFF9B72FF, 0xFF0A0D18),
 		NEVERLOSE("Neverlose", 0xFF1AA7FF, 0xFF2EE6F5, 0xFF06101A),
 		FATALITY("Fatality", 0xFFF0306E, 0xFFB53CFF, 0xFF13091A),
@@ -156,6 +156,19 @@ public final class Theme {
 		Preset p = preset();
 		ThemeModule m = module();
 		return p == Preset.CUSTOM && m != null ? m.accent2.argb() : p.accent2();
+	}
+
+	private static int inkFor;
+	private static int ink = 0xFFFFFFFF;
+
+	/** The colour of words and signs on the accent: white, or on a light accent a deep shade of its own hue. */
+	public static int onAccent() {
+		int accent = accent();
+		if (accent != inkFor) {
+			inkFor = accent;
+			ink = ColorUtil.on(accent);
+		}
+		return ink;
 	}
 
 	/** Animated mix of both accents; offset lets neighbouring elements wave. */

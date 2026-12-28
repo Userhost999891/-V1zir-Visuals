@@ -1,6 +1,5 @@
 package dev.v1zir.visuals.gui.custom;
 
-import dev.v1zir.visuals.gui.clickgui.Ui;
 import dev.v1zir.visuals.gui.menu.PauseMenu;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.client.CustomUiModule;
@@ -221,7 +220,7 @@ public final class CustomUi {
 		int off = ColorUtil.withAlpha(0xFFFFFF, Math.round((30 + 26 * fade.hover) * alpha / 255f));
 		Render2D.round(ctx, left, top, s, s, r, ColorUtil.lerp(off, ColorUtil.withAlpha(Theme.accent(), alpha), t));
 		if (t < 0.99f) Render2D.outline(ctx, left, top, s, s, r, 1f, ColorUtil.withAlpha(0xFFFFFF, Math.round((40 + 60 * fade.hover) * (1f - t) * alpha / 255f)));
-		if (t > 0.01f) Render2D.icon(ctx, Icons.CHECK, x + side / 2f, y + side / 2f, s * 0.72f * (0.5f + 0.5f * t), ColorUtil.withAlpha(Ui.onAccent(), Math.round(alpha * t)));
+		if (t > 0.01f) Render2D.icon(ctx, Icons.CHECK, x + side / 2f, y + side / 2f, s * 0.72f * (0.5f + 0.5f * t), ColorUtil.withAlpha(Theme.onAccent(), Math.round(alpha * t)));
 	}
 
 	/** The name of one of the game's screens, larger than the text under it. */

@@ -159,7 +159,7 @@ final class PacksPage {
 			x = applyX - 6f;
 			float h = applyHover.target(Ui.inside(mx, my, applyX, buttonsY, applyW, BUTTON_H) ? 1f : 0f).get();
 			Render2D.round(ctx, applyX, buttonsY, applyW, BUTTON_H, BUTTON_H / 2f, ColorUtil.lerp(Theme.accent(), 0xFFFFFFFF, 0.16f * h));
-			Render2D.textMiddle(ctx, font, "Apply", applyX + 11f, mid, Ui.SMALL, Ui.onAccent());
+			Render2D.textMiddle(ctx, font, "Apply", applyX + 11f, mid, Ui.SMALL, Theme.onAccent());
 		}
 		resetW = 0f;
 		if (!PackMixer.choices().isEmpty()) {
@@ -357,7 +357,7 @@ final class PacksPage {
 			if (e.conflict()) {
 				String count = String.valueOf(e.versions().size());
 				Render2D.circle(ctx, tx + TILE - 5f, ty + 5f, 4.2f, changed ? Theme.accent() : 0xE0303036);
-				Render2D.textMiddle(ctx, Fonts.semibold(), count, tx + TILE - 5f - Fonts.semibold().width(count, 5f) / 2f, ty + 5.2f, 5f, 0xFFFFFFFF);
+				Render2D.textMiddle(ctx, Fonts.semibold(), count, tx + TILE - 5f - Fonts.semibold().width(count, 5f) / 2f, ty + 5.2f, 5f, changed ? Theme.onAccent() : 0xFFFFFFFF);
 			}
 		}
 		ctx.disableScissor();

@@ -343,7 +343,7 @@ public final class MessagesScreen extends Screen {
 		plusY = y + 14f;
 		boolean overPlus = inCircle(mx, my, plusX, plusY, 8f);
 		Render2D.circle(ctx, plusX, plusY, 8f, overPlus || naming ? ColorUtil.withAlpha(Theme.accent(), 210) : ColorUtil.withAlpha(0xFFFFFF, 22));
-		Render2D.icon(ctx, naming ? Icons.X : Icons.MESSAGE_CIRCLE_PLUS, plusX, plusY, 7.5f, 0xF2FFFFFF);
+		Render2D.icon(ctx, naming ? Icons.X : Icons.MESSAGE_CIRCLE_PLUS, plusX, plusY, 7.5f, overPlus || naming ? Theme.onAccent() : 0xF2FFFFFF);
 		// Connection.
 		int dot;
 		String status;
@@ -390,7 +390,7 @@ public final class MessagesScreen extends Screen {
 			if (caret()) Render2D.rect(ctx, fx + 8.5f + (newName.isEmpty() ? 0f : bold.width(newName, 6.5f)), cy - 4f, 0.8f, 8f, 0xE6FFFFFF);
 			boolean ok = ChatService.NAME.matcher(newName).matches();
 			Render2D.circle(ctx, fx + fw - 9f, cy, 6.5f, ok ? Theme.accent() : ColorUtil.withAlpha(0xFFFFFF, 26));
-			Render2D.icon(ctx, Icons.CHEVRON_RIGHT, fx + fw - 8.5f, cy, 6f, ok ? 0xFFFFFFFF : 0x80FFFFFF);
+			Render2D.icon(ctx, Icons.CHEVRON_RIGHT, fx + fw - 8.5f, cy, 6f, ok ? Theme.onAccent() : 0x80FFFFFF);
 			String hint = error ? nameError : "Friends need Aesthetic Visuals to get messages";
 			Render2D.textMiddle(ctx, font, hint, fx + 4f, nameFieldY + 25f, 5.2f, error ? RED : 0x66FFFFFF);
 			Render2D.setAlpha(a);
@@ -495,7 +495,7 @@ public final class MessagesScreen extends Screen {
 		saveY = edY + edH - 14f - 18f;
 		boolean overSave = Ui.inside(mx, my, saveX, saveY, saveW, 18f);
 		Render2D.round(ctx, saveX, saveY, saveW, 18f, 9f, ColorUtil.lerp(Theme.accent(), 0xFFFFFFFF, overSave ? 0.15f : 0f));
-		Render2D.textCentered(ctx, bold, "Save", saveX + saveW / 2f, Render2D.middle(bold, saveY + 9f, 6.5f), 6.5f, 0xFFFFFFFF);
+		Render2D.textCentered(ctx, bold, "Save", saveX + saveW / 2f, Render2D.middle(bold, saveY + 9f, 6.5f), 6.5f, Theme.onAccent());
 		cancelW = font.width("Cancel", 6.5f) + 22f;
 		cancelX = saveX - 6f - cancelW;
 		boolean overCancel = Ui.inside(mx, my, cancelX, saveY, cancelW, 18f);
@@ -570,7 +570,7 @@ public final class MessagesScreen extends Screen {
 			String count = conversation.unread() > 99 ? "99+" : String.valueOf(conversation.unread());
 			float bw = Math.max(9f, font.width(count, 5.2f) + 5f);
 			Render2D.round(ctx, right - bw, y + 18f, bw, 8.5f, 4.25f, Theme.accent());
-			Render2D.textCentered(ctx, Fonts.semibold(), count, right - bw / 2f, Render2D.middle(font, y + 22.25f, 5.2f), 5.2f, 0xFFFFFFFF);
+			Render2D.textCentered(ctx, Fonts.semibold(), count, right - bw / 2f, Render2D.middle(font, y + 22.25f, 5.2f), 5.2f, Theme.onAccent());
 			badge = bw + 4f;
 		}
 		preview = TextWrap.ellipsize(font, preview, 6f, right - badge - tx);
@@ -601,8 +601,8 @@ public final class MessagesScreen extends Screen {
 		emptyButtonY = cy + 38f;
 		boolean over = Ui.inside(mx, my, emptyButtonX, emptyButtonY, emptyButtonW, 18f);
 		Render2D.round(ctx, emptyButtonX, emptyButtonY, emptyButtonW, 18f, 9f, ColorUtil.lerp(Theme.accent(), 0xFFFFFFFF, over ? 0.15f : 0f));
-		Render2D.icon(ctx, Icons.MESSAGE_CIRCLE_PLUS, emptyButtonX + 11f, emptyButtonY + 9f, 6.5f, 0xFFFFFFFF);
-		Render2D.textMiddle(ctx, Fonts.semibold(), label, emptyButtonX + 19f, emptyButtonY + 9f, 6.5f, 0xFFFFFFFF);
+		Render2D.icon(ctx, Icons.MESSAGE_CIRCLE_PLUS, emptyButtonX + 11f, emptyButtonY + 9f, 6.5f, Theme.onAccent());
+		Render2D.textMiddle(ctx, Fonts.semibold(), label, emptyButtonX + 19f, emptyButtonY + 9f, 6.5f, Theme.onAccent());
 	}
 
 	private void renderConversation(DrawContext ctx, ChatService service, double mx, double my) {
@@ -753,7 +753,7 @@ public final class MessagesScreen extends Screen {
 		}
 		SdfFont font = Fonts.regular();
 		for (int i = 0; i < item.lines.size(); i++) {
-			EmojiText.drawMiddle(ctx, font, item.lines.get(i), x + PAD_X, y + PAD_Y + LINE * i + LINE / 2f - 0.5f, TEXT, 0xF7FFFFFF);
+			EmojiText.drawMiddle(ctx, font, item.lines.get(i), x + PAD_X, y + PAD_Y + LINE * i + LINE / 2f - 0.5f, TEXT, out ? Theme.onAccent() : 0xF7FFFFFF);
 		}
 		if (!item.last) return;
 		// Under the last of a group: the time, and for mine how far it got.
@@ -803,7 +803,7 @@ public final class MessagesScreen extends Screen {
 		boolean over = can && inCircle(mx, my, sendX, sendY, FIELD_H / 2f);
 		Render2D.circle(ctx, sendX, sendY, FIELD_H / 2f, ColorUtil.lerp(ColorUtil.withAlpha(0xFFFFFF, 22),
 			ColorUtil.lerp(Theme.accent(), 0xFFFFFFFF, over ? 0.15f : 0f), lit));
-		Render2D.icon(ctx, Icons.SEND_HORIZONTAL, sendX + 0.5f, sendY, 9f, ColorUtil.lerp(0x80FFFFFF, 0xFFFFFFFF, lit));
+		Render2D.icon(ctx, Icons.SEND_HORIZONTAL, sendX + 0.5f, sendY, 9f, ColorUtil.lerp(0x80FFFFFF, Theme.onAccent(), lit));
 		// Emoji whose names start with the :name being typed, over the field.
 		if (active) {
 			emojiList.update(draft);

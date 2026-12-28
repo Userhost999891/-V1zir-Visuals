@@ -131,6 +131,6 @@ public final class MessagesUi {
 		float w = Math.max(10f, font.width(text, size) + 6f);
 		Render2D.round(ctx, cx - w / 2f - 1f, cy - 6f, w + 2f, 12f, 6f, 0xFF15171C);
 		Render2D.round(ctx, cx - w / 2f, cy - 5f, w, 10f, 5f, Theme.accent());
-		Render2D.textCentered(ctx, font, text, cx, Render2D.middle(font, cy, size), size, 0xFFFFFFFF);
+		Render2D.textCentered(ctx, font, text, cx, Render2D.middle(font, cy, size), size, Theme.onAccent());
 	}
 }

@@ -245,7 +245,7 @@ public final class MessageBanners {
 		// The badge on the picture's corner: Messages', or Discord's.
 		Render2D.circle(ctx, hx + head - 1f, hy + head - 1f, 6f, 0xFF15171C);
 		Render2D.circle(ctx, hx + head - 1f, hy + head - 1f, 4.8f, discord ? DISCORD : Theme.accent());
-		Render2D.icon(ctx, discord ? Icons.DISCORD : Icons.MESSAGE_CIRCLE, hx + head - 1f, hy + head - 1f, 5.4f, 0xFFFFFFFF);
+		Render2D.icon(ctx, discord ? Icons.DISCORD : Icons.MESSAGE_CIRCLE, hx + head - 1f, hy + head - 1f, 5.4f, discord ? 0xFFFFFFFF : Theme.onAccent());
 		SdfFont bold = Fonts.semibold();
 		SdfFont font = Fonts.regular();
 		float tx = hx + head + 8f;

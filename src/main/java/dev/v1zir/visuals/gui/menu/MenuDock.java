@@ -285,7 +285,7 @@ final class MenuDock {
 			Render2D.image(ctx, picture, x + inset, y + inset, side, side, round, 0xFFFFFFFF);
 		} else {
 			Render2D.gradientV(ctx, x + inset, y + inset, side, side, round, ColorUtil.brighten(Theme.accent(), 0.12f), ColorUtil.darken(Theme.accent(), 0.12f));
-			Render2D.icon(ctx, icon, x + inset + side / 2f, y + inset + side / 2f, side * 0.5f, 0xFFFFFFFF);
+			Render2D.icon(ctx, icon, x + inset + side / 2f, y + inset + side / 2f, side * 0.5f, Theme.onAccent());
 		}
 		float tx = x + inset + side + 7f * k;
 		float cy = y + h / 2f;

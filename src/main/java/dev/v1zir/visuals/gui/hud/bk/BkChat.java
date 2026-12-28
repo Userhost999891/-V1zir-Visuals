@@ -274,7 +274,7 @@ public final class BkChat {
 					Render2D.setAlpha(was);
 				} else Render2D.round(ctx, bx, by, bubbleW, h, RADIUS, bg);
 				mx.popMatrix();
-				int base = b.own ? BkHud.white(230f / 255f * fade) : BkHud.white(200f / 255f * fade);
+				int base = b.own ? BkHud.fade(Theme.onAccent(), 230f / 255f * fade) : BkHud.white(200f / 255f * fade);
 				float ty = by + PAD_V + 1f;
 				float lineH = font.lineHeight(size) + 2f;
 				for (int[] line : b.lines) {
@@ -318,8 +318,8 @@ public final class BkChat {
 		BkHud.panel(ctx, areaX, y, inputW, INPUT_H, 10f, false);
 		float bx = areaX + inputW - SEND_W - 3f;
 		float by = y + (INPUT_H - BUTTON_H) / 2f;
-		Render2D.round(ctx, bx, by, SEND_W, BUTTON_H, 7f, ColorUtil.withAlpha(Theme.accent(), Math.round(162f * Math.min(1f, a))));
-		Render2D.icon(ctx, Icons.SEND_HORIZONTAL, bx + SEND_W / 2f, by + BUTTON_H / 2f, 9f, BkHud.white(200f / 255f));
+		Render2D.round(ctx, bx, by, SEND_W, BUTTON_H, 7f, ColorUtil.withAlpha(Theme.accent(), Math.round(210f * Math.min(1f, a))));
+		Render2D.icon(ctx, Icons.SEND_HORIZONTAL, bx + SEND_W / 2f, by + BUTTON_H / 2f, 9f, BkHud.fade(Theme.onAccent(), 230f / 255f));
 		m.popMatrix();
 		sendX = bx;
 		sendY = by;

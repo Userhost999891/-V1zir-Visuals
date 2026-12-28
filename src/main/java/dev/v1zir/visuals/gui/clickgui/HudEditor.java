@@ -168,7 +168,7 @@ final class HudEditor {
 		int color = hud.isEnabled() ? Theme.accent() : TAG_OFF;
 		float mid = y + TAG_H / 2f;
 		Render2D.round(ctx, x, y, w, TAG_H, TAG_H / 2f, ColorUtil.withAlpha(color, lit ? 240 : 200));
-		Render2D.textMiddle(ctx, font, hud.name(), x + 6f, mid, TAG_TEXT, 0xFFFFFFFF);
+		Render2D.textMiddle(ctx, font, hud.name(), x + 6f, mid, TAG_TEXT, hud.isEnabled() ? Theme.onAccent() : 0xFFFFFFFF);
 		if (!hud.isEnabled()) Render2D.textMiddle(ctx, font, "off", x + 6f + font.width(hud.name(), TAG_TEXT) + 3f, mid, TAG_TEXT, 0x99FFFFFF);
 	}
 
@@ -227,7 +227,7 @@ final class HudEditor {
 		// The one primary action here, so it carries the accent.
 		float hv = doneHover.target(Ui.inside(mouseX, mouseY, doneX, doneY, doneW, h) ? 1f : 0f).get();
 		Render2D.round(ctx, doneX, doneY, doneW, h, h / 2f, ColorUtil.lerp(Theme.accent(), 0xFFFFFFFF, 0.16f * hv));
-		Render2D.textCentered(ctx, font, "Done", doneX + doneW / 2f, Render2D.middle(font, mid, 6.6f), 6.6f, Ui.onAccent());
+		Render2D.textCentered(ctx, font, "Done", doneX + doneW / 2f, Render2D.middle(font, mid, 6.6f), 6.6f, Theme.onAccent());
 	}
 
 	/** A click; done says whether it was the Done button. */

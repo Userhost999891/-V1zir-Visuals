@@ -25,8 +25,8 @@ public final class ThemeModule extends Module {
 	/** Turned on, it opens the folder of the menu's pictures and turns itself off again. */
 	public final BoolSetting openPictures = add(new BoolSetting("Open pictures folder", false).visibleIf(() -> styleTheme.is("PS5")));
 	public final ModeSetting preset = add(new ModeSetting("Preset", Theme.Preset.V1ZIR.title(), Theme.Preset.titles()));
-	public final ColorSetting accent = add(new ColorSetting("Accent", 0xFFF6A64B, false).visibleIf(this::custom));
-	public final ColorSetting accent2 = add(new ColorSetting("Accent 2", 0xFFE8693F, false).visibleIf(this::custom));
+	public final ColorSetting accent = add(new ColorSetting("Accent", 0xFF7FA9FF, false).visibleIf(this::custom));
+	public final ColorSetting accent2 = add(new ColorSetting("Accent 2", 0xFFA98BFF, false).visibleIf(this::custom));
 	public final NumberSetting panelOpacity = add(new NumberSetting("Panel opacity", 0.85, 0.3, 1.0, 0.01));
 	/** Panel style of the GUI and the HUD: Normal (solid black) or Glass (frosted glass panels and clear glass buttons). */
 	public final ModeSetting style = add(new ModeSetting("Style", Theme.Style.GLASS.title(), Theme.Style.titles()));

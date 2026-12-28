@@ -309,7 +309,7 @@ final class EmoteWheel {
 		float alpha = Render2D.alpha();
 		Render2D.setAlpha(alpha * shows);
 		// On the tile, which has the accent's colour, in the ink that reads on it.
-		int lit = Ui.onAccent();
+		int lit = Theme.onAccent();
 		int ink = ColorUtil.lerp(playing ? 0xFF000000 | Theme.accent() : 0xFFE3E4E9, lit, g);
 		int name = ColorUtil.lerp(playing ? 0xFF000000 | Theme.accent() : Theme.textDim(), lit, g);
 		Matrix3x2fStack m = ctx.getMatrices();

@@ -276,9 +276,9 @@ final class CosmeticsPage {
 			float on = chipActive[i].target(s == slot ? 1f : 0f).get();
 			Render2D.round(ctx, cx, rowY, chipW[i], CHIP_H, CHIP_H / 2f, ColorUtil.lerp(Ui.cell(0.35f + 0.9f * hv), Theme.accent(), on));
 			Render2D.textMiddle(ctx, Fonts.medium(), label, cx + 10f, rowY + CHIP_H / 2f, Ui.SMALL,
-				ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hv), Ui.onAccent(), on));
+				ColorUtil.lerp(ColorUtil.lerp(Theme.textDim(), Theme.text(), hv), Theme.onAccent(), on));
 			// A dot when something of this shelf is worn.
-			if (worn) Render2D.circle(ctx, cx + chipW[i] - 9f, rowY + CHIP_H / 2f, 1.8f, ColorUtil.lerp(Theme.accent(), Ui.onAccent(), on));
+			if (worn) Render2D.circle(ctx, cx + chipW[i] - 9f, rowY + CHIP_H / 2f, 1.8f, ColorUtil.lerp(Theme.accent(), Theme.onAccent(), on));
 			cx += chipW[i] + 4f;
 		}
 		Render2D.setAlpha(alpha);

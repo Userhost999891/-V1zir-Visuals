@@ -90,7 +90,9 @@ public final class GameWindows {
 		boolean obtained = !sprite.endsWith("_unobtained");
 		boolean part = from > x || to < x + w;
 		if (part) ctx.enableScissor(Math.round(from), (int) Math.floor(y), Math.round(to), (int) Math.ceil(y + h));
-		if (obtained) Render2D.gradientV(ctx, x, y, w, h, 8f, ColorUtil.brighten(Theme.accent(), 0.06f), ColorUtil.darken(Theme.accent(), 0.18f));
+		// The game writes on it in white.
+		int plate = ColorUtil.underWhite(Theme.accent());
+		if (obtained) Render2D.gradientV(ctx, x, y, w, h, 8f, ColorUtil.brighten(plate, 0.06f), ColorUtil.darken(plate, 0.18f));
 		else Render2D.round(ctx, x, y, w, h, 8f, 0xFF2E2E35);
 		if (part) ctx.disableScissor();
 	}
