@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.v1zir.visuals.compat.sodium.mixin",
+  "plugin": "dev.v1zir.visuals.compat.sodium.SodiumMixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SodiumShaderInterfaceMixin",
+    "SodiumShaderLoaderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
