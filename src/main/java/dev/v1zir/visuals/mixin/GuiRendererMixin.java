@@ -9,6 +9,7 @@ import dev.v1zir.visuals.gui.FadedPicture;
 import dev.v1zir.visuals.gui.PicturePool;
 import dev.v1zir.visuals.optimize.GpuTimer;
 import dev.v1zir.visuals.optimize.HitchMonitor;
+import dev.v1zir.visuals.optimize.HudLayer;
 import dev.v1zir.visuals.render.BackdropBlur;
 import dev.v1zir.visuals.gui.clickgui.WindowTransition;
 import dev.v1zir.visuals.render.FrameUniforms;
@@ -88,10 +89,16 @@ public abstract class GuiRendererMixin {
 		v1zir$pictures = null;
 	}
 
+	/** Whether it does not draw the frame's own GUI: a picture of one (GuiCapture, HudLayer), or one hung in the world. */
+	@Unique
+	private boolean v1zir$apart() {
+		return GuiCapture.isCapturing(this) || HudLayer.drawing(this) || WorldPlane.drawing(this) != null;
+	}
+
 	/** Runs before any GUI pass is opened: uniform buffers can be mapped and the blur can render. */
 	@Inject(method = "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V", at = @At("HEAD"))
 	private void v1zir$beforeGui(GpuBufferSlice fogBuffer, CallbackInfo ci) {
-		if (GuiCapture.isCapturing(this) || WorldPlane.drawing(this) != null) return;
+		if (v1zir$apart()) return;
 		v1zir$begun = HitchMonitor.begin();
 		FrameUniforms.gui();
 		// The title screen wallpapers first: outside a world they are what glass panels blur.
@@ -108,19 +115,19 @@ public abstract class GuiRendererMixin {
 	/** The click GUI's open and close animations composite over the finished GUI. */
 	@Inject(method = "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V", at = @At("RETURN"))
 	private void v1zir$afterGui(GpuBufferSlice fogBuffer, CallbackInfo ci) {
-		if (GuiCapture.isCapturing(this) || WorldPlane.drawing(this) != null) return;
+		if (v1zir$apart()) return;
 		GpuTimer.end(GpuTimer.GUI);
 		WindowTransition.afterGui(fogBuffer);
 		HitchMonitor.end(HitchMonitor.DRAW, v1zir$begun);
 	}
 
-	/** GuiCapture's own renderer draws into the capture framebuffer instead of the main one. */
+	/** GuiCapture's and HudLayer's own renderers draw into their pictures instead of the frame. */
 	@ModifyVariable(
 		method = "render(Ljava/util/function/Supplier;Lnet/minecraft/client/gl/Framebuffer;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lcom/mojang/blaze3d/buffers/GpuBuffer;Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;II)V",
 		at = @At("HEAD"), argsOnly = true
 	)
 	private Framebuffer v1zir$captureTarget(Framebuffer framebuffer) {
-		return GuiCapture.isCapturing(this) ? GuiCapture.target() : framebuffer;
+		return GuiCapture.isCapturing(this) ? GuiCapture.target() : HudLayer.drawing(this) ? HudLayer.target() : framebuffer;
 	}
 
 	/** Binds the extra uniform blocks our GUI pipelines declare. */

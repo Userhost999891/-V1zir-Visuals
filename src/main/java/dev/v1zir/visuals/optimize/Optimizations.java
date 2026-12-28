@@ -4,6 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.config.ConfigManager;
+import dev.v1zir.visuals.module.ModuleManager;
+import dev.v1zir.visuals.module.impl.hud.PerformanceModule;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.Setting;
 import net.fabricmc.loader.api.FabricLoader;
@@ -29,9 +31,13 @@ public final class Optimizations {
 	public static final BoolSetting THREADS = new BoolSetting("Thread priorities", true);
 	/** No sky panorama refresh while no sky light reaches the camera (deep underground). */
 	public static final BoolSetting SKY_IDLE = new BoolSetting("Idle sky underground", true);
+	/** The game's search for each GUI element's layer without going through all the elements before it (GuiLayersMixin). */
+	public static final BoolSetting LAYERS = new BoolSetting("Fast GUI layers", true);
+	/** The HUD drawn as often as the screen can show it, not anew in every frame (HudLayer). */
+	public static final BoolSetting SCREEN_RATE = new BoolSetting("HUD at screen rate", true);
 	/** Once: VSync off and no frame rate limit, the two settings that hold a fast computer at its screen's 60 Hz. */
 	public static final BoolSetting UNLOCK = new BoolSetting("Unlock frame rate", true);
-	private static final List<Setting<?>> SETTINGS = List.of(OCCLUSION, DISTANCE, PARTICLES, BACKGROUND, UPLOADS, PACING, THREADS, SKY_IDLE, UNLOCK);
+	private static final List<Setting<?>> SETTINGS = List.of(OCCLUSION, DISTANCE, PARTICLES, BACKGROUND, UPLOADS, PACING, THREADS, SKY_IDLE, SCREEN_RATE, LAYERS, UNLOCK);
 	/** The highest Max Framerate the game offers, which it shows as Unlimited. */
 	private static final int UNLIMITED = 260;
 	/** The frame rate was unlocked once already: what the player sets after that is theirs. */
@@ -45,6 +51,8 @@ public final class Optimizations {
 	private static final boolean IRIS = loaded("iris") || loaded("oculus");
 	private static final boolean MORE_CULLING = loaded("moreculling");
 	private static final boolean DYNAMIC_FPS = loaded("dynamic_fps");
+	/** Exordium draws the HUD less often itself. */
+	private static final boolean EXORDIUM = loaded("exordium");
 	/** ThreadTweak sets the threads' priorities itself. */
 	private static final boolean THREAD_TWEAK = loaded("threadtweak");
 	/** Sodium replaces vanilla's chunk building and uploads with its own. */
@@ -73,6 +81,9 @@ public final class Optimizations {
 		OcclusionCuller.endFrame();
 		GpuTimer.endFrame();
 		HitchMonitor.endFrame();
+		HudLayer.endFrame();
+		PerformanceModule performance = ModuleManager.get(PerformanceModule.class);
+		if (performance != null && performance.isEnabled()) performance.frame();
 	}
 
 	/** Counts finished frames, for per-frame budgets. */
@@ -112,12 +123,21 @@ public final class Optimizations {
 		return enabled && SKY_IDLE.on();
 	}
 
+	public static boolean screenRate() {
+		return enabled && SCREEN_RATE.on() && !EXORDIUM;
+	}
+
+	public static boolean layers() {
+		return enabled && LAYERS.on();
+	}
+
 	public static void logCompatibility() {
 		if (ENTITY_CULLING_MOD || IRIS) V1zir.LOGGER.info("Entity culling stands down: {} is installed", ENTITY_CULLING_MOD ? "Entity Culling" : "a shader mod");
 		if (MORE_CULLING) V1zir.LOGGER.info("Distance culling stands down: More Culling is installed");
 		if (DYNAMIC_FPS) V1zir.LOGGER.info("Background FPS limit stands down: Dynamic FPS is installed");
 		if (SODIUM) V1zir.LOGGER.info("Chunk upload pacing stands down: Sodium renders the chunks");
 		if (DYNAMIC_FPS) V1zir.LOGGER.info("Frame pacing stands down: Dynamic FPS paces the frames");
+		if (EXORDIUM) V1zir.LOGGER.info("HUD at screen rate stands down: Exordium is installed");
 		if (THREAD_TWEAK) V1zir.LOGGER.info("Thread priorities stand down: ThreadTweak sets them");
 	}
 

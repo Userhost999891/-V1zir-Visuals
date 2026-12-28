@@ -70,7 +70,6 @@ public final class PerformanceModule extends HudModule {
 	@Override
 	protected void render(DrawContext ctx, float tickDelta, float x, float y) {
 		long now = System.nanoTime();
-		sample(now);
 		float shift = Math.min(1f, (now - bucketStart) / (float) BUCKET);
 
 		SdfFont bold = Fonts.semibold();
@@ -125,12 +124,16 @@ public final class PerformanceModule extends HudModule {
 		}
 	}
 
-	/** Adds the time since the previous frame to the current bucket and closes buckets as they fill. */
-	private void sample(long now) {
+	/**
+	 * Once per finished frame (Optimizations.endFrame), whether the HUD was drawn in it or not: adds the time since the
+	 * previous one to the current bucket and closes buckets as they fill.
+	 */
+	public void frame() {
+		long now = System.nanoTime();
 		if (lastFrame != 0L) {
 			float dt = (now - lastFrame) / 1.0e9f;
 			if (dt > 1f) {
-				// The HUD was hidden for a while: start over rather than graph the gap.
+				// The game stood still for a while (loading): start over rather than graph the gap.
 				bucketStart = now;
 				bucketWorst = bucketTime = 0f;
 				bucketCount = 0;

@@ -21,7 +21,7 @@ import java.util.OptionalInt;
 /**
  * Caches the world sky in two hemispherical octahedral panoramas, one above and one below the
  * horizon. The sky shader no longer runs for every screen pixel every frame: the panoramas are
- * rebuilt a few rows per frame, a whole build every refresh period, and the screen pass only
+ * rebuilt a few rows at a time, a whole build every refresh period, and the screen pass only
  * samples them, crossfading between the last two complete builds so the slow sky animation stays
  * smooth. The cost no longer depends on the screen resolution or the preset's complexity per
  * frame, and the sky cannot shimmer while the camera turns because it lives in world directions.
@@ -56,6 +56,8 @@ public final class SkyCache {
 	 */
 	private static final float RUSH = 4f;
 	private static final float RUSH_DT = 1f / 45f;
+	/** A build's rows are drawn no more often than this: 120 times a second. */
+	private static final long BATCH_NANOS = 8_300_000L;
 	/** A sun that moved more than this since the last frame (a /time set, a night slept through) rebuilds the cache at once. */
 	private static final float JUMP_COS = (float) Math.cos(Math.toRadians(2.0));
 
@@ -69,7 +71,10 @@ public final class SkyCache {
 	private static int next = 2;
 	private static boolean valid;
 	private static boolean previousValid;
+	/** How far the build under way should be by now, and how far its rows are really drawn (nothing shows them before its end). */
 	private static float progress;
+	private static float drawn;
+	private static long drawnAt;
 	private static int builds;
 	private static float jitterX;
 	private static float jitterY;
@@ -150,12 +155,16 @@ public final class SkyCache {
 			rush = false;
 			startBuild(data);
 		} else if (!idle) {
-			float from = progress;
 			boolean hurry = rush && dt < RUSH_DT;
 			float maxStep = MAX_STEP * costWeight(data) * (hurry ? RUSH : 1f);
 			float step = rush ? maxStep : Math.min(dt / Math.max(period, 0.05f), maxStep);
 			progress = Math.min(1f, progress + step);
-			if (progress > from) buildRows(next, current, SkyUniforms.write(building), from, progress);
+			// At hundreds of frames a second a row or two would be due in each: the rows of a few frames are drawn at once.
+			if (progress > drawn && (progress >= 1f || rush || now - drawnAt >= BATCH_NANOS)) {
+				buildRows(next, current, SkyUniforms.write(building), drawn, progress);
+				drawn = progress;
+				drawnAt = now;
+			}
 			if (progress >= 1f) {
 				int oldPrevious = previous;
 				previous = current;
@@ -187,6 +196,7 @@ public final class SkyCache {
 	private static void startBuild(SkyUniforms.Data data) {
 		building.set(data);
 		progress = 0f;
+		drawn = 0f;
 		builds++;
 		jitterX = halton(builds, 2) - 0.5f;
 		jitterY = halton(builds, 3) - 0.5f;

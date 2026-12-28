@@ -121,6 +121,8 @@ import dev.v1zir.visuals.module.setting.Setting;
 import dev.v1zir.visuals.optimize.GpuOption;
 import dev.v1zir.visuals.optimize.GpuTimer;
 import dev.v1zir.visuals.optimize.HitchMonitor;
+import dev.v1zir.visuals.optimize.HudLayer;
+import dev.v1zir.visuals.optimize.Optimizations;
 import dev.v1zir.visuals.pack.PackMixer;
 import dev.v1zir.visuals.gui.emote.EmoteWheelScreen;
 import dev.v1zir.visuals.render.emote.Emote;
@@ -259,6 +261,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			hudElements(context, singleplayer);
 			speedrunTimer(context, singleplayer);
 			hudBk(context, singleplayer);
+			hudAtScreenRate(context, singleplayer);
 			scoreboard(context, singleplayer);
 			bossBars(context, singleplayer);
 			toasts(context, singleplayer);
@@ -1991,6 +1994,123 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		singleplayer.getServer().runCommand("effect clear @a minecraft:strength");
 		singleplayer.getServer().runCommand("effect clear @a minecraft:fire_resistance");
 		context.runOnClient(client -> client.options.getParticles().setValue(particles));
+	}
+
+	/**
+	 * FPS Booster's HUD at screen rate (HudLayer), here at any frame rate, for frames take long: drawn into a picture of
+	 * its own and laid over the frame, the HUD has to look as it does drawn straight into the frame ("hud-rate-off", with
+	 * the game's own way to layer it too), in the frame that draws the picture ("hud-rate-drawn") and in those that only
+	 * lay it over ("hud-rate-kept"), also in a window its grid does not fit ("-small"). V1ZIR-HUDRATE gives how much of
+	 * the pictures differs. A screen, a hidden HUD and the switch turned off have to leave the picture alone.
+	 */
+	private static void hudAtScreenRate(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		for (String command : List.of("item replace entity @a hotbar.0 with minecraft:diamond_sword",
+			"item replace entity @a hotbar.1 with minecraft:iron_pickaxe[damage=100]",
+			"item replace entity @a hotbar.4 with minecraft:cobblestone 64",
+			"item replace entity @a armor.head with minecraft:netherite_helmet",
+			"item replace entity @a armor.chest with minecraft:netherite_chestplate[damage=300]")) {
+			singleplayer.getServer().runCommand(command);
+		}
+		// Only what stands still: the colours of the title and of the module list flow on from picture to picture.
+		List<Class<? extends Module>> flowing = List.of(WatermarkModule.class, ArrayListModule.class);
+		List<Class<? extends Module>> still = List.of(CoordinatesModule.class, KeybindsModule.class, ArmorModule.class, RadarModule.class);
+		Map<Class<? extends Module>, Boolean> were = context.computeOnClient(client -> {
+			Map<Class<? extends Module>, Boolean> on = new HashMap<>();
+			for (Class<? extends Module> type : flowing) on.put(type, ModuleManager.get(type).isEnabled());
+			for (Class<? extends Module> type : still) on.put(type, ModuleManager.get(type).isEnabled());
+			for (Class<? extends Module> type : on.keySet()) ModuleManager.get(type).setEnabled(still.contains(type), false);
+			ModuleManager.get(KeybindsModule.class).show.set("All binds");
+			client.inGameHud.getChatHud().clear(true);
+			client.getToastManager().clear();
+			return on;
+		});
+		// In a closed room of its own high above: no sky, animals or falling leaves that move between two pictures.
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-3 ~79 ~-3 ~3 ~84 ~3 minecraft:glowstone hollow");
+		singleplayer.getServer().runCommand("execute as @a at @s run tp @s ~ ~80 ~ 0 20");
+		// Until the name of the item in hand has faded.
+		context.waitTicks(60);
+		hudRatePictures(context, "");
+		context.setScreen(() -> new ChatScreen("", false));
+		context.waitTicks(3);
+		if (hudPictures(context) != 0L) throw new AssertionError("With a screen open the HUD should be drawn into the frame");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> client.options.hudHidden = true);
+		context.waitTicks(3);
+		if (hudPictures(context) != 0L) throw new AssertionError("A hidden HUD should not be drawn into its picture");
+		context.runOnClient(client -> {
+			client.options.hudHidden = false;
+			Optimizations.SCREEN_RATE.set(false);
+		});
+		context.waitTicks(3);
+		if (hudPictures(context) != 0L) throw new AssertionError("HUD at screen rate is off, yet the HUD went into its picture");
+		context.runOnClient(client -> Optimizations.SCREEN_RATE.set(true));
+		if (hudPictures(context) == 0L) throw new AssertionError("HUD at screen rate is on again, yet the HUD does not go into its picture");
+		resize(context, 1003, 611);
+		context.waitTicks(20);
+		hudRatePictures(context, "-small");
+		resize(context, 1280, 720);
+		context.runOnClient(client -> {
+			HudLayer.always(false);
+			ModuleManager.get(KeybindsModule.class).show.set("Active binds");
+			were.forEach((type, on) -> ModuleManager.get(type).setEnabled(on, false));
+		});
+		singleplayer.getServer().runCommand("clear @a");
+		singleplayer.getServer().runCommand("execute as @a at @s run tp @s ~ ~-80 ~");
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-3 ~79 ~-3 ~3 ~84 ~3 minecraft:air");
+		context.waitTicks(10);
+	}
+
+	/** The HUD drawn into the frame, into its picture, and laid over from it, and how far these are apart. */
+	private static void hudRatePictures(ClientGameTestContext context, String name) {
+		context.runOnClient(client -> {
+			HudLayer.always(false);
+			Optimizations.LAYERS.set(false);
+		});
+		Path off = context.takeScreenshot("hud-rate-off" + name);
+		context.runOnClient(client -> {
+			HudLayer.always(true);
+			Optimizations.LAYERS.set(true);
+		});
+		if (hudPictures(context) == 0L) throw new AssertionError("The HUD did not go into its picture");
+		if ((boolean) field(null, HudLayer.class, "foreign")) throw new AssertionError("Something draws the HUD past the game's GUI");
+		Path drawn = context.takeScreenshot("hud-rate-drawn" + name);
+		// Not due again for as long as this takes: the frames now only lay the last picture over the world.
+		context.runOnClient(client -> setStatic(HudLayer.class, "due", Long.MAX_VALUE));
+		if (hudPictures(context) != 0L) throw new AssertionError("The HUD was drawn anew though its picture was not due");
+		Path kept = context.takeScreenshot("hud-rate-kept" + name);
+		context.runOnClient(client -> setStatic(HudLayer.class, "due", 0L));
+		double first = apart(off, drawn);
+		double second = apart(off, kept);
+		System.out.printf(Locale.ROOT, "V1ZIR-HUDRATE%s drawn %.4f%%, kept %.4f%% of the pixels differ%n", name, first * 100.0, second * 100.0);
+		// The letters of the coordinates flow through the theme's colours and the hand sways a little: far less than this.
+		if (first > 0.002 || second > 0.002) throw new AssertionError("The HUD from its picture should look like the HUD drawn into the frame");
+	}
+
+	/** How often the HUD was drawn into its picture over the next few frames. */
+	private static long hudPictures(ClientGameTestContext context) {
+		long before = context.computeOnClient(client -> HudLayer.pictures());
+		context.waitTicks(4);
+		return context.computeOnClient(client -> HudLayer.pictures()) - before;
+	}
+
+	/** The share of the two pictures' pixels that can be told apart: by more than 8 of 255 in a colour. */
+	private static double apart(Path one, Path two) {
+		try {
+			BufferedImage a = ImageIO.read(one.toFile());
+			BufferedImage b = ImageIO.read(two.toFile());
+			if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) throw new AssertionError(one + " and " + two + " differ in size");
+			int count = 0;
+			for (int y = 0; y < a.getHeight(); y++) {
+				for (int x = 0; x < a.getWidth(); x++) {
+					int p = a.getRGB(x, y);
+					int q = b.getRGB(x, y);
+					if (Math.abs((p >> 16 & 255) - (q >> 16 & 255)) > 8 || Math.abs((p >> 8 & 255) - (q >> 8 & 255)) > 8 || Math.abs((p & 255) - (q & 255)) > 8) count++;
+				}
+			}
+			return (double) count / (a.getWidth() * a.getHeight());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 	/**
@@ -4869,11 +4989,11 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		}
 	}
 
-	private static void setStatic(Class<?> owner, String name, int value) {
+	private static void setStatic(Class<?> owner, String name, Object value) {
 		try {
 			Field field = owner.getDeclaredField(name);
 			field.setAccessible(true);
-			field.setInt(null, value);
+			field.set(null, value);
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError("Cannot write " + owner.getSimpleName() + "." + name, e);
 		}

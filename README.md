@@ -328,12 +328,16 @@ wypełnieniem tam, gdzie już zaśpiewana, poprzednia ucieka w górę, a dłużs
 hotbarem jest domyślnie wyłączony (ustawienie Text over hotbar).
 
 ### FPS Booster (Settings, domyślnie włączony)
-Więcej FPS bez żadnej zmiany w wyglądzie gry. Ukrywanie bytów i bloków z zawartością schowanych za ścianami, odcinanie
-z dystansu tekstu na znakach, wzorów banerów, przedmiotów w ramkach i stojaków, limit nowych cząsteczek, 30 FPS gdy
-okno jest w tle i brak renderowania po zminimalizowaniu, rozłożone wgrywanie chunków (bez przycięć przy ładowaniu),
-a przy wchodzeniu do świata (ekran ładowania i pierwsze sekundy) chunki wgrywają się cztery razy szybciej, bo nikt
-jeszcze nie gra, więc teren pokazuje się od razu. Każdą część można wyłączyć osobno w ustawieniach modułu; przy Sodium,
-Entity Culling, More Culling czy Dynamic FPS odpowiednie części same się wyłączają.
+Więcej FPS bez żadnej zmiany w wyglądzie gry. Najwięcej daje **HUD at screen rate**: przy setkach klatek na sekundę HUD
+nie jest składany i rysowany w każdej z nich, tylko tak często, jak monitor pokazuje nowy obraz (najmniej 120 razy na
+sekundę), a pozostałe klatki nakładają gotowy obrazek na świat. Świat, celownik, ręka, nazwy i ramki nad bytami są
+rysowane w każdej klatce jak zawsze. **Fast GUI layers** przyspiesza układanie warstw całego GUI gry. Do tego ukrywanie
+bytów i bloków z zawartością schowanych za ścianami, odcinanie z dystansu tekstu na znakach, wzorów banerów, przedmiotów
+w ramkach i stojaków, limit nowych cząsteczek, 30 FPS gdy okno jest w tle i brak renderowania po zminimalizowaniu,
+rozłożone wgrywanie chunków (bez przycięć przy ładowaniu), a przy wchodzeniu do świata (ekran ładowania i pierwsze
+sekundy) chunki wgrywają się cztery razy szybciej, bo nikt jeszcze nie gra, więc teren pokazuje się od razu. Każdą część
+można wyłączyć osobno w ustawieniach modułu; przy Sodium, Entity Culling, More Culling, Dynamic FPS czy Exordium
+odpowiednie części same się wyłączają.
 
 ### Anti Crash (Settings → Client, domyślnie włączony)
 Gra nie pada, gdy serwer wyśle coś, co by ją zawiesiło albo wywaliło: zalew cząsteczek (np. dwa miliardy

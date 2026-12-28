@@ -13,8 +13,9 @@ import org.lwjgl.opengl.GLCapabilities;
  * the processor's side): a timestamp is taken on the card before and after each part, and read a few frames later,
  * when it is surely done, so the game never waits for the card to answer. Each part keeps a smoothed time per frame.
  * <p>
- * Timestamps do not nest or clash with the game's own timer queries. Render thread only; nothing at all where the
- * driver has no timer queries (OpenGL 3.3).
+ * At hundreds of frames a second the timestamps themselves would cost frames, so only some of them are measured, about
+ * eighty a second. Timestamps do not nest or clash with the game's own timer queries. Render thread only; nothing at all
+ * where the driver has no timer queries (OpenGL 3.3).
  */
 public final class GpuTimer {
 	public static final int SKY = 0;
@@ -31,6 +32,11 @@ public final class GpuTimer {
 	/** Timestamp pairs per frame (a part may run more than once in a frame: its times add up). */
 	private static final int PAIRS = 24;
 	private static final float SMOOTHING = 0.08f;
+	/**
+	 * Milliseconds from one measured frame to the next, in turn: uneven, so that what is only done every few frames is
+	 * measured as often as it is done.
+	 */
+	private static final int[] PACE = {10, 14, 11, 16, 12, 9, 15, 13};
 
 	private static int[] begins;
 	private static int[] ends;
@@ -40,6 +46,11 @@ public final class GpuTimer {
 	private static final float[] ms = new float[PARTS];
 	private static final float[] frame = new float[PARTS];
 	private static int slot;
+	/** Whether this frame is measured. */
+	private static boolean measuring = true;
+	/** When the last measured frame began, and how many there were. */
+	private static long measuredAt;
+	private static int measurements;
 	/** 0: not checked yet, 1: timer queries work, -1: they do not (or failed): nothing is measured. */
 	private static int state;
 
@@ -70,7 +81,7 @@ public final class GpuTimer {
 
 	/** The card's time before the part. */
 	public static void begin(int part) {
-		if (!ready() || open[part] >= 0 || used[slot] >= PAIRS) return;
+		if (!measuring || !ready() || open[part] >= 0 || used[slot] >= PAIRS) return;
 		int pair = slot * PAIRS + used[slot]++;
 		partOf[pair] = part;
 		open[part] = pair;
@@ -84,9 +95,20 @@ public final class GpuTimer {
 		open[part] = -1;
 	}
 
-	/** Once per finished frame: reads the oldest frame's times (they are done by now) and starts the next. */
+	/** Once per finished frame: whether the next one is measured. */
 	public static void endFrame() {
 		if (state != 1) return;
+		if (measuring) endMeasured();
+		long now = System.nanoTime();
+		measuring = now - measuredAt >= PACE[measurements % PACE.length] * 1_000_000L;
+		if (measuring) {
+			measuredAt = now;
+			measurements++;
+		}
+	}
+
+	/** The frame just finished was measured: reads the oldest one's times (they are done by now) and makes room for the next. */
+	private static void endMeasured() {
 		for (int i = 0; i < PARTS; i++) {
 			// A part left open (an exception between begin and end) is closed here so its pair is still whole.
 			if (open[i] >= 0) end(i);

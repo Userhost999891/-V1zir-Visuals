@@ -5,13 +5,17 @@ import com.mojang.blaze3d.textures.FilterMode;
 import dev.v1zir.visuals.V1zir;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.impl.visuals.WinterModule;
+import dev.v1zir.visuals.optimize.Optimizations;
+import dev.v1zir.visuals.optimize.ScreenRate;
 import dev.v1zir.visuals.render.ui.Render2D;
+import dev.v1zir.visuals.render.ui.ShapeBlock;
 import dev.v1zir.visuals.util.ColorUtil;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.texture.TextureSetup;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3x2f;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -314,23 +318,57 @@ public final class WinterGui {
 	 * of light running along the string.
 	 */
 	public static void lights(DrawContext ctx, float w, float top) {
-		float t = V1zir.time();
-		float spacing = 24f;
-		float loop = spacing * 3f;
-		float sag = 7f;
-		// The wire: short straight pieces along the loops.
-		float prevX = 0f, prevY = wireY(0f, loop, sag) + top;
+		float shows = Render2D.opacity();
+		boolean moved = w != stringWidth || top != stringTop || shows != stringShows || !ctx.getMatrices().equals(stringPose, 0f);
+		if (moved) {
+			stringWidth = w;
+			stringTop = top;
+			stringShows = shows;
+			stringPose.set(ctx.getMatrices());
+			Render2D.gather(WIRE, () -> wire(ctx, w, top));
+		}
+		// Nobody sees the bulbs twinkle any faster than the screen shows them.
+		long now = System.nanoTime();
+		if (moved || !Optimizations.screenRate() || now - litAt >= ScreenRate.interval()) {
+			litAt = now;
+			Render2D.gather(LIGHTS, () -> bulbs(ctx, w, top));
+		}
+		Render2D.draw(ctx, WIRE);
+		Render2D.draw(ctx, LIGHTS);
+	}
+
+	/** From one bulb to the next, one loop of the wire, and how far it hangs through. */
+	private static final float SPACING = 24f;
+	private static final float LOOP = SPACING * 3f;
+	private static final float SAG = 7f;
+	/** The string: its wire hangs still and is put together once, its bulbs twinkle. */
+	private static final ShapeBlock WIRE = new ShapeBlock();
+	private static final ShapeBlock LIGHTS = new ShapeBlock();
+	/** What they were put together for, and when the bulbs were. */
+	private static float stringWidth = -1f;
+	private static float stringTop;
+	private static float stringShows;
+	private static final Matrix3x2f stringPose = new Matrix3x2f();
+	private static long litAt;
+
+	/** The wire: short straight pieces along the loops. */
+	private static void wire(DrawContext ctx, float w, float top) {
+		float prevX = 0f, prevY = wireY(0f) + top;
 		for (float x = 2f; x <= w + 2f; x += 2f) {
-			float y = wireY(x, loop, sag) + top;
+			float y = wireY(x) + top;
 			line(ctx, prevX, prevY, x, y, 0.9f, 0xFF1F2A22);
 			prevX = x;
 			prevY = y;
 		}
-		int n = (int) (w / spacing) + 1;
+	}
+
+	private static void bulbs(DrawContext ctx, float w, float top) {
+		float t = V1zir.time();
+		int n = (int) (w / SPACING) + 1;
 		float wave = (t * 0.6f) % 4f;
 		for (int i = 0; i < n; i++) {
-			float bx = spacing * 0.5f + i * spacing;
-			float by = wireY(bx, loop, sag) + top;
+			float bx = SPACING * 0.5f + i * SPACING;
+			float by = wireY(bx) + top;
 			int color = BULBS[i % BULBS.length];
 			float h1 = hash(i * 3.17f + 0.5f);
 			float twinkle = 0.62f + 0.38f * (float) Math.sin(t * (1.4f + h1 * 2.2f) + h1 * 20f);
@@ -348,10 +386,10 @@ public final class WinterGui {
 		}
 	}
 
-	private static float wireY(float x, float loop, float sag) {
-		float f = (x % loop) / loop;
+	private static float wireY(float x) {
+		float f = (x % LOOP) / LOOP;
 		// A shallow hanging curve between hooks.
-		return 1.5f + sag * 4f * f * (1f - f);
+		return 1.5f + SAG * 4f * f * (1f - f);
 	}
 
 	/** A short straight piece of line, as a thin rounded rectangle turned to it. */

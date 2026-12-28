@@ -52,6 +52,9 @@ public final class Render2D {
 	private static Run[] runs = {new Run()};
 	private static int runCount;
 	private static long submitted;
+	/** Where shapes go instead of the GUI while a block of them is put together (gather). */
+	@Nullable
+	private static ShapeBlock gathering;
 
 	private Render2D() {
 	}
@@ -97,8 +100,32 @@ public final class Render2D {
 
 	/** Hands an element to the game's GUI render state and counts it. */
 	private static void submit(DrawContext ctx, SimpleGuiElementRenderState element) {
+		if (gathering != null && element instanceof ShapeElement shape && shape.pipeline() == V1zirPipelines.SHAPE) {
+			gathering.add(shape);
+			return;
+		}
 		submitted++;
 		ctx.state.addSimpleElement(element);
+	}
+
+	/**
+	 * Puts the plain shapes that the code draws into the block, in their order, instead of on the GUI: draw then shows
+	 * them as one element, in this frame and in later ones, for as long as they would come out the same.
+	 */
+	public static void gather(ShapeBlock block, Runnable shapes) {
+		block.clear();
+		gathering = block;
+		try {
+			shapes.run();
+		} finally {
+			gathering = null;
+		}
+		block.pack();
+	}
+
+	/** Draws the shapes of the block where they were gathered. */
+	public static void draw(DrawContext ctx, ShapeBlock block) {
+		if (block.bounds() != null) submit(ctx, block);
 	}
 
 	/** Elements handed to the game's GUI so far, all frames together (the game test measures a frame's with it). */
