@@ -124,9 +124,11 @@ podgląd i karta każdego peta.
 
 ### Emotes (osobna zakładka)
 **Emotes** (koło emotek pod klawiszem B: machanie, klaskanie, wiwat, ukłon, salut, wzruszenie ramion, taniec
-i obrót; koło to pierścień szklanych segmentów z ikonami emotek, które rozwijają się po kolei przy otwieraniu;
-wskazany segment wysuwa się w kolorze motywu, a w środku koła twoja postać robi tę emotkę; kamera
-sama przechodzi na trzecią osobę, a ruch przerywa emotkę; widzą je też gracze z Aesthetic Visuals wokół ciebie).
+i obrót). Koło to jeden kawałek liquid glass (albo czerni w trybie Dark): pierścień, na którym każda emotka jest małą
+ruszającą się figurką, i krąg z twoją postacią, która robi wskazaną emotkę i płynnie przechodzi z jednej w drugą.
+Kafelek w kolorze motywu sunie po pierścieniu za myszką, a krąg sięga do niego jak kropla. Przytrzymaj klawisz, wskaż
+i puść, albo stuknij klawisz i kliknij; wybierają też cyfry 1–8, a prawy klik i Esc zamykają. Kamera sama przechodzi na
+trzecią osobę, a ruch przerywa emotkę; widzą je też gracze z Aesthetic Visuals wokół ciebie.
 Zakładka jak Knives: wybrana emotka w dużym podglądzie z przyciskiem Play i karta każdej emotki.
 
 ### Shared Looks (Settings → Shared Looks, domyślnie włączony)
@@ -154,7 +156,7 @@ Target ESP (tryby z bkclient: Souls, Circles, Ring 2, Ghost Orbits, Glass Ghosts
 Cubes i Gravity), **Hit Particles** (płynne, miękko świecące cząsteczki z miejsca uderzenia, z błyskiem; przy krycie
 dwa razy więcej, większe i jaśniejsze, z białym błyskiem i iskierkami; styl Sparks to dawne iskry), **Blood** (krople krwi i plamy na ziemi przy uderzeniach), Crosshair,
 Hit Color, Damage Numbers, Hit Marker, **Kill Effects** (finishery: ciało ofiary, z jej skinem, zbroją i mieczem,
-kończy w małej scence 3D z własnymi dźwiękami, napisami i trzęsieniem kamery. **Tung Tung Tung Sahur** okłada ją
+kończy w małej scence 3D z własnymi dźwiękami i trzęsieniem kamery. **Tung Tung Tung Sahur** okłada ją
 kijem i wybija w powietrze, **Firing Squad** podnosi ją do góry i rozstrzeliwuje ze świetlnych bram, **Bobrito
 Bandito** strzela z tommy guna, **Bombardino Coccodrillo** nadlatuje i zrzuca bomby, **Tralalero Tralala** wykopuje
 ją za horyzont, **Cappuccino Assassino** tnie na plasterki, **Black Hole** wciąga ją kawałek po kawałku,

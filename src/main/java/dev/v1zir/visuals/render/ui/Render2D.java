@@ -484,6 +484,40 @@ public final class Render2D {
 			Math.min(sweep, 1f) * 360f, thickness, ShapeElement.ARC, 0, color, color, color, color);
 	}
 
+	/**
+	 * A piece of a ring as a tile bent along it: thickness inside the radius, clockwise from twelve o'clock over degrees,
+	 * its corners rounded by corner.
+	 */
+	public static void arcTile(DrawContext ctx, float cx, float cy, float radius, float thickness, float degrees, float corner, int color) {
+		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), cx - radius, cy - radius, radius * 2, radius * 2, radius,
+			degrees, thickness, ShapeElement.ARC, halves(corner), color, color, color, color);
+	}
+
+	/** arcTile() of liquid glass under the tint, frost (0 to 1) as for reglass(); false without the world behind it. */
+	public static boolean arcGlass(DrawContext ctx, float cx, float cy, float radius, float thickness, float degrees, float corner, int tint, float frost) {
+		return reglassShape(ctx, cx - radius, cy - radius, radius * 2, radius * 2, thickness, degrees, 144 + Math.round(7f * frost), halves(corner), tint);
+	}
+
+	private static int halves(float corner) {
+		return Math.max(1, Math.min(126, Math.round(corner * 2f)));
+	}
+
+	/**
+	 * The emote wheel's surface: a ring (its outer radius, its width) round a disc, one colour; with a line width only
+	 * its outline. They melt into one where they come near each other, and with drop (0 to 1) the disc reaches out
+	 * towards twelve o'clock, at 1 up to the ring.
+	 */
+	public static void wheel(DrawContext ctx, float cx, float cy, float radius, float width, float disc, float drop, float line, int color) {
+		shape(ctx, V1zirPipelines.SHAPE, TextureSetup.empty(), cx - radius, cy - radius, radius * 2, radius * 2, width, disc, line,
+			ShapeElement.WHEEL, Math.round(100f * Math.max(0f, Math.min(1f, drop))), color, color, color, color);
+	}
+
+	/** wheel() of frosted liquid glass under the tint; false without the world behind it. */
+	public static boolean wheelGlass(DrawContext ctx, float cx, float cy, float radius, float width, float disc, float drop, int tint) {
+		return reglassShape(ctx, cx - radius, cy - radius, radius * 2, radius * 2, width, disc, 160 + 7,
+			Math.round(100f * Math.max(0f, Math.min(1f, drop))), tint);
+	}
+
 	// ------------------------------------------------------------------ text
 
 	public static final class TextStyle {

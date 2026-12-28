@@ -33,6 +33,9 @@ public final class Emote {
 	public final int icon;
 	public final float length;
 	public final boolean loop;
+	/** The moment that says most about it, and how far to its left it is turned then (degrees): its symbol on the wheel. */
+	public float still;
+	public float side;
 	/** Per bone: rotation and shift tracks (null where the emote leaves vanilla's pose). */
 	private final Track[] rotations = new Track[BONES];
 	private final Track[] shifts = new Track[BONES];
@@ -53,6 +56,7 @@ public final class Emote {
 
 	/** The pose at time t (wrap()ped), written into out. */
 	void sample(float t, EmotePose out) {
+		out.whole();
 		for (int b = 0; b < BONES; b++) {
 			out.rotated[b] = rotations[b] != null && rotations[b].sample(t, out.rotation, b * 3);
 			out.shifted[b] = shifts[b] != null && shifts[b].sample(t, out.shift, b * 3);
@@ -68,6 +72,12 @@ public final class Emote {
 
 	private Emote shift(int bone, float... keys) {
 		shifts[bone] = Track.of(keys);
+		return this;
+	}
+
+	private Emote picture(float still, float side) {
+		this.still = still;
+		this.side = side;
 		return this;
 	}
 
@@ -159,38 +169,44 @@ public final class Emote {
 		add(new Emote("wave", "Wave", Icons.HAND, 1.2f, true)
 			.rot(RIGHT_ARM, 0f, -160f, 0f, -30f, S, 0.3f, -160f, 0f, -8f, S, 0.6f, -160f, 0f, -30f, S, 0.9f, -160f, 0f, -8f, S, 1.2f, -160f, 0f, -30f, S)
 			.rot(LEFT_ARM, 0f, 0f, 0f, -5f, S)
-			.rot(HEAD, 0f, -6f, -8f, 5f, S, 0.6f, -6f, -8f, 8f, S, 1.2f, -6f, -8f, 5f, S));
+			.rot(HEAD, 0f, -6f, -8f, 5f, S, 0.6f, -6f, -8f, 8f, S, 1.2f, -6f, -8f, 5f, S))
+			.picture(0f, 0f);
 		add(new Emote("clap", "Clap", Icons.SPARKLES, 0.5f, true)
 			.rot(RIGHT_ARM, 0f, -80f, -8f, 0f, S, 0.25f, -84f, -26f, 0f, IN, 0.5f, -80f, -8f, 0f, OUT)
 			.shift(RIGHT_ARM, 0f, 0f, 0f, -0.8f, S)
 			.rot(LEFT_ARM, 0f, -80f, 8f, 0f, S, 0.25f, -84f, 26f, 0f, IN, 0.5f, -80f, 8f, 0f, OUT)
 			.shift(LEFT_ARM, 0f, 0f, 0f, -0.8f, S)
-			.rot(HEAD, 0f, 4f, 0f, 0f, S, 0.25f, -2f, 0f, 0f, S, 0.5f, 4f, 0f, 0f, S));
+			.rot(HEAD, 0f, 4f, 0f, 0f, S, 0.25f, -2f, 0f, 0f, S, 0.5f, 4f, 0f, 0f, S))
+			.picture(0.12f, 24f);
 		add(new Emote("cheer", "Cheer", Icons.PARTY_POPPER, 0.8f, true)
 			.rot(RIGHT_ARM, 0f, -168f, 0f, -20f, S, 0.4f, -174f, 0f, -30f, S, 0.8f, -168f, 0f, -20f, S)
 			.rot(LEFT_ARM, 0f, -168f, 0f, 20f, S, 0.4f, -174f, 0f, 30f, S, 0.8f, -168f, 0f, 20f, S)
 			.rot(HEAD, 0f, -16f, 0f, 0f, S)
 			.rot(RIGHT_LEG, 0f, 6f, 0f, 3f, S, 0.4f, -4f, 0f, 3f, S, 0.8f, 6f, 0f, 3f, S)
 			.rot(LEFT_LEG, 0f, -4f, 0f, -3f, S, 0.4f, 6f, 0f, -3f, S, 0.8f, -4f, 0f, -3f, S)
-			.shift(ROOT, 0f, 0f, 0f, 0f, S, 0.4f, 0f, 0.28f, 0f, OUT, 0.8f, 0f, 0f, 0f, IN));
+			.shift(ROOT, 0f, 0f, 0f, 0f, S, 0.4f, 0f, 0.28f, 0f, OUT, 0.8f, 0f, 0f, 0f, IN))
+			.picture(0.4f, 0f);
 		add(new Emote("bow", "Bow", Icons.CROWN, 2.4f, false)
 			.rot(ROOT, 0f, 0f, 0f, 0f, S, 0.6f, 42f, 0f, 0f, S, 1.6f, 42f, 0f, 0f, S, 2.4f, 0f, 0f, 0f, S)
 			.rot(RIGHT_LEG, 0f, 0f, 0f, 0f, S, 0.6f, -42f, 0f, 0f, S, 1.6f, -42f, 0f, 0f, S, 2.4f, 0f, 0f, 0f, S)
 			.rot(LEFT_LEG, 0f, 0f, 0f, 0f, S, 0.6f, -42f, 0f, 0f, S, 1.6f, -42f, 0f, 0f, S, 2.4f, 0f, 0f, 0f, S)
 			.rot(RIGHT_ARM, 0f, 0f, 0f, 0f, S, 0.6f, -55f, 40f, 0f, S, 1.6f, -55f, 40f, 0f, S, 2.4f, 0f, 0f, 0f, S)
 			.rot(LEFT_ARM, 0f, 0f, 0f, 0f, S, 0.6f, 25f, 25f, 0f, S, 1.6f, 25f, 25f, 0f, S, 2.4f, 0f, 0f, 0f, S)
-			.rot(HEAD, 0f, 0f, 0f, 0f, S, 0.6f, 18f, 0f, 0f, S, 1.6f, 18f, 0f, 0f, S, 2.4f, 0f, 0f, 0f, S));
+			.rot(HEAD, 0f, 0f, 0f, 0f, S, 0.6f, 18f, 0f, 0f, S, 1.6f, 18f, 0f, 0f, S, 2.4f, 0f, 0f, 0f, S))
+			.picture(1.0f, -52f);
 		add(new Emote("salute", "Salute", Icons.SHIELD, 2.0f, false)
 			.rot(RIGHT_ARM, 0f, 0f, 0f, 0f, S, 0.16f, -120f, 0f, -26f, S, 0.3f, -150f, -24f, -12f, OUT, 1.6f, -150f, -24f, -12f, S, 1.72f, -135f, 0f, -26f,
 				S, 2.0f, 0f, 0f, 0f, S)
 			.rot(HEAD, 0f, 0f, 0f, 0f, S, 0.3f, -4f, 0f, 0f, S, 1.6f, -4f, 0f, 0f, S, 2.0f, 0f, 0f, 0f, S)
-			.rot(LEFT_ARM, 0f, 0f, 0f, -3f, S));
+			.rot(LEFT_ARM, 0f, 0f, 0f, -3f, S))
+			.picture(0.8f, -26f);
 		add(new Emote("shrug", "Shrug", Icons.SMILE, 1.4f, false)
 			.rot(RIGHT_ARM, 0f, 0f, 0f, 0f, S, 0.3f, -38f, 0f, 38f, OUT, 1.0f, -38f, 0f, 38f, S, 1.4f, 0f, 0f, 0f, S)
 			.rot(LEFT_ARM, 0f, 0f, 0f, 0f, S, 0.3f, -38f, 0f, -38f, OUT, 1.0f, -38f, 0f, -38f, S, 1.4f, 0f, 0f, 0f, S)
 			.shift(RIGHT_ARM, 0f, 0f, 0f, 0f, S, 0.3f, 0f, 1.2f, 0f, OUT, 1.0f, 0f, 1.2f, 0f, S, 1.4f, 0f, 0f, 0f, S)
 			.shift(LEFT_ARM, 0f, 0f, 0f, 0f, S, 0.3f, 0f, 1.2f, 0f, OUT, 1.0f, 0f, 1.2f, 0f, S, 1.4f, 0f, 0f, 0f, S)
-			.rot(HEAD, 0f, 0f, 0f, 0f, S, 0.3f, 4f, 12f, 12f, OUT, 1.0f, 4f, 12f, 12f, S, 1.4f, 0f, 0f, 0f, S));
+			.rot(HEAD, 0f, 0f, 0f, 0f, S, 0.3f, 4f, 12f, 12f, OUT, 1.0f, 4f, 12f, 12f, S, 1.4f, 0f, 0f, 0f, S))
+			.picture(0.6f, 0f);
 		add(new Emote("dance", "Dance", Icons.MUSIC, 1.0f, true)
 			.rot(ROOT, 0f, 0f, -12f, 0f, S, 0.5f, 0f, 12f, 0f, S, 1.0f, 0f, -12f, 0f, S)
 			.shift(ROOT, 0f, 0f, 0f, 0f, S, 0.25f, 0f, 0.07f, 0f, OUT, 0.5f, 0f, 0f, 0f, IN, 0.75f, 0f, 0.07f, 0f, OUT, 1.0f, 0f, 0f, 0f, IN)
@@ -198,12 +214,14 @@ public final class Emote {
 			.rot(LEFT_ARM, 0f, -60f, 0f, -10f, S, 0.25f, -120f, 0f, 12f, S, 0.5f, -60f, 0f, -10f, S, 0.75f, -120f, 0f, 12f, S, 1.0f, -60f, 0f, -10f, S)
 			.rot(RIGHT_LEG, 0f, -18f, 0f, 4f, S, 0.5f, 14f, 0f, 4f, S, 1.0f, -18f, 0f, 4f, S)
 			.rot(LEFT_LEG, 0f, 14f, 0f, -4f, S, 0.5f, -18f, 0f, -4f, S, 1.0f, 14f, 0f, -4f, S)
-			.rot(HEAD, 0f, 6f, 0f, -6f, S, 0.25f, -4f, 0f, 0f, S, 0.5f, 6f, 0f, 6f, S, 0.75f, -4f, 0f, 0f, S, 1.0f, 6f, 0f, -6f, S));
+			.rot(HEAD, 0f, 6f, 0f, -6f, S, 0.25f, -4f, 0f, 0f, S, 0.5f, 6f, 0f, 6f, S, 0.75f, -4f, 0f, 0f, S, 1.0f, 6f, 0f, -6f, S))
+			.picture(0f, 0f);
 		add(new Emote("spin", "Spin", Icons.ROTATE_CCW, 1.0f, true)
 			.rot(ROOT, 0f, 0f, 0f, 0f, 0, 1.0f, 0f, 360f, 0f, 0)
 			.shift(ROOT, 0f, 0f, 0.05f, 0f, S, 0.5f, 0f, 0.1f, 0f, S, 1.0f, 0f, 0.05f, 0f, S)
 			.rot(RIGHT_ARM, 0f, -8f, 0f, 88f, S, 0.5f, 8f, 0f, 80f, S, 1.0f, -8f, 0f, 88f, S)
 			.rot(LEFT_ARM, 0f, 8f, 0f, -88f, S, 0.5f, -8f, 0f, -80f, S, 1.0f, 8f, 0f, -88f, S)
-			.rot(HEAD, 0f, -12f, 0f, 0f, S));
+			.rot(HEAD, 0f, -12f, 0f, 0f, S))
+			.picture(0.08f, 0f);
 	}
 }

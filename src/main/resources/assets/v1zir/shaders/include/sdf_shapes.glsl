@@ -80,6 +80,37 @@ float v1zirJoinedDistance(vec2 p, vec4 shape, int m) {
 	return v1zirSmoothMin(pill, bubble, float(m - 80) * 0.25);
 }
 
+// A piece of a ring (Render2D.arc, arcGlass): shape.x the ring's outer radius, width its thickness, from twelve o'clock
+// clockwise over shape.w degrees. Its ends are round (the degrees are between their centres) with corner 0, else cut
+// straight (at those degrees) with corners of that radius, bent along the ring.
+float v1zirArcDistance(vec2 p, vec4 shape, float width, float corner) {
+	float aperture = radians(clamp(shape.w, 0.0, 360.0)) * 0.5;
+	float ra = shape.x - width * 0.5;
+	// Turned so that the middle of the piece is straight up.
+	vec2 q = vec2(p.x, -p.y);
+	q = vec2(q.x * cos(aperture) - q.y * sin(aperture), q.x * sin(aperture) + q.y * cos(aperture));
+	q.x = abs(q.x);
+	if (corner > 0.0) return v1zirRoundBox(vec2(atan(q.x, q.y) * ra, length(q) - ra), vec2(aperture * ra, width * 0.5), corner);
+	vec2 sc = vec2(sin(aperture), cos(aperture));
+	return (sc.y * q.x > sc.x * q.y ? length(q - sc * ra) : abs(length(q) - ra)) - width * 0.5;
+}
+
+// The emote wheel (Render2D.wheel, wheelGlass): a ring (shape.x its outer radius, shape.z its thickness) round a disc
+// (shape.w its radius). Where they come near each other they melt into one, as the ring does on its way out of the disc
+// when the wheel opens; and with drop above 0 the disc reaches out towards twelve o'clock, at 1 up to the ring.
+float v1zirWheelDistance(vec2 p, vec4 shape, float drop) {
+	float l = length(p);
+	float inner = shape.x - shape.z;
+	float ring = abs(l - inner - shape.z * 0.5) - shape.z * 0.5;
+	float disc = l - shape.w;
+	if (drop > 0.0) {
+		float r = shape.w * 0.2;
+		float at = mix(shape.w - 2.4 * r, inner - r - 3.0, drop);
+		disc = v1zirSmoothMin(disc, length(p - vec2(0.0, -at)) - r, 1.4 * r);
+	}
+	return v1zirSmoothMin(disc, ring, 10.0);
+}
+
 // Distance to the shape described by the vertex data; corner mask bits: 1 TL, 2 TR, 4 BR, 8 BL (0 = all); 16 and up
 // are the melted shapes above.
 float v1zirShapeDistance(vec2 p, vec4 shape, float mask) {

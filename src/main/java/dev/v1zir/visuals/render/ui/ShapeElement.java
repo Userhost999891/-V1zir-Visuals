@@ -32,6 +32,8 @@ public record ShapeElement(
 	public static final int SHADOW = 2;
 	/** A ring swept clockwise from twelve o'clock over softness degrees (Render2D.arc). */
 	public static final int ARC = 3;
+	/** The emote wheel: a ring round a disc, melted together where they come near (Render2D.wheel). */
+	public static final int WHEEL = 4;
 	/** Flag: fine static grain over the fill (the matte surface of panels and cards). */
 	public static final int MATTE = 8;
 	/** Flag: the shape catches the soft light that follows the cursor (FrameUniforms.cursor). */

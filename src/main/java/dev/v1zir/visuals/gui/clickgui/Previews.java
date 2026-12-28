@@ -24,7 +24,7 @@ import org.joml.Vector3f;
  * it, and the game's animals. Each picture gets its own rotations, as the GUI draws them later in the frame. Render
  * thread only.
  */
-final class Previews {
+public final class Previews {
 	private static final float DEG = (float) (Math.PI / 180.0);
 
 	private Previews() {
@@ -35,7 +35,7 @@ final class Previews {
 	 * degrees from above: drawn as model if one is given (a character or a model pet), doing the emote pose if one is
 	 * given, ticks into its animations, walking (0..1) or swinging (0..1). False when there is no player (no world).
 	 */
-	static boolean player(DrawContext ctx, float x, float y, float w, float h, float yaw, float pitch, float fill, @Nullable ModelAsset model,
+	public static boolean player(DrawContext ctx, float x, float y, float w, float h, float yaw, float pitch, float fill, @Nullable ModelAsset model,
 						  @Nullable EmotePose emote, float ticks, float walk, float swing) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null) return false;

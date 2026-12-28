@@ -207,6 +207,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -3297,11 +3298,19 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.setScreen(() -> new EmoteWheelScreen(0));
 		context.waitTicks(15);
 		context.takeScreenshot("emote-wheel");
-		// Pointing at the pill at three o'clock: it lifts out, and the player does its emote in the middle.
+		// Pointing at three o'clock: the tile lies there, and the player does its emote in the middle.
 		context.getInput().setCursorPos(860, 360);
 		context.waitTicks(12);
 		context.takeScreenshot("emote-wheel-hover");
-		context.setScreen(() -> null);
+		// A click plays it, its number stops it again; the wheel closes each time.
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTick();
+		playing(context, "cheer");
+		context.setScreen(() -> new EmoteWheelScreen(0));
+		context.waitTicks(2);
+		context.getInput().pressKey(GLFW.GLFW_KEY_3);
+		context.waitTick();
+		playing(context, null);
 		// Every emote, caught where its arms come closest to the body: the wave out at the side, the clap as the hands
 		// meet, the cheer at the top, the bow halfway down, the salute held at the brow, the shrug held.
 		String[][] moments = {{"wave", "12"}, {"clap", "15"}, {"cheer", "8"}, {"bow", "8"}, {"salute", "20"}, {"shrug", "14"},
@@ -3319,6 +3328,15 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			client.options.setPerspective(Perspective.FIRST_PERSON);
 		});
 		context.waitTicks(5);
+	}
+
+	/** Checks that the wheel has closed and this emote plays (null: none). */
+	private static void playing(ClientGameTestContext context, String id) {
+		String is = context.computeOnClient(client -> {
+			if (client.currentScreen != null) throw new AssertionError("The emote wheel is still open");
+			return EmotePlayer.current() == null ? null : EmotePlayer.current().id;
+		});
+		if (!Objects.equals(is, id)) throw new AssertionError("The emote " + id + " should play, not " + is);
 	}
 
 	/** The in-game relay of the Shared Looks steps. */

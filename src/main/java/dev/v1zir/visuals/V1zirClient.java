@@ -13,6 +13,7 @@ import dev.v1zir.visuals.gui.clickgui.ClickGuiScreen;
 import dev.v1zir.visuals.chat.Messages;
 import dev.v1zir.visuals.look.Looks;
 import dev.v1zir.visuals.command.AvCommand;
+import dev.v1zir.visuals.gui.emote.EmoteWheelScreen;
 import dev.v1zir.visuals.gui.hud.HudRenderer;
 import dev.v1zir.visuals.gui.menu.PauseMenu;
 import dev.v1zir.visuals.gui.menu.WorldMenus;
@@ -73,6 +74,7 @@ public final class V1zirClient implements ClientModInitializer {
 		MessagesUi.register();
 		WorldMenus.register();
 		PauseMenu.register();
+		EmoteWheelScreen.register();
 		// The cobweb's model, wrapped so Cobwebs can draw it translucent (it stays vanilla's while the module is off).
 		ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) ->
 			context.state().isOf(Blocks.COBWEB) ? new CobwebModel(model) : model));

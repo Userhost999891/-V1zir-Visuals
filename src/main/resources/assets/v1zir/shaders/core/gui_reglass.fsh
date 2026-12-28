@@ -56,6 +56,11 @@ float rimProfile(float d, float range, float hardness) {
 	return clamp(pow(max(1.0 + d / 1500.0 * pow(500.0 / range, 2.0) + hardness, 0.0), 5.0), 0.0, 1.0);
 }
 
+// The shapes that are parts of a circle and may be turned (Render2D.arcGlass and wheelGlass).
+float roundDistance(vec2 at, bool wheel) {
+	return wheel ? v1zirWheelDistance(at, shape, style.z / 100.0) : v1zirArcDistance(at, shape, shape.z, style.z * 0.5);
+}
+
 // How frosted the glass is here: 0 is ReGlass's clear glass, 1 shows only the blurred world.
 float frosted = 0.0;
 
@@ -77,8 +82,27 @@ void main() {
 	float rimFrost = 0.62;
 	float hover = 0.0;
 	float focus = 0.0;
+	// Half of the glass's narrower side.
+	float side = min(b.x, b.y);
 	vec3 g;
-	if (style.y > 127.5) {
+	if (style.y > 143.5) {
+		// A piece of a ring (from 144) or the emote wheel (from 160), the mode past that how frosted it is. They may be
+		// turned: how the shape's own space runs across the screen says where up is.
+		bool wheel = style.y > 159.5;
+		frost = (style.y - (wheel ? 160.0 : 144.0)) / 7.0;
+		vec2 ax = dFdx(localPos);
+		vec2 ay = dFdy(localPos);
+		float unitSquared = max(dot(ax, ax), 1e-8);
+		float pixels = inversesqrt(unitSquared);
+		vec2 n = vec2(
+			roundDistance(localPos + vec2(0.4, 0.0), wheel) - roundDistance(localPos - vec2(0.4, 0.0), wheel),
+			roundDistance(localPos + vec2(0.0, 0.4), wheel) - roundDistance(localPos - vec2(0.0, 0.4), wheel)) / 0.8;
+		// Shorter where two shapes melt together: the surface is flat there and has no rim to catch the light.
+		g = vec3(roundDistance(localPos, wheel) * pixels, vec2(dot(ax, n), dot(ay, n)) * pixels);
+		p = vec2(dot(ax, localPos), dot(ay, localPos)) / unitSquared;
+		b = vec2(shape.x * pixels);
+		side = 0.5 * shape.z * pixels;
+	} else if (style.y > 127.5) {
 		// Two shapes melted into one (a panel with its tab, the island with its bubble; Render2D.meltedGlass): the mask is
 		// the shape's, softness its other width, the mode past 128 how frosted it is.
 		frost = (style.y - 128.0) / 7.0;
@@ -111,8 +135,8 @@ void main() {
 	if (body <= 0.0) discard;
 
 	vec2 normal = g.yz;
-	float nlen = length(normal);
-	if (nlen > 1e-6) normal /= nlen;
+	float nlen = min(length(normal), 1.0);
+	if (nlen > 1e-6) normal = normalize(normal);
 	vec2 frag = gl_FragCoord.xy;
 
 	// Refraction: a ray through a rounded glass edge REF_THICKNESS deep is bent in towards the middle, the more the
@@ -120,7 +144,6 @@ void main() {
 	// scale, and is no wider than leaves a small one (a slot, a chat bubble) a calm middle.
 	float nmerged = -merged;
 	float unit = max(scale * 0.5, 1.0);
-	float side = min(b.x, b.y);
 	float thickness = frost > 0.0 ? min(REF_THICKNESS * unit, 0.55 * side) : REF_THICKNESS;
 	float xR = 1.0 - nmerged / thickness;
 	float thetaI = asin(clamp(xR * xR, 0.0, 1.0));
@@ -164,7 +187,7 @@ void main() {
 		float line = 1.0 - smoothstep(0.0, 1.5 * unit, abs(merged + 0.9 * unit));
 		float facing = dot(normal, vec2(-0.42, 0.907));
 		float light = 0.12 + 0.62 * pow(max(facing, 0.0), 2.5) + 0.36 * pow(max(-facing, 0.0), 2.5);
-		col += (1.0 - col) * line * light * lit;
+		col += (1.0 - col) * line * light * lit * nlen * nlen;
 	}
 
 	// Hover: the glass lights up, most along its rim, which bends a little more and splits its colours along itself.
