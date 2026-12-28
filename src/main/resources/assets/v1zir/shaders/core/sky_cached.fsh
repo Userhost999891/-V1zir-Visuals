@@ -50,5 +50,6 @@ void main() {
 		vec3 stars = vCrispStars(d, dx, dy, Timing.x, density) * tint * (weight * exposure * Settings.x);
 		col += vToDisplay(vAces(stars));
 	}
+	col = vHaze(col, d);
 	fragColor = vec4(clamp(col + vUpsampleDither(gl_FragCoord.xy), 0.0, 1.0), 1.0);
 }

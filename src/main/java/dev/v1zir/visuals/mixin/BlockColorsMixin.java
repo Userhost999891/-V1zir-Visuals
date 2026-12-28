@@ -1,6 +1,6 @@
 package dev.v1zir.visuals.mixin;
 
-import dev.v1zir.visuals.module.impl.visuals.WinterModule;
+import dev.v1zir.visuals.render.winter.SnowCover;
 import net.minecraft.block.Block;
 import net.minecraft.block.LeavesBlock;
 import net.minecraft.client.color.block.BlockColorProvider;
@@ -27,7 +27,7 @@ public abstract class BlockColorsMixin {
 			if (vanilla == null) continue;
 			colors.registerColorProvider((state, world, pos, tintIndex) -> {
 				int color = vanilla.getColor(state, world, pos, tintIndex);
-				return WinterModule.frostsLeaves() && color != -1 ? frost(color) : color;
+				return SnowCover.frostsLeaves() && color != -1 ? frost(color) : color;
 			}, block);
 		}
 	}

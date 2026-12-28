@@ -9,4 +9,5 @@ layout(std140) uniform SkyParams {
 	vec4 Settings;
 	vec4 Camera;
 	vec4 Extra;
+	vec4 Haze;
 };

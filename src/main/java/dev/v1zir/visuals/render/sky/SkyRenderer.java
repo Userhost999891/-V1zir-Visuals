@@ -14,10 +14,15 @@ import dev.v1zir.visuals.render.Fullscreen;
 import dev.v1zir.visuals.render.V1zirPipelines;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.LightType;
+import net.minecraft.world.World;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
+import org.joml.Vector3fc;
+import org.joml.Vector4f;
 
 import java.util.OptionalInt;
 
@@ -30,6 +35,7 @@ public final class SkyRenderer {
 	private static final float CACHE_MAX_ZOOM = 1.6f;
 	private static final Matrix4f VIEW = new Matrix4f();
 	private static final Matrix4f PROJECTION = new Matrix4f();
+	private static final Vector4f FOG = new Vector4f();
 	// The inverse is taken in double: the float inverse of a perspective matrix is too imprecise.
 	private static final Matrix4d INVERSE = new Matrix4d();
 	private static final SkyUniforms.Data DATA = new SkyUniforms.Data();
@@ -39,10 +45,11 @@ public final class SkyRenderer {
 	private SkyRenderer() {
 	}
 
-	/** Called at the start of WorldRenderer#render with the matrices vanilla uses for the frame. */
-	public static void captureMatrices(Matrix4f view, Matrix4f projection) {
+	/** Called at the start of WorldRenderer#render with the matrices vanilla uses for the frame and its fog's colour. */
+	public static void captureFrame(Matrix4f view, Matrix4f projection, Vector4f fogColor) {
 		VIEW.set(view);
 		PROJECTION.set(projection);
+		FOG.set(fogColor);
 		captured = true;
 	}
 
@@ -66,9 +73,35 @@ public final class SkyRenderer {
 		return sky != null && sky.hideVanillaClouds.on();
 	}
 
-	public static int fogOverride() {
+	/** The one colour the drawn preset gives the fog, 0 when it gives none or its fog follows the time of day. */
+	public static int presetFog() {
 		ShaderSkyModule sky = module();
 		return sky != null ? sky.fogColor() : 0;
+	}
+
+	/** The fog's colour under the sky that is drawn, 0 to keep the game's. */
+	public static int fogOverride(ClientWorld world, Camera camera, float tickDelta) {
+		ShaderSkyModule sky = module();
+		if (sky == null) return 0;
+		SkyPreset preset = sky.currentPreset();
+		boolean follows = SkyHorizon.knows(preset) && (preset == SkyPreset.WINTER || sky.syncFog.on())
+			&& world.getRegistryKey() == World.OVERWORLD;
+		if (!follows) return sky.fogColor();
+		ShaderSkyModule.fillSun(DATA, world.getTimeOfDay(), tickDelta);
+		// As the game's own fog, warmer looking towards the sun low over the horizon.
+		Vector3fc forward = camera.getHorizontalPlane();
+		float flat = (float) Math.sqrt((forward.x() * forward.x() + forward.z() * forward.z()) * (DATA.sunDir.x * DATA.sunDir.x + DATA.sunDir.z * DATA.sunDir.z));
+		float towards = flat < 1.0e-4f ? 0.5f : 0.5f + 0.5f * (forward.x() * DATA.sunDir.x + forward.z() * DATA.sunDir.z) / flat;
+		return SkyHorizon.color(preset, DATA.sunDir.y, towards, world.getRainGradient(tickDelta), world.getThunderGradient(tickDelta));
+	}
+
+	/** Whether the sky goes over into the fog at the horizon: with the presets that have a bright one. */
+	private static boolean hazy(ShaderSkyModule sky) {
+		return switch (sky.currentPreset()) {
+			case WINTER, REALISTIC -> true;
+			case SUNSET, CUSTOM -> sky.syncFog.on();
+			default -> false;
+		};
 	}
 
 	/** Overworld sky. Returns true when vanilla's sky disc should be skipped. */
@@ -116,6 +149,7 @@ public final class SkyRenderer {
 			Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
 			sky.fill(DATA, mc.world, tickDelta, cam.x, cam.y, cam.z);
 			DATA.invViewProj.set(INVERSE.set(PROJECTION).mul(VIEW).invert());
+			DATA.haze.set(FOG.x, FOG.y, FOG.z, mc.world.getRegistryKey() == World.OVERWORLD && hazy(sky) ? 1f : 0f);
 			GpuBufferSlice params = SkyUniforms.write(DATA);
 			GpuTextureView color = RenderSystem.outputColorTextureOverride != null
 				? RenderSystem.outputColorTextureOverride

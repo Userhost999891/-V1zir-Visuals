@@ -14,6 +14,7 @@
 //    Camera   xyz = camera position (blocks), w = preset index
 //    Extra    x = horizon fade (1 = fade below horizon), y = clouds enabled,
 //             z = vanilla sun & moon (1 = do not draw ours), w = dither seed
+//    Haze     rgb = the fog over the land as shown, a = how much of it the sky takes on at the horizon
 // ============================================================================
 
 #define V_PI 3.14159265359
@@ -31,6 +32,14 @@
 #define PRESET_PLASMA 9
 #define PRESET_LAGOON 10
 #define PRESET_WINTER 11
+
+// The haze over the land: towards the horizon the sky goes over into the fog's colour, and below it there is only fog, so
+// the edge of the world, all fog there, never shows against the sky. Applied to the picture on screen, not to what is cached.
+vec3 vHaze(vec3 col, vec3 rd) {
+	float up = max(rd.y, 0.0);
+	float low = up / 0.075;
+	return mix(col, Haze.rgb, Haze.a * (0.7 * exp(-low * low) + 0.3 * exp(-up / 0.11)));
+}
 
 // ---------------------------------------------------------------------------
 //  Hashing & noise (sine-free hashes keep the patterns stable on every GPU)

@@ -30,10 +30,9 @@ import dev.v1zir.visuals.optimize.ThreadTuning;
 import dev.v1zir.visuals.render.Reflections;
 import dev.v1zir.visuals.render.SurfaceMap;
 import dev.v1zir.visuals.render.font.GlyphWarmup;
-import dev.v1zir.visuals.render.winter.Canopy;
+import dev.v1zir.visuals.render.winter.SnowCover;
 import dev.v1zir.visuals.render.V1zirPipelines;
 import dev.v1zir.visuals.render.world.CobwebModel;
-import dev.v1zir.visuals.render.world.SnowBuriedModel;
 import dev.v1zir.visuals.render.world.Effects;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
@@ -65,20 +64,14 @@ public final class V1zirClient implements ClientModInitializer {
 		HudRenderer.register();
 		// /av: the Speedrun Timer's start, stop and restart.
 		AvCommand.register();
-		// A chunk that arrives is written into the surface maps at once (Winter's snow lies on it from its first frame),
-		// and the ground under its leaves is worked out anew.
-		ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
-			Canopy.forget(chunk);
-			SurfaceMap.chunkLoaded(world, chunk);
-		});
+		// A chunk that arrives is written into the surface maps at once.
+		ClientChunkEvents.CHUNK_LOAD.register(SurfaceMap::chunkLoaded);
+		// Winter's lying snow, built into the chunks.
+		SnowCover.register();
 		MessagesUi.register();
 		// The cobweb's model, wrapped so Cobwebs can draw it translucent (it stays vanilla's while the module is off).
-		// Grass and the like, wrapped so Winter's snow can bury them.
-		ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) -> {
-			if (context.state().isOf(Blocks.COBWEB)) return new CobwebModel(model);
-			if (SnowBuriedModel.buries(context.state())) return new SnowBuriedModel(model);
-			return model;
-		}));
+		ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) ->
+			context.state().isOf(Blocks.COBWEB) ? new CobwebModel(model) : model));
 		// Cosmetics and the model pets ride on the player model as more features of the player renderers.
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			if (entityType == EntityType.PLAYER && renderer instanceof PlayerEntityRenderer<?> players) {
@@ -101,6 +94,7 @@ public final class V1zirClient implements ClientModInitializer {
 				client.setScreen(MainMenus.create());
 			}
 			ModuleManager.tick();
+			SnowCover.tick(client);
 			// New background threads (pools start them as needed) get their priority every ten seconds.
 			if (++threadTicks % 200 == 0) ThreadTuning.apply();
 			Reflections.tick(client);

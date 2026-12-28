@@ -11,7 +11,7 @@ import dev.v1zir.visuals.render.Reflections;
 import dev.v1zir.visuals.render.SurfaceMap;
 import dev.v1zir.visuals.render.cosmetic.CosmeticsFeature;
 import dev.v1zir.visuals.render.sky.SkyRenderer;
-import dev.v1zir.visuals.render.world.SnowBuriedModel;
+import dev.v1zir.visuals.render.winter.SnowCover;
 import dev.v1zir.visuals.render.world.WorldEffectRenderer;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.RenderTickCounter;
@@ -49,17 +49,20 @@ public abstract class WorldRendererMixin {
 	private void v1zir$captureMatrices(CallbackInfo ci,
 									   @Local(argsOnly = true, ordinal = 0) Matrix4f positionMatrix,
 									   @Local(argsOnly = true, ordinal = 1) Matrix4f projectionMatrix) {
-		SkyRenderer.captureMatrices(positionMatrix, projectionMatrix);
 		WorldEffectRenderer.captureMatrices(positionMatrix, projectionMatrix);
 	}
 
-	/** Reflections reconstruct positions with the same matrices and fall back to the fog colour (the Vector4f argument). */
+	/**
+	 * Reflections reconstruct positions with the same matrices and fall back to the fog colour (the Vector4f argument); the
+	 * shader sky goes over into it at the horizon.
+	 */
 	@Inject(method = "render", at = @At("HEAD"))
 	private void v1zir$captureReflections(CallbackInfo ci,
 										  @Local(argsOnly = true, ordinal = 0) Matrix4f positionMatrix,
 										  @Local(argsOnly = true, ordinal = 1) Matrix4f projectionMatrix,
 										  @Local(argsOnly = true) Vector4f fogColor) {
 		Reflections.captureFrame(positionMatrix, projectionMatrix, fogColor);
+		SkyRenderer.captureFrame(positionMatrix, projectionMatrix, fogColor);
 	}
 
 	/** The world is fully rendered: reflections and wetness first, then the 3D effects on top, depth tested. */
@@ -94,13 +97,14 @@ public abstract class WorldRendererMixin {
 	 */
 	@Inject(method = "drawBlockOutline", at = @At("HEAD"), cancellable = true)
 	private void v1zir$blockOutline(CallbackInfo ci) {
-		if (SnowBuriedModel.targetBuried() || BlockHighlightModule.replacesOutline()) ci.cancel();
+		if (SnowCover.targetBuried() || BlockHighlightModule.replacesOutline()) ci.cancel();
 	}
 
 	/** Winter's snow and the reflections know of a block changing at once (SurfaceMap), not a moment later. */
 	@Inject(method = "updateBlock", at = @At("TAIL"))
 	private void v1zir$blockChanged(BlockView world, BlockPos pos, BlockState oldState, BlockState newState, int flags, CallbackInfo ci) {
 		SurfaceMap.blockChanged(pos, newState);
+		SnowCover.blockChanged(pos);
 	}
 
 	@Inject(method = "renderBlockDamage", at = @At("HEAD"), cancellable = true)

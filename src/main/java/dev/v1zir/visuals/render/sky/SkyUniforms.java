@@ -15,6 +15,7 @@ public final class SkyUniforms {
 		.putMat4f()
 		.putVec4().putVec4().putVec4().putVec4()
 		.putVec4().putVec4().putVec4().putVec4()
+		.putVec4()
 		.get();
 
 	private static DynamicUniformStorage<Data> storage;
@@ -42,6 +43,8 @@ public final class SkyUniforms {
 		public final Vector4f settings = new Vector4f(1, 0.45f, 1, 1);
 		public final Vector4f camera = new Vector4f();
 		public final Vector4f extra = new Vector4f(1, 1, 0, 0);
+		/** The fog the sky goes over into towards the horizon and below it: rgb as shown, a = how much (0: none, as in menus). */
+		public final Vector4f haze = new Vector4f();
 
 		/** Copies every field of another instance. */
 		public Data set(Data other) {
@@ -54,6 +57,7 @@ public final class SkyUniforms {
 			settings.set(other.settings);
 			camera.set(other.camera);
 			extra.set(other.extra);
+			haze.set(other.haze);
 			return this;
 		}
 
@@ -68,7 +72,8 @@ public final class SkyUniforms {
 				.putVec4(colorB)
 				.putVec4(settings)
 				.putVec4(camera)
-				.putVec4(extra);
+				.putVec4(extra)
+				.putVec4(haze);
 		}
 
 		@Override

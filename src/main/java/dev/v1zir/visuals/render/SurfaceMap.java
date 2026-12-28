@@ -6,22 +6,14 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import it.unimi.dsi.fastutil.objects.Reference2ByteOpenHashMap;
-import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import dev.v1zir.visuals.render.winter.Canopy;
 import net.minecraft.world.Heightmap;
-import net.minecraft.world.LightType;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
 import org.lwjgl.system.MemoryUtil;
@@ -35,9 +27,7 @@ import java.nio.ByteBuffer;
  * inside the window.
  * <ul>
  *   <li>Columns, 128 x 128: the first free Y above the highest motion-blocking block (where rain
- *   stops) in R and G, that block's material in B's low three bits and, while Winter's snow lies on a column topped
- *   with leaves, how many blocks below its top the ground under them is in B's high five bits; alpha 0 marks columns
- *   not known yet.</li>
+ *   stops) in R and G, that block's material in B; alpha 0 marks columns not known yet.</li>
  *   <li>Materials, 64 x 32 x 64 blocks: one material byte per block, four Y layers per RGBA texel,
  *   the eight tiles of four layers stacked vertically. Kept only while Block Reflection is on.</li>
  *   <li>Far columns, 512 x 512, like the columns but out to the edge of a 16 chunk view, so water far
@@ -45,10 +35,6 @@ import java.nio.ByteBuffer;
  *   is on. Alpha holds bits 9 to 11 of the block's x and z besides the known flag, so a texel still
  *   holding the column from the other side of the window (the camera moved since it was refreshed) is
  *   told apart and not trusted.</li>
- *   <li>Snow, 128 x 128 like the columns, kept while Winter's snow lies (render/winter/SnowLayer): in R
- *   the height in sixteenths at which snow lies on the column's top block (0 where its top is not flat
- *   and whole, or is water), in G the block light above it, in B 1 for leaves and 2 for something hot that
- *   melts any snow (fire, a campfire, magma, lava, a lit furnace); alpha 0 where not known.</li>
  * </ul>
  */
 public final class SurfaceMap {
@@ -84,13 +70,7 @@ public final class SurfaceMap {
 
 	private static final BlockPos.Mutable POS = new BlockPos.Mutable();
 	private static final Reference2ByteOpenHashMap<BlockState> MATERIALS = new Reference2ByteOpenHashMap<>();
-	private static final Reference2ByteOpenHashMap<BlockState> SNOW_TOPS = new Reference2ByteOpenHashMap<>();
 	private static ByteBuffer columns;
-	private static ByteBuffer snow;
-	private static GpuTexture snowTexture;
-	private static GpuTextureView snowView;
-	/** The snow rows are refreshed and sent with the columns (Winter's snow lies). */
-	private static boolean snowKept;
 	private static ByteBuffer far;
 	private static ByteBuffer grid;
 	private static GpuTexture columnTexture;
@@ -126,17 +106,15 @@ public final class SurfaceMap {
 
 	static {
 		MATERIALS.defaultReturnValue((byte) -1);
-		SNOW_TOPS.defaultReturnValue((byte) -1);
 	}
 
 	private SurfaceMap() {
 	}
 
-	/** Refreshes the next rows around the camera block; materials only when the grid is needed, snow when it lies. */
-	public static void tick(ClientWorld w, int x, int y, int z, boolean materials, boolean snowLayer) {
+	/** Refreshes the next rows around the camera block; materials only when the grid is needed. */
+	public static void tick(ClientWorld w, int x, int y, int z, boolean materials) {
 		if (columns == null) {
 			columns = MemoryUtil.memCalloc(COLUMNS * COLUMNS * 4);
-			snow = MemoryUtil.memCalloc(COLUMNS * COLUMNS * 4);
 			grid = MemoryUtil.memCalloc(GRID * GRID * LAYERS);
 			far = MemoryUtil.memCalloc(FAR * FAR * 4);
 		}
@@ -145,7 +123,6 @@ public final class SurfaceMap {
 			live = true;
 			world = w;
 			MemoryUtil.memSet(columns, 0);
-			MemoryUtil.memSet(snow, 0);
 			MemoryUtil.memSet(grid, 0);
 			dirtyBands = (1 << COLUMNS / BAND) - 1;
 			dirtyTiles = (1 << LAYERS / 4) - 1;
@@ -157,22 +134,15 @@ public final class SurfaceMap {
 		if (!fresh && materials && (x != lastX || y != lastY || z != lastZ)) revealLayers(lastX, lastY, lastZ, x, y, z);
 		if (!fresh && (x != lastX || z != lastZ)) {
 			revealColumns(lastX, lastZ, x, z);
-			// The far map too: flying fast, the trees and ground ahead have their snow as soon as they are in reach,
-			// instead of when the far refresh comes round to them (seconds later).
+			// The far map too: flying fast, the water ahead reflects as soon as it is in reach, instead of when the far
+			// refresh comes round to it (seconds later).
 			if (farKept) revealFar(lastX, lastZ, x, z);
 		}
 		lastX = x;
 		lastY = y;
 		lastZ = z;
-		if (snowLayer && !snowKept) {
-			// Rows refreshed before the snow was wanted hold none: all of them are rewritten now.
-			MemoryUtil.memSet(snow, 0);
-			dirtyBands = (1 << COLUMNS / BAND) - 1;
-			fresh = true;
-		}
-		snowKept = snowLayer;
 		if (fresh) {
-			// Everything at once on a fresh start (a world joined, a teleport): no frame shows it without its snow.
+			// Everything at once on a fresh start (a world joined, a teleport).
 			for (int band = 0; band < COLUMNS / BAND; band++) refreshColumns(x, z);
 		} else {
 			refreshColumns(x, z);
@@ -215,11 +185,6 @@ public final class SurfaceMap {
 		return farView;
 	}
 
-	/** The snow texture (see the class comment); null until the first upload. */
-	public static GpuTextureView snow() {
-		return snowView;
-	}
-
 	/**
 	 * Sends the rows refreshed since the last frame to the GPU (render thread, once per frame).
 	 * Returns false until the map has been ticked since it was last idle.
@@ -233,8 +198,6 @@ public final class SurfaceMap {
 			gridView = RenderSystem.getDevice().createTextureView(gridTexture);
 			farTexture = RenderSystem.getDevice().createTexture("V1zir surface far columns", 15, TextureFormat.RGBA8, FAR, FAR, 1, 1);
 			farView = RenderSystem.getDevice().createTextureView(farTexture);
-			snowTexture = RenderSystem.getDevice().createTexture("V1zir surface snow", 15, TextureFormat.RGBA8, COLUMNS, COLUMNS, 1, 1);
-			snowView = RenderSystem.getDevice().createTextureView(snowTexture);
 			dirtyBands = (1 << COLUMNS / BAND) - 1;
 			dirtyTiles = (1 << LAYERS / 4) - 1;
 			dirtyFar = -1L;
@@ -248,13 +211,8 @@ public final class SurfaceMap {
 			int from = band * BAND * COLUMNS * 4;
 			columns.limit(from + BAND * COLUMNS * 4).position(from);
 			encoder.writeToTexture(columnTexture, columns, NativeImage.Format.RGBA, 0, 0, 0, band * BAND, COLUMNS, BAND);
-			if (snowKept) {
-				snow.limit(from + BAND * COLUMNS * 4).position(from);
-				encoder.writeToTexture(snowTexture, snow, NativeImage.Format.RGBA, 0, 0, 0, band * BAND, COLUMNS, BAND);
-			}
 		}
 		columns.clear();
-		snow.clear();
 		for (int tile = 0; dirtyTiles != 0; tile++) {
 			if ((dirtyTiles & 1 << tile) == 0) continue;
 			dirtyTiles &= ~(1 << tile);
@@ -389,41 +347,19 @@ public final class SurfaceMap {
 		}
 	}
 
-	/** One near column (and its snow) into texel i. */
+	/** One near column into texel i. */
 	private static void nearColumn(int i, int x, int z, int bottom) {
 		// getTopY answers the bottom of the world for chunks that are not loaded.
 		int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
 		if (top <= bottom) {
 			columns.putInt(i, 0);
-			if (snowKept) snow.putInt(i, 0);
 			return;
 		}
 		int height = Math.min(top - bottom, 0xFFFF);
-		BlockState state = world.getBlockState(POS.set(x, top - 1, z));
-		byte material = classify(state);
 		columns.put(i, (byte) (height >> 8));
 		columns.put(i + 1, (byte) height);
-		columns.put(i + 2, (byte) (material | gap(material, top, x, z) << 3));
+		columns.put(i + 2, classify(world.getBlockState(POS.set(x, top - 1, z))));
 		columns.put(i + 3, (byte) 0xFF);
-		if (snowKept) {
-			byte top16 = snowTop(state, material);
-			boolean hot = (top16 & HOT) != 0;
-			int lies = top16 & 31;
-			int light = hot ? 15 : world.getLightLevel(LightType.BLOCK, POS.set(x, top, z));
-			snow.put(i, (byte) lies);
-			snow.put(i + 1, (byte) (light * 17));
-			snow.put(i + 2, (byte) (hot ? 2 : material == FOLIAGE ? 1 : 0));
-			snow.put(i + 3, (byte) 0xFF);
-		}
-	}
-
-	/**
-	 * How many blocks under the top of a column topped with leaves its ground is (0 to 31; 0 for any other column):
-	 * Winter's snow falls through the leaves and lies there too (render/winter/Canopy).
-	 */
-	private static int gap(byte material, int top, int x, int z) {
-		if (material != FOLIAGE || !snowKept) return 0;
-		return Math.max(0, Math.min(31, top - Canopy.groundTop(world, x, z)));
 	}
 
 	/**
@@ -470,18 +406,16 @@ public final class SurfaceMap {
 			return;
 		}
 		int height = Math.min(top - bottom, 0xFFFF);
-		byte material = classify(chunk.getBlockState(POS.set(x, top - 1, z)));
-		int gap = material == FOLIAGE && snowKept ? Math.max(0, Math.min(31, top - Canopy.groundTop(chunk, x, z))) : 0;
 		far.put(i, (byte) (height >> 8));
 		far.put(i + 1, (byte) height);
-		far.put(i + 2, (byte) (material | gap << 3));
+		far.put(i + 2, classify(chunk.getBlockState(POS.set(x, top - 1, z))));
 		// Known, and which 512 block tile of x and z it belongs to (bits 9 to 11).
 		far.put(i + 3, (byte) (0x80 | (x >> 9 & 7) << 3 | (z >> 9 & 7)));
 	}
 
 	/**
 	 * A chunk arrived (or was sent again): its columns are written at once wherever the maps hold them, instead of
-	 * waiting for the rolling refresh to come round to them (until then the snow and reflections left it out).
+	 * waiting for the rolling refresh to come round to them (until then the reflections left it out).
 	 */
 	public static void chunkLoaded(ClientWorld w, WorldChunk chunk) {
 		if (!live || w != world || columns == null) return;
@@ -507,8 +441,8 @@ public final class SurfaceMap {
 
 	/**
 	 * A block changed (broken, placed, a door opened, leaves gone): its column, near and far, and its cell of the
-	 * material grid are written now instead of when the refreshes come round to them, so the snow never lies for a
-	 * moment where a block was (or under one just placed). Main thread, as the game's own change is.
+	 * material grid are written now instead of when the refreshes come round to them. Main thread, as the game's own
+	 * change is.
 	 */
 	public static void blockChanged(BlockPos pos, BlockState state) {
 		if (!live || world == null || columns == null) return;
@@ -538,9 +472,8 @@ public final class SurfaceMap {
 
 	/**
 	 * The material grid's blocks that came into it as the camera moved, written now: its columns along the side moved
-	 * to (every layer of them) and its layers above or below. Flying fast, the rolling refresh (two layers a tick) fell
-	 * behind, and the grid, which wraps round, still held the blocks of 64 back: water read as ground took snow for a
-	 * moment, and ground read as air or water showed grass in stripes.
+	 * to (every layer of them) and its layers above or below. Flying fast, the rolling refresh (two layers a tick) falls
+	 * behind, and the grid, which wraps round, would still hold the blocks of 64 back.
 	 */
 	private static void revealLayers(int ox, int oy, int oz, int x, int y, int z) {
 		int half = GRID / 2;
@@ -647,43 +580,6 @@ public final class SurfaceMap {
 			MATERIALS.put(state, material);
 		}
 		return material;
-	}
-
-	/** In snowTop's answer: the state is hot and melts any snow on it. */
-	private static final int HOT = 32;
-
-	/**
-	 * Sixteenths of a block at which snow lies on top of the state (1 to 16): 0 where its top is not flat and whole
-	 * (stairs, fences, plants, torches) or where there is water or lava; HOT added for fire, campfires, magma, lava and
-	 * a lit furnace, on which no snow lies at all. Worked out once per state (POS must hold a position of it).
-	 */
-	private static byte snowTop(BlockState state, byte material) {
-		byte top = SNOW_TOPS.getByte(state);
-		if (top < 0) {
-			top = flatTop(state, material);
-			SNOW_TOPS.put(state, top);
-		}
-		return top;
-	}
-
-	private static byte flatTop(BlockState state, byte material) {
-		if (material == LAVA || state.isIn(BlockTags.FIRE) || state.isIn(BlockTags.CAMPFIRES) || state.isOf(Blocks.MAGMA_BLOCK)
-			|| state.getBlock() instanceof AbstractFurnaceBlock && state.getOrEmpty(AbstractFurnaceBlock.LIT).orElse(false)) {
-			return (byte) HOT;
-		}
-		if (material == AIR || material == WATER) return 0;
-		VoxelShape shape = state.getOutlineShape(world, POS);
-		if (shape.isEmpty()) return 0;
-		double max = shape.getMax(Direction.Axis.Y);
-		if (max > 1.0001) return 0;
-		// The whole square at the top, or the snow would hang over nothing.
-		double area = 0.0;
-		for (Box box : shape.getBoundingBoxes()) {
-			if (box.maxY < max - 1.0e-4) continue;
-			area += Math.max(0.0, Math.min(box.maxX, 1.0) - Math.max(box.minX, 0.0)) * Math.max(0.0, Math.min(box.maxZ, 1.0) - Math.max(box.minZ, 0.0));
-		}
-		if (area < 0.97) return 0;
-		return (byte) Math.max(1, Math.min(16, Math.round(max * 16.0)));
 	}
 
 	private static byte material(BlockState state) {

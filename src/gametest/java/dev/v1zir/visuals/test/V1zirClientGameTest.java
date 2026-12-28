@@ -278,6 +278,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			emotes(context, singleplayer);
 			sharedLooks(context, singleplayer);
 			winter(context, singleplayer);
+			lyingSnow(context, singleplayer, "winter-");
 			cobwebs(context, singleplayer, "");
 			packs(context, singleplayer);
 			reflections(context, singleplayer);
@@ -3603,7 +3604,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		bench(context, "winter-off");
 		context.runOnClient(client -> ModuleManager.get(WinterModule.class).setEnabled(true, false));
-		// The block columns the snow cover reads are complete after 16 ticks. Measured with the sky cache, as in play.
+		// The chunks round the player are built again with the snow on them, some every tick. Measured with the sky cache, as in play.
 		context.waitTicks(30);
 		bench(context, "winter-on");
 		// The festive sky drawn straight away for the pictures: the sky cache takes two refreshes to show a new preset,
@@ -3732,6 +3733,73 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			cosmetics.cape.reset();
 		});
 		context.waitTicks(5);
+	}
+
+	/**
+	 * Winter's lying snow is built into the chunks' own meshes: with Winter on, the ground ahead is white, with it off again
+	 * none of it stays, and under a roof there never is any. Told by the share of white in the pictures, and run with the
+	 * game's renderer and with Sodium.
+	 */
+	private static void lyingSnow(ClientGameTestContext context, TestSingleplayerContext singleplayer, String prefix) {
+		singleplayer.getServer().runCommand("time set 3500");
+		singleplayer.getServer().runCommand("execute as @a at @s positioned over world_surface run tp @s ~ ~ ~ 0 50");
+		// Level grass, a mound with a step on it, and a roof beside it.
+		for (String command : List.of(
+			"execute as @a at @s run fill ~-6 ~ ~-2 ~6 ~5 ~12 minecraft:air",
+			"execute as @a at @s run fill ~-6 ~-1 ~-2 ~6 ~-1 ~12 minecraft:grass_block",
+			"execute as @a at @s run fill ~-3 ~ ~5 ~3 ~ ~9 minecraft:grass_block",
+			"execute as @a at @s run fill ~-1 ~1 ~6 ~1 ~1 ~8 minecraft:grass_block")) {
+			singleplayer.getServer().runCommand(command);
+		}
+		boolean hud = context.computeOnClient(client -> {
+			boolean hidden = client.options.hudHidden;
+			client.options.hudHidden = true;
+			WinterModule winter = ModuleManager.get(WinterModule.class);
+			winter.setEnabled(false, false);
+			winter.snow.set(false);
+			winter.lights.set(false);
+			winter.frost.set(false);
+			return hidden;
+		});
+		context.waitTicks(30);
+		double before = whiteShare(context.takeScreenshot(prefix + "lying-snow-off"));
+		context.runOnClient(client -> ModuleManager.get(WinterModule.class).setEnabled(true, false));
+		context.waitTicks(30);
+		double lying = whiteShare(context.takeScreenshot(prefix + "lying-snow"));
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-6 ~4 ~-2 ~6 ~4 ~12 minecraft:glass");
+		context.waitTicks(30);
+		double roofed = whiteShare(context.takeScreenshot(prefix + "lying-snow-roof"));
+		singleplayer.getServer().runCommand("execute as @a at @s run fill ~-6 ~4 ~-2 ~6 ~4 ~12 minecraft:air");
+		context.runOnClient(client -> ModuleManager.get(WinterModule.class).setEnabled(false, false));
+		context.waitTicks(30);
+		double after = whiteShare(context.takeScreenshot(prefix + "lying-snow-melted"));
+		context.runOnClient(client -> {
+			client.options.hudHidden = hud;
+			WinterModule winter = ModuleManager.get(WinterModule.class);
+			winter.snow.reset();
+			winter.lights.reset();
+			winter.frost.reset();
+		});
+		String shares = String.format(Locale.ROOT, "off %.2f, on %.2f, under a roof %.2f, off again %.2f", before, lying, roofed, after);
+		System.out.println("V1ZIR-WINTER " + prefix + "white ground: " + shares);
+		if (before > 0.05 || lying < 0.9 || roofed > 0.3 || after > 0.05) throw new AssertionError("Winter's lying snow: " + shares);
+	}
+
+	/** How much of a picture is about as light as snow. */
+	private static double whiteShare(Path shot) {
+		try {
+			BufferedImage image = ImageIO.read(shot.toFile());
+			int white = 0;
+			for (int y = 0; y < image.getHeight(); y++) {
+				for (int x = 0; x < image.getWidth(); x++) {
+					int rgb = image.getRGB(x, y);
+					if (Math.min(rgb >> 16 & 0xFF, Math.min(rgb >> 8 & 0xFF, rgb & 0xFF)) > 150) white++;
+				}
+			}
+			return white / (double) (image.getWidth() * image.getHeight());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 	/**
@@ -3905,6 +3973,7 @@ public class V1zirClientGameTest implements FabricClientGameTest {
 			singleplayer.getServer().runCommand("weather clear 1000000");
 			singleplayer.getServer().runCommand("effect give @a minecraft:night_vision 9999 0 true");
 			cobwebs(context, singleplayer, "sodium-");
+			lyingSnow(context, singleplayer, "sodium-");
 			chunkAnimator(context, singleplayer, "sodium-");
 			context.runOnClient(client -> MainMenuModule.suspended = true);
 		}

@@ -37,7 +37,7 @@ public final class MistModule extends Module {
 		if (world.getRegistryKey() == World.NETHER) return 0xFF4A1612;
 		if (world.getRegistryKey() == World.END) return 0xFF1C1430;
 		// The Shader Sky's horizon colour, where it sets one.
-		int sky = SkyRenderer.fogOverride();
+		int sky = SkyRenderer.presetFog();
 		if (sky != 0) return ColorUtil.lerp(0xFF000000 | sky, 0xFFFFFFFF, 0.1f);
 		float day = smooth(sunHeight, -0.12f, 0.25f);
 		float dusk = 1f - smooth(Math.abs(sunHeight), 0.02f, 0.4f);

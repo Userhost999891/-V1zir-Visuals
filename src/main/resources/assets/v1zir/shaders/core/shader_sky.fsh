@@ -8,5 +8,6 @@ in vec3 viewRay;
 out vec4 fragColor;
 
 void main() {
-	fragColor = vec4(v1zirSky(normalize(viewRay), gl_FragCoord.xy), 1.0);
+	vec3 d = normalize(viewRay);
+	fragColor = vec4(vHaze(v1zirSky(d, gl_FragCoord.xy), d), 1.0);
 }

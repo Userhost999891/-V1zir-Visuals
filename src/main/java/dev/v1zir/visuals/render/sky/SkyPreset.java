@@ -9,7 +9,7 @@ public enum SkyPreset {
 	MAGMA("Magma", 1, 0xFF050505),
 	AURORA("Aurora", 2, 0xFF0A1820),
 	NEBULA("Nebula", 3, 0xFF0B0814),
-	SUNSET("Sunset", 4, 0xFFC9845A),
+	SUNSET("Sunset", 4, 0xFFE2B494),
 	INK("Ink", 5, 0xFF060606),
 	SYNTHWAVE("Synthwave", 6, 0xFF5A1848),
 	BLOOD_MOON("Blood Moon", 7, 0xFF1C0305),

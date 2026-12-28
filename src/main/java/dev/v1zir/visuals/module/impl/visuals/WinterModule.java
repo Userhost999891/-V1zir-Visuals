@@ -6,6 +6,7 @@ import dev.v1zir.visuals.module.Module;
 import dev.v1zir.visuals.module.ModuleManager;
 import dev.v1zir.visuals.module.setting.BoolSetting;
 import dev.v1zir.visuals.module.setting.NumberSetting;
+import dev.v1zir.visuals.render.winter.SnowCover;
 import dev.v1zir.visuals.render.winter.SnowRenderer;
 import dev.v1zir.visuals.render.world.WorldEffect;
 import net.minecraft.block.AbstractFurnaceBlock;
@@ -29,13 +30,13 @@ import net.minecraft.world.biome.Biome;
  * Winter: snow and the feel of Christmas. Snow falls round you, thousands of fluffy flakes of every size tumbling and
  * drifting in the wind, close ones soft as a lens sees them, lit by the sun or the moon; it stops at roofs and trees as
  * the game's own does, and takes the place of the game's rain and snow while on. All of it is worked out on the
- * graphics card (SnowRenderer): one draw, nothing per flake on the CPU. Snow lies on everything under the open sky:
- * close by as real geometry a few sixteenths deep, rounded and hanging a little over open edges (SnowLayer), further
- * off as a cover over the tops of blocks (render/Reflections, snow_cover.fsh). The sky turns festive: crisp and cold
- * by day, at night full of stars and the Milky Way (sky preset Winter). Out under
- * the sky every step crunches in snow. On screen, frost creeps in from the edges (it thaws by a fire, a campfire, lava
- * or any warmth, a little indoors, and creeps back in the cold), the world takes a cold cast, a string of Christmas
- * lights twinkles along the top, and snow falls in the menus and lies on their panels.
+ * graphics card (SnowRenderer): one draw, nothing per flake on the CPU. Snow lies on everything under the open sky and on
+ * the ground under trees, as far as the world is drawn: it is built into the chunks themselves (render/winter/SnowCover),
+ * a few sixteenths deep, swelling gently, rounded and hanging a little over open edges, drifted up against walls. The sky
+ * turns festive: crisp and cold by day, at night full of stars and the Milky Way (sky preset Winter). Out under the sky
+ * every step crunches in snow. On screen, frost creeps in from the edges (it thaws by a fire, a campfire, lava or any
+ * warmth, a little indoors, and creeps back in the cold), the world takes a cold cast, a string of Christmas lights
+ * twinkles along the top, and snow falls in the menus and lies on their panels.
  */
 public final class WinterModule extends Module implements WorldEffect {
 	public final BoolSetting snow = add(new BoolSetting("Snow", true));
@@ -44,11 +45,11 @@ public final class WinterModule extends Module implements WorldEffect {
 	public final NumberSetting wind = add(new NumberSetting("Wind", 0.7, 0.0, 2.0, 0.05).visibleIf(snow::on));
 	public final BoolSetting outdoorsOnly = add(new BoolSetting("Only outdoors", true).visibleIf(snow::on));
 	public final BoolSetting cover = add(new BoolSetting("Snow cover", true));
-	/** How deep the snow lies close by, where it is real geometry (blocks). */
+	/** How deep the snow lies (blocks). */
 	public final NumberSetting depth = add(new NumberSetting("Snow depth", 0.16, 0.05, 0.35, 0.01).visibleIf(cover::on));
 	/** Leaves under the snow turn white, frosted (BlockColorsMixin). */
 	public final BoolSetting snowyLeaves = add(new BoolSetting("Snowy leaves", true).visibleIf(cover::on));
-	/** Grass, ferns and bushes are under the snow and not drawn (render/world/SnowBuriedModel). */
+	/** Grass, ferns and bushes are under the snow and not drawn (render/winter/SnowMesher). */
 	public final BoolSetting hideGrass = add(new BoolSetting("Hide grass", true).visibleIf(cover::on));
 	public final BoolSetting festive = add(new BoolSetting("Festive sky", true));
 	public final BoolSetting frost = add(new BoolSetting("Frost", true));
@@ -86,7 +87,7 @@ public final class WinterModule extends Module implements WorldEffect {
 		return mc.world != null && mc.world.getRegistryKey() == World.OVERWORLD;
 	}
 
-	/** How deep the snow lies where it is drawn as geometry (blocks), 0 while there is no snow cover. */
+	/** How deep the snow lies (blocks), 0 while there is no snow cover. */
 	public static float depth() {
 		WinterModule m = ModuleManager.get(WinterModule.class);
 		return m != null && m.isEnabled() && m.cover.on() ? m.depth.f() : 0f;
@@ -102,12 +103,10 @@ public final class WinterModule extends Module implements WorldEffect {
 	 * block's own sound; indoors and in water the step is the game's own. Returns true when the snow's step was played.
 	 */
 	public static boolean snowStep(Entity entity, BlockPos pos, BlockState state) {
-		if (!covers()) return false;
-		MinecraftClient mc = V1zir.mc();
-		ClientWorld world = mc.world;
-		if (world == null || world.getRegistryKey() != World.OVERWORLD || entity.isTouchingWater() || !state.getFluidState().isEmpty()) return false;
-		// Anything above that keeps the snow off (a roof, leaves): no snow underfoot.
-		if (world.getTopY(Heightmap.Type.MOTION_BLOCKING, pos.getX(), pos.getZ()) > pos.getY() + 1) return false;
+		ClientWorld world = V1zir.mc().world;
+		if (world == null || entity.isTouchingWater() || !state.getFluidState().isEmpty()) return false;
+		// Under a roof there is no snow underfoot.
+		if (!SnowCover.under(pos)) return false;
 		float pitch = 0.88f + world.random.nextFloat() * 0.24f;
 		world.playSoundClient(entity.getX(), entity.getY(), entity.getZ(), SoundEvents.BLOCK_SNOW_STEP, SoundCategory.PLAYERS, 0.24f, pitch, false);
 		snowSteps++;
@@ -116,7 +115,6 @@ public final class WinterModule extends Module implements WorldEffect {
 
 	@Override
 	public void onTick() {
-		rebuildIfChanged();
 		// The snow soaks through in the rain and takes a while to firm up again after it.
 		float rain = rainHere(V1zir.mc());
 		slush += (rain - slush) * (rain > slush ? 0.012f : 0.004f);
@@ -170,7 +168,7 @@ public final class WinterModule extends Module implements WorldEffect {
 	/** How much the lying snow has turned to slush (0 to 1): while it rains where the player is it soaks through. */
 	private static float slush;
 
-	/** The lying snow's slush (render/Reflections passes it to the snow's shaders), 0 without Winter's snow lying. */
+	/** The lying snow's slush (render/winter/SnowTexture paints it), 0 without Winter's snow lying. */
 	public static float slush() {
 		return covers() ? slush : 0f;
 	}
@@ -185,39 +183,19 @@ public final class WinterModule extends Module implements WorldEffect {
 		return world.getBiome(pos).value().getPrecipitation(pos, world.getSeaLevel()) == Biome.Precipitation.RAIN ? gradient : 0f;
 	}
 
-	/** Whether the leaves are frosted white now (BlockColorsMixin, read while chunks are built). */
+	/** Whether the leaves are to be frosted white. */
 	public static boolean frostsLeaves() {
 		WinterModule m = ModuleManager.get(WinterModule.class);
 		return m != null && m.isEnabled() && m.cover.on() && m.snowyLeaves.on();
 	}
 
-	/** Whether grass and the like are under the snow and not drawn (SnowBuriedModel, read while chunks are built). */
+	/** Whether grass and the like are to be left out under the snow. */
 	public static boolean buriesGrass() {
 		WinterModule m = ModuleManager.get(WinterModule.class);
 		return m != null && m.isEnabled() && m.cover.on() && m.hideGrass.on();
 	}
 
-	/** What the world's chunks were last built with: they are rebuilt when it changes. */
-	private static boolean builtFrost;
-	private static boolean builtBuried;
-
-	/** The leaves' colour and the grass are baked into the chunks: they are built again when either changes. */
-	private static void rebuildIfChanged() {
-		boolean frosted = frostsLeaves();
-		boolean buried = buriesGrass();
-		if (frosted == builtFrost && buried == builtBuried) return;
-		builtFrost = frosted;
-		builtBuried = buried;
-		MinecraftClient mc = V1zir.mc();
-		if (mc.world != null && mc.worldRenderer != null) mc.worldRenderer.reload();
-	}
-
-	@Override
-	protected void onDisable() {
-		rebuildIfChanged();
-	}
-
-	/** Whether snow lies on the world (render/Reflections draws it, over the finished world). */
+	/** Whether snow is to lie on the world (render/winter/SnowCover has the chunks built with it). */
 	public static boolean covers() {
 		WinterModule m = ModuleManager.get(WinterModule.class);
 		return m != null && m.isEnabled() && m.cover.on();

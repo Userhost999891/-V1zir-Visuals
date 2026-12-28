@@ -249,8 +249,8 @@ public final class SnowRenderer {
 		if (image == null) return;
 		for (int dz = 0; dz < MAP; dz++) {
 			for (int dx = 0; dx < MAP; dx++) {
-				// The ground under any leaves (the client has no height map of its own for it: render/winter/Canopy).
-				int top = Canopy.groundTop(world, x - 64 + dx, z - 64 + dz);
+				// The ground under any leaves (the client has no height map of its own for it: SnowColumns).
+				int top = SnowCover.groundTop(world, x - 64 + dx, z - 64 + dz);
 				int canopy = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x - 64 + dx, z - 64 + dz);
 				int h = Math.max(0, Math.min(255, top - mapBase));
 				int c = Math.max(0, Math.min(255, canopy - mapBase));

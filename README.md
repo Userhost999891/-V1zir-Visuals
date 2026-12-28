@@ -161,11 +161,13 @@ Particles (także unoszące się szklane kostki), Sky Lanterns, Glint Color.
 
 **Winter** – realistyczny śnieg bez spadku FPS: płatki niesione wirami powietrza i przechodzącymi
 podmuchami, które przelatują przez liście (pod koroną drzew pada go mniej), a pod dachem nie pada
-wcale. Na ziemi, blokach i liściach leży warstwa śniegu (także na całej ziemi pod drzewami, bez prześwitującej
-trawy, tylko w cieniu korony), liście bieleją od szronu, a trawa, paprocie, krzaki i wiosenne liście oraz kwiatki na ziemi są
-przysypane (nie są rysowane). Śnieg pojawia się na chunku od razu, gdy ten się wczyta. W deszczu śnieg
-zamienia się w mokrą breję z błotem i połyskiem, a płatki padają ciężej i szybciej; po deszczu powoli wraca. Do tego szron na ekranie, który topnieje przy ognisku,
-chrzęst kroków w śniegu, świąteczne niebo, zimny odcień, lampki choinkowe i śnieg w menu.
+wcale. Leżący śnieg jest częścią samych chunków, więc sięga dokładnie tak daleko, jak rysowany jest świat (także przy
+32 chunkach), wszędzie wygląda tak samo i nic nie kosztuje w klatce. Leży na blokach, liściach, schodach, płotach i na całej
+ziemi pod drzewami, miękko spływa po stopniach terenu i zwisa z krawędzi, a mgła i niebo mają ten sam kolor, więc końca
+świata nie widać. Liście bieleją od szronu, a trawa, paprocie, krzaki i wiosenne liście oraz kwiatki na ziemi są
+przysypane (nie są rysowane). W deszczu śnieg zamienia się w mokrą breję, a płatki padają ciężej i szybciej; po deszczu
+powoli wraca. Do tego szron na ekranie, który topnieje przy ognisku, chrzęst kroków w śniegu, świąteczne niebo, zimny
+odcień, lampki choinkowe i śnieg w menu.
 
 ### HUD
 Watermark (z logo), Array List, Keybinds, Potions, Target HUD (twarz gracza albo moba wycięta
